@@ -1,0 +1,8 @@
+# chopped amplitude with a fast talking filter
+name = "glitch talk"
+type = growl
+table=0.333 pos=0.4 detn=0.3 sub=0.4 cut=0.6 res=0.35 drv=0.6 talk=0.9 t_rate=1 t_glid=0.1
+t_res=0.6 l1_len=0.2 l1_int=0 l1_loop=1 l1_trig=0 l1_p0=1 l1_p1=0 l1_p2=1 l1_p3=1 l1_p4=0
+l1_p5=1 l1_p6=0 l1_p7=0 l1_p8=1 l1_p9=0 l1_p10=1 l1_p11=1 l1_p12=0 l1_p13=1 l1_p14=0
+l1_p15=0 m_l1a=0 t_s0=0 t_s1=0.25 t_s2=0.5 t_s3=0.75 t_s4=1 t_s5=0.75 t_s6=0.5 t_s7=0.25
+t_s8=0 t_s9=0.25 t_s10=0.5 t_s11=0.75 t_s12=1 t_s13=0.75 t_s14=0.5 t_s15=0.25

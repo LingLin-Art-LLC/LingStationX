@@ -1,0 +1,8 @@
+screenshots/
+cache/
+recordings/
+settings.txt
+*.pyc
+__pycache__/
+assets/models/
+projects/

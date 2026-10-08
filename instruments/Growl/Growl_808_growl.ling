@@ -1,0 +1,8 @@
+# an 808 with a growling edge
+name = "808 growl"
+type = growl
+table=0.333 pos=0.2 sub=0.8 cut=0.3 res=0.35 drv=0.6 shaper=0.5 glid=0.3 amp_d=0.9 amp_s=0.7
+amp_r=0.25 l1_len=0 l1_int=0.5 l1_loop=0 l1_trig=1 l1_p0=1 l1_p1=0.938 l1_p2=0.875
+l1_p3=0.812 l1_p4=0.75 l1_p5=0.688 l1_p6=0.625 l1_p7=0.562 l1_p8=0.5 l1_p9=0.438
+l1_p10=0.375 l1_p11=0.312 l1_p12=0.25 l1_p13=0.188 l1_p14=0.125 l1_p15=0.062 m_l1p=0.875
+m_l1d=0.625

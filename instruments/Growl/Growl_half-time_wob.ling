@@ -1,0 +1,10 @@
+# a two-beat wobble that breathes with the drop
+name = "half-time wob"
+type = growl
+table=0 pos=0.2 detn=0.35 sub=0.6 cut=0.25 res=0.5 drv=0.5 l1_len=0.4 l1_int=1 l1_loop=1
+l1_trig=0 l1_p0=0 l1_p1=0.038 l1_p2=0.146 l1_p3=0.309 l1_p4=0.5 l1_p5=0.691 l1_p6=0.854
+l1_p7=0.962 l1_p8=1 l1_p9=0.962 l1_p10=0.854 l1_p11=0.691 l1_p12=0.5 l1_p13=0.309
+l1_p14=0.146 l1_p15=0.038 l2_len=0.6 l2_int=0.5 l2_loop=1 l2_trig=0 l2_p0=0 l2_p1=0.125
+l2_p2=0.25 l2_p3=0.375 l2_p4=0.5 l2_p5=0.625 l2_p6=0.75 l2_p7=0.875 l2_p8=1 l2_p9=0.969
+l2_p10=0.938 l2_p11=0.906 l2_p12=0.875 l2_p13=0.844 l2_p14=0.812 l2_p15=0.781 m_l1c=0.875
+m_l2w=0.75

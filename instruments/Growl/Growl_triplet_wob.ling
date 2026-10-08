@@ -1,0 +1,9 @@
+# fast triplet-feel wobble
+name = "triplet wob"
+type = growl
+table=0.333 pos=0.3 detn=0.3 sub=0.5 cut=0.3 res=0.4 drv=0.5 l1_len=0 l1_int=1 l1_loop=1
+l1_trig=0 l1_p0=0 l1_p1=0.038 l1_p2=0.146 l1_p3=0.309 l1_p4=0.5 l1_p5=0.691 l1_p6=0.854
+l1_p7=0.962 l1_p8=1 l1_p9=0.962 l1_p10=0.854 l1_p11=0.691 l1_p12=0.5 l1_p13=0.309
+l1_p14=0.146 l1_p15=0.038 l2_len=0.2 l2_int=0 l2_loop=1 l2_trig=0 l2_p0=0 l2_p1=1 l2_p2=0.5
+l2_p3=1 l2_p4=0 l2_p5=0.5 l2_p6=0 l2_p7=1 l2_p8=0.5 l2_p9=1 l2_p10=0 l2_p11=0.5 l2_p12=0
+l2_p13=1 l2_p14=0.5 l2_p15=1 m_l1c=0.875 m_l2w=0.75

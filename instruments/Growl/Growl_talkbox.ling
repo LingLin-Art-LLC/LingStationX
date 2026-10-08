@@ -1,0 +1,6 @@
+# a bass that talks: the Talk sequencer through a yoi-oi-yoi figure
+name = "talkbox"
+type = growl
+table=0.333 pos=0.35 detn=0.25 sub=0.55 cut=0.6 res=0.3 drv=0.4 talk=1 t_rate=0.75
+t_glid=0.35 t_res=0.5 m_whld=0.75 t_s0=1 t_s1=0.75 t_s2=0 t_s3=0 t_s4=0.5 t_s5=0.5 t_s6=0.75
+t_s7=1 t_s8=1 t_s9=0.75 t_s10=0 t_s11=0 t_s12=0.5 t_s13=0.5 t_s14=0.75 t_s15=1

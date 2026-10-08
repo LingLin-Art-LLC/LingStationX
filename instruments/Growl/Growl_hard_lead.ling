@@ -1,0 +1,5 @@
+# a screaming synced lead that holds
+name = "hard lead"
+type = growl
+table=0.333 pos=0.4 detn=0.35 sub=0 cut=0.8 res=0.25 drv=0.35 sync=0.6 s_mod=0 amp_s=1
+amp_r=0.25 glid=0.25 verb=0.25 wide=0.3 m_whld=0.625

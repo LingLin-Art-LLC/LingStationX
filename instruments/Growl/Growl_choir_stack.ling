@@ -1,0 +1,7 @@
+# stacked fifths with a slow vowel
+name = "choir stack"
+type = growl
+table=0.667 pos=0.3 detn=0.5 stack=0.25 sub=0.2 cut=0.65 res=0.15 drv=0.1 talk=0.5
+t_rate=0.25 t_glid=0.9 t_res=0.25 amp_a=0.45 amp_s=1 amp_r=0.55 wide=0.55 verb=0.45 t_s0=0
+t_s1=0.75 t_s2=1 t_s3=0.75 t_s4=0 t_s5=0.25 t_s6=0.75 t_s7=1 t_s8=0 t_s9=0.75 t_s10=1
+t_s11=0.75 t_s12=0 t_s13=0.25 t_s14=0.75 t_s15=1

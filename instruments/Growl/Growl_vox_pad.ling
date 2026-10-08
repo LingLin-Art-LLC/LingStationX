@@ -1,0 +1,7 @@
+# a slow pad that breathes through the vowels
+name = "vox pad"
+type = growl
+table=0.667 pos=0.4 detn=0.55 stack=0.25 sub=0.3 cut=0.6 res=0.2 drv=0.15 talk=0.6 t_rate=0
+t_glid=0.85 t_res=0.3 amp_a=0.55 amp_d=0.5 amp_s=1 amp_r=0.6 wide=0.5 verb=0.5 t_s0=1
+t_s1=0.75 t_s2=0 t_s3=0.25 t_s4=0.5 t_s5=0.25 t_s6=0 t_s7=0.75 t_s8=1 t_s9=0.75 t_s10=0
+t_s11=0.25 t_s12=0.5 t_s13=0.25 t_s14=0 t_s15=0.75

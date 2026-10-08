@@ -1,0 +1,5 @@
+# a thick supersaw for leads and stabs
+name = "supersaw"
+type = growl
+table=0 pos=0 detn=0.9 stack=1 sub=0.1 cut=0.7 res=0.15 drv=0.2 amp_s=1 amp_r=0.3 wide=0.6
+verb=0.3 m_whld=0.625

@@ -1,0 +1,5 @@
+# a short plucked sync bass
+name = "sync pluck"
+type = growl
+table=0.333 pos=0.2 sub=0.5 cut=0.7 res=0.3 drv=0.4 sync=0.5 s_mod=0 amp_d=0.35 amp_s=0
+amp_r=0.1 env_d=0.3 m_envc=0.875

@@ -1,0 +1,31 @@
+# LingStationX: a digital audio workstation written in the Ling language, on the native `ling-daw` engine.
+# Run it from source with run.bat (or:  ling run --interp ling/main.ling).
+
+[spirit]
+name = "ling-station"
+kind = "ui"
+version = "2030.1.0"
+entry = "ling/main.ling"
+icon = "assets/icon.png"
+description = "LingStationX: a DAW in Ling with a piano roll, arranger, performance view, theory-aware score fixing, Qwen instrument choice, Prism / Growl / Synth X / Membrane instruments and Ling-design-system effect windows"
+keywords = ["daw", "music", "midi", "synth", "sequencer", "ling"]
+homepage = "https://ling-lang.org"
+repository = "https://github.com/taellinglin/ling"
+license = "Apache-2.0 OR MIT"
+# Resources copied next to the exe (or embedded with `ling build --pack`); kept on ONE line, which is what `ling build` reads.
+# The Qwen models in assets/models are far too large to bundle: put them next to the exe by hand, or point Settings > AI at a .gguf.
+includes = ["assets/font.ttf", "assets/icon.png", "assets/startup.wav", "assets/soundfonts/*.sf2", "assets/templates/*/project.json", "instruments/*.ling", "instruments/*/*.ling"]
+
+[author]
+ling-lin = { email = "taellinglin@gmail.com" }
+
+[realm]
+language = "en"
+level    = "铁"
+source   = "."
+
+[root]
+core = { version = "2030.0", language = "en" }
+
+[depends]
+# Add dependencies: spirit-name = { version = "x.y.z" }

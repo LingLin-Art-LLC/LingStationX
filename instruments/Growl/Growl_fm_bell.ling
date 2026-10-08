@@ -1,0 +1,5 @@
+# a bright FM bell
+name = "fm bell"
+type = growl
+table=0 pos=0 b_wave=0 b_rat=0.571 b_fm=0.6 b_lvl=0 sub=0 cut=0.9 res=0.1 drv=0 amp_d=0.6
+amp_s=0 amp_r=0.5 verb=0.45 dely=0.25 wide=0.4 m_envf=0.25

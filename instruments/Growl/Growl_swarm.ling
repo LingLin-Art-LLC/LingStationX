@@ -1,0 +1,10 @@
+# random cutoff steps on a fat detuned stack
+name = "swarm"
+type = growl
+table=0.667 pos=0.5 detn=1 stack=0.5 sub=0.2 cut=0.5 res=0.35 drv=0.5 l1_len=0.2 l1_int=0
+l1_loop=1 l1_trig=0 l1_p0=0.324 l1_p1=0.151 l1_p2=0.651 l1_p3=0.072 l1_p4=0.536 l1_p5=0.366
+l1_p6=0.058 l1_p7=0.507 l1_p8=0.037 l1_p9=0.434 l1_p10=0.07 l1_p11=0.091 l1_p12=0.425
+l1_p13=0.827 l1_p14=0.124 l1_p15=0.223 l2_len=0.4 l2_int=0.5 l2_loop=1 l2_trig=0 l2_p0=0.452
+l2_p1=0.56 l2_p2=0.924 l2_p3=0.466 l2_p4=0.508 l2_p5=0.587 l2_p6=0.185 l2_p7=0.512
+l2_p8=0.63 l2_p9=0.793 l2_p10=0.094 l2_p11=0.303 l2_p12=0.091 l2_p13=0.81 l2_p14=0.693
+l2_p15=0.042 m_l1c=0.875 m_l2w=0.75

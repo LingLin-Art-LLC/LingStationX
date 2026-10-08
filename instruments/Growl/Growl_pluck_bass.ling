@@ -1,0 +1,5 @@
+# a short, punchy plucked bass
+name = "pluck bass"
+type = growl
+table=0.333 pos=0.2 detn=0.2 sub=0.6 cut=0.5 res=0.35 drv=0.4 amp_d=0.3 amp_s=0 amp_r=0.1
+env_d=0.25 m_envc=0.875

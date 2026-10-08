@@ -1,0 +1,7 @@
+# a plain detuned lead
+name = "detune lead"
+type = growl
+table=0.333 pos=0.2 detn=0.7 stack=0.5 sub=0.1 cut=0.65 res=0.2 drv=0.3 amp_s=1 amp_r=0.25
+glid=0.2 verb=0.25 l1_len=0.4 l1_int=1 l1_loop=1 l1_trig=0 l1_p0=0 l1_p1=0.038 l1_p2=0.146
+l1_p3=0.309 l1_p4=0.5 l1_p5=0.691 l1_p6=0.854 l1_p7=0.962 l1_p8=1 l1_p9=0.962 l1_p10=0.854
+l1_p11=0.691 l1_p12=0.5 l1_p13=0.309 l1_p14=0.146 l1_p15=0.038 m_l1p=0.625

@@ -1,0 +1,5 @@
+# a resonant squelch driven by the envelope
+name = "acid squeal"
+type = growl
+table=0 pos=0 sub=0.2 cut=0.35 res=0.85 drv=0.4 glid=0.3 amp_d=0.4 amp_s=0.6 env_d=0.35
+env_s=0 m_envc=1 m_velq=0.625

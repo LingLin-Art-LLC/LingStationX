@@ -1,0 +1,6 @@
+# hard, stepped vowels like a vocoded robot
+name = "robot vowels"
+type = growl
+table=0.667 pos=0.5 detn=0.3 b_fm=0.2 sub=0.4 cut=0.7 res=0.35 drv=0.5 talk=1 t_rate=1
+t_glid=0.05 t_res=0.7 shaper=0.5 t_s0=0 t_s1=0.5 t_s2=0.75 t_s3=0.25 t_s4=1 t_s5=0 t_s6=0.25
+t_s7=0.5 t_s8=0.75 t_s9=1 t_s10=0.5 t_s11=0 t_s12=0.75 t_s13=0.25 t_s14=1 t_s15=0.5

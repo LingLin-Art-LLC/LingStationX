@@ -15,10 +15,66 @@ fn gr_set(t, name, v) {
 
 fn gr_read(name, v) {
     if name == "cut" { return num_str(round(30.0 * pow(2.0, v * 9.2))) }
+    if name == "t len" { return num_str(1.0 + round(v * 15.0)) }
+    if name == "sync" { return fmt2(1.0 + v * 7.0) + "x" }
+    if name == "t sh" { return fmt2(pow(2.0, (v - 0.5) * 2.0)) + "x" }
+    if name == "t glid" || name == "talk" || name == "t res" || name == "s mod" { return num_str(round(v * 100.0)) + "%" }
     if name == "tempo" { return num_str(round(60.0 + v * 140.0)) }
     if name == "b rat" { return num_str(list_get([0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 7.0], round(v * 7.0))) }
     if name == "glid" { return num_str(round((0.005 + v * v * 0.35) * 1000.0)) }
     return num_str(round(v * 100.0))
+}
+
+# ── talk (vowel sequencer) and sync ───────────────────────────────────────────
+fn gr_vowel_letter(v) { return list_get(["a", "e", "i", "o", "u"], clampf(round(v * 4.0), 0.0, 4.0)) }
+
+# the panel: Talk blends a 16-step, tempo-synced formant filter over the sound; Sync hard-syncs oscillator A
+fn gr_talk(t, x, y, w) {
+    bind h = 150.0
+    bind col = ds_col("lit")
+    ds_frame(x, y, w, h, col, "talk")
+    gr_knob(t, x + 36.0, y + 40.0, 14.0, "talk", "talk", "lit", "Talk: how much of the sequenced vowel filter is blended in (0 = off)")
+    gr_select(t, x + 12.0, y + 76.0, 14.0, "t rate", ["1/2", "1", "2", "4", "8"], "lit", "Steps per beat")
+    gr_knob(t, x + 100.0, y + 40.0, 14.0, "t glid", "glide", "ctl", "How slowly the vowel slides from step to step")
+    gr_knob(t, x + 164.0, y + 40.0, 14.0, "t len", "steps", "ctl", "How many of the 16 steps play")
+    gr_knob(t, x + 228.0, y + 40.0, 14.0, "t res", "res", "func", "Formant resonance: sharper vowels")
+    gr_knob(t, x + 292.0, y + 40.0, 14.0, "t sh", "shift", "func", "Formant shift, an octave down to an octave up: a bigger or a smaller mouth")
+    # the steps: drag across the bars to draw the pattern (A at the bottom, U at the top)
+    bind sx = x + 12.0
+    bind sw = max(160.0, w - 12.0 - 330.0 - 200.0)
+    bind bx = x + 330.0
+    bind bw = sw / 16.0
+    bind by = y + 20.0
+    bind bh = 78.0
+    bind nlen = 1.0 + round(gr_get(t, "t len") * 15.0)
+    bind hot = u_hot(bx, by, sw, bh)
+    if hot { u_tip("Drag across the bars to draw the vowel pattern. A at the bottom, then E, I, O, U at the top.") }
+    if hot && u_pressed() { st_set("gr_tdrag", 1.0) }
+    if st_get("gr_tdrag", 0.0) > 0.5 {
+        if u_down() {
+            bind idx = clampf(floor((u_mx() - bx) / bw), 0.0, 15.0)
+            gr_set(t, "t s" + num_str(idx), clampf(1.0 - (u_my() - by) / bh, 0.0, 1.0))
+        } else { st_set("gr_tdrag", 0.0) }
+    }
+    bind i = 0.0
+    while i < 16.0 {
+        bind v = gr_get(t, "t s" + num_str(i))
+        bind on = i < nlen
+        bind cx = bx + i * bw
+        px_outline(cx + 1.0, by, bw - 2.0, bh, sel(on, col, ds_col("ink")), sel(on, 0.6, 0.25))
+        if v > 0.01 { ds_cross(cx + 2.0, by + bh - 1.0 - (bh - 2.0) * v, bw - 4.0, (bh - 2.0) * v, sel(on, col, ds_col("ink")), 3.0, sel(on, 0.65, 0.25)) }
+        px_hline(cx + 1.0, by + bh - 1.0 - (bh - 2.0) * v, bw - 2.0, sel(on, col, ds_col("ink")), 1.0)
+        bind lw = ds_word_w(9.0, gr_vowel_letter(v))
+        ds_word(cx + (bw - lw) * 0.5, by + bh + 6.0, 9.0, gr_vowel_letter(v), sel(on, col, ds_col("ink")), false)
+        bind i = i + 1.0
+    }
+    # sync, at the right
+    bind sxx = x + w - 190.0
+    ds_word(sxx, y + 20.0, 12.0, "sync", ds_col("asm"), false)
+    gr_knob(t, sxx + 36.0, y + 64.0, 14.0, "sync", "sync", "asm", "Hard sync: oscillator A runs faster and is reset at the note's pitch (the neuro screech); 0 = off")
+    gr_knob(t, sxx + 112.0, y + 64.0, 14.0, "s mod", "lane3", "ctl", "How far lane 3 sweeps the sync ratio")
+    ds_word(sxx, y + 112.0, 9.0, "screech", ds_col("asm"), false)
+    return h
 }
 
 fn gr_knob(t, cx, cy, r, name, label, key, tip) {
@@ -538,6 +594,7 @@ fn growl_panel(x, y, w, h) {
         gr_filter(t, x0 + (colw + 16.0) * 2.0, yy, colw)
         bind yy = yy + 214.0
     }
+    bind yy = yy + gr_talk(t, x0, yy, cw) + 18.0
     bind yy = yy + gr_lanes(t, x0, yy, cw) + 18.0
     if narrow {
         gr_adsr(t, x0, yy, colw, "amp", "amp")

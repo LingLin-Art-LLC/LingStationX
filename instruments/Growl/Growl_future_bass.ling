@@ -1,0 +1,7 @@
+# wide detuned saw chords with a slow filter lift
+name = "future bass"
+type = growl
+table=0 pos=0.1 detn=0.8 stack=0.75 sub=0.2 cut=0.45 res=0.2 drv=0.2 amp_s=1 amp_r=0.4
+wide=0.65 verb=0.35 dely=0.2 l1_len=0.6 l1_int=0.5 l1_loop=1 l1_trig=0 l1_p0=0 l1_p1=0.125
+l1_p2=0.25 l1_p3=0.375 l1_p4=0.5 l1_p5=0.625 l1_p6=0.75 l1_p7=0.875 l1_p8=1 l1_p9=0.969
+l1_p10=0.938 l1_p11=0.906 l1_p12=0.875 l1_p13=0.844 l1_p14=0.812 l1_p15=0.781 m_l1c=0.875

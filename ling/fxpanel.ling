@@ -28,7 +28,7 @@ fn fxp_spec(name) {
     if name == "Vox Reverb" { return ["space|call|4|mix,decay,predelay,size", "tone|func|3|damp,lowcut,highcut", "motion|ctl|4|duck,width,early,mod"] }
     if name == "Vocal Halo" { return ["stereo|call|3|width,halo,double", "tone|func|3|presence,air,deess", "dynamics|ctl|4|punch,bloom,focus,mix"] }
     if name == "Rainbow Hypergrowl" {
-        return ["drive|asm|6|drive,fold,bias,crush,ring,ringhz", "comb|lit|3|comb,ctune,cmod", "out|ink|3|width,level,mix", "table|func|5|@table:" + fxp_join(fxp_tables(), "/") + ",@tableb:" + fxp_join(fxp_tables(), "/") + ",~bands,blend,pos,res,shift,spread,tilt,body|n", "motion|ctl|4|@shape:sin/tri/saw/sqr/s&h,rate,motion,steps,follow,drift,wobble", "grain|call|5|gmix,gtime,gsize,gdens,gspray,gpitch,grand,grev,gfb,gwidth", "spectral|mod|3|squash,focus,sshift,sgate,blur,stilt"]
+        return ["drive|asm|6|drive,fold,bias,crush,ring,ringhz", "comb|lit|3|comb,ctune,cmod", "out|ink|3|width,level,mix", "table|func|5|@table:" + fxp_join(fxp_tables(), "/") + ",@tableb:" + fxp_join(fxp_tables(), "/") + ",~bands,blend,pos,res,shift,spread,tilt,body|n", "motion|ctl|4|@shape:sin/tri/saw/sqr/s&h,rate,motion,steps,follow,drift,wobble", "grain|call|5|gmix,gtime,gsize,gdens,gspray,gpitch,grand,grev,gfb,gwidth", "spectral|mod|3|squash,focus,sshift,sgate,blur,stilt", "sample|lit|3|^file,smix,spos,sscan,xsyn,freeze,gsrc"]
     }
     return []
 }
@@ -88,6 +88,7 @@ fn fxp_read(fx, nm, i, v) {
         if nm == "bias" { return num_str(round((v - 0.5) * 200.0)) }
         if nm == "width" { return fxp_pct(v * 2.0) }
         if nm == "steps" { return sel(v < 0.03, "smooth", num_str(round(2.0 + (1.0 - v) * 14.0)) + " steps") }
+        if nm == "spos" { return num_str(round(v * 100.0)) + "%" }
         if nm == "focus" { return num_str(round(2.0 + (1.0 - v) * (1.0 - v) * 40.0)) + " bins" }
     }
     return fxp_pct(v)
@@ -137,6 +138,12 @@ fn fxp_tip(fx, nm) {
         if nm == "sgate" { return "Spectral gate: silences the weak bins, leaving only the strongest partials" }
         if nm == "blur" { return "Blur: smears the spectrum in time" }
         if nm == "stilt" { return "Spectral tilt: a gentle slope across the whole spectrum" }
+        if nm == "smix" { return "Sample table: how much the sample's own spectrum (band by band) replaces the table in the filter bank" }
+        if nm == "spos" { return "Where in the sample the spectrum is read from, start to end" }
+        if nm == "sscan" { return "Sample scan: how far the motion (LFO / follower) sweeps the reading position through the sample" }
+        if nm == "xsyn" { return "Cross-synthesis: the sample's spectral envelope is laid over the sound, so the bass talks in the sample's voice (a vocoder)" }
+        if nm == "freeze" { return "Freeze: raise it after a note and the spectrum keeps sounding like a held pad; lower it to go live again" }
+        if nm == "gsrc" { return "Grain source: the share of grains that read the sample (at the scanned position) instead of the live input: a granular sampler" }
         if nm == "width" { return "Stereo width: 100% is as it is, 0 is mono, more is wider" }
         if nm == "level" { return "Output level, +- 12 dB" }
         if nm == "mix" { return "Mix of the effect against the dry sound (the dry is delayed to line up)" }
@@ -214,19 +221,49 @@ fn fxp_choice(t, f, fx, ps, tok, x, y, col, draw) {
     return nw + 52.0
 }
 
+# the sample row: load a WAV as the spectral source, or go back to the built-in vowel sweep
+fn fxp_file_row(t, f, x, y, w, col) {
+    bind src = daw_fx_source(t, f)
+    if fxp_btn(x, y + 2.0, "load", col, "Load a WAV, FLAC or OGG as the spectral source: its spectrum scans the filter, shapes the sound and feeds the grains") {
+        bind pth = dlg_open("Choose a sample", "wav,flac,ogg,mp3", "assets")
+        if pth != "" {
+            daw_undo_push()
+            if daw_fx_load(t, f, pth) > 0.5 { st_set("status", "Loaded " + path_base(pth) + " as the growl's sample") } else { st_set("status", "Could not read " + path_base(pth)) }
+        }
+    }
+    if src != "" && fxp_btn(x + 56.0, y + 2.0, "demo", col, "Back to the built-in vowel sweep") {
+        daw_undo_push()
+        daw_fx_load(t, f, "")
+    }
+    g_text_fit(x + sel(src != "", 112.0, 62.0), y + 3.0, max(20.0, w - sel(src != "", 116.0, 66.0)), 10.0, C_TEXT_DIM, sel(src != "", path_base(src), "built-in vowel sweep"))
+}
+
 # the live display of an effect (the filter bank of the growl, with the motion marker and the grain meter)
 fn fxp_bands(t, f, x, y, w, col, draw) {
     if !draw { return 0.0 }
     bind v = daw_fx_view(t, f)
     if len(v) < 3.0 { return 0.0 }
-    bind nb = len(v) - 2.0
+    bind nb = 24.0
     bind hts = []
     bind i = 0.0
     while i < nb {
         bind hts = list_push(hts, clampf(list_get(v, i), 0.0, 1.0))
         bind i = i + 1.0
     }
-    ds_area(x, y, w, 52.0, hts, col, 45.0, 6.0, "The filter bank right now: the gain of each of the 24 bands, low to high")
+    ds_area(x, y, w, 52.0, hts, col, 45.0, 6.0, "The filter bank right now: the gain of each of the 24 bands, low to high (the dotted line is the sample's spectrum where it is being read)")
+    # the sample's spectrum at its reading position, as a dotted line over the bank, and the position along the bottom edge
+    if len(v) > 50.0 {
+        bind k = 0.0
+        while k < nb - 1.0 {
+            bind sx0 = x + 1.0 + k / (nb - 1.0) * (w - 2.0)
+            bind sx1 = x + 1.0 + (k + 1.0) / (nb - 1.0) * (w - 2.0)
+            bind sy0 = y + 51.0 - clampf(list_get(v, 26.0 + k), 0.0, 1.0) * 49.0
+            bind sy1 = y + 51.0 - clampf(list_get(v, 27.0 + k), 0.0, 1.0) * 49.0
+            if k % 2.0 < 0.5 { px_line(sx0, sy0, sx1, sy1, ds_col("lit"), 1.0) }
+            bind k = k + 1.0
+        }
+        g_rect(x + 2.0 + list_get(v, 50.0) * (w - 8.0), y + 49.0, 4.0, 3.0, ds_col("lit"))
+    }
     # the motion marker rides along the top edge, the grain meter fills from the bottom right
     bind lf = list_get(v, nb)
     g_rect(x + 2.0 + lf * (w - 8.0), y + 1.0, 4.0, 3.0, 16777215.0)
@@ -259,6 +296,9 @@ fn fxp_flow(t, f, fx, ps, maxw, ox, oy, draw) {
             if str_starts_with(tk, "@") {
                 bind nsel = nsel + 1.0
                 bind selw = max(selw, fxp_choice(t, f, fx, ps, tk, 0.0, 0.0, col, false))
+            } else if str_starts_with(tk, "^") {
+                bind nsel = nsel + 1.0
+                bind selw = max(selw, 190.0)
             } else if str_starts_with(tk, "~") { bind nplot = nplot + 1.0 }
             else { bind nknob = nknob + 1.0 }
             bind k = k + 1.0
@@ -283,6 +323,9 @@ fn fxp_flow(t, f, fx, ps, maxw, ox, oy, draw) {
                 if str_starts_with(tk, "@") {
                     fxp_choice(t, f, fx, ps, tk, sx + 12.0, py, col, true)
                     bind py = py + 26.0
+                } else if str_starts_with(tk, "^") {
+                    fxp_file_row(t, f, sx + 12.0, py, w - 24.0, col)
+                    bind py = py + 26.0
                 } else if str_starts_with(tk, "~") {
                     fxp_bands(t, f, sx + 12.0, py, w - 24.0, col, true)
                     bind py = py + 62.0
@@ -292,7 +335,7 @@ fn fxp_flow(t, f, fx, ps, maxw, ox, oy, draw) {
             bind k = 0.0
             while k < len(toks) {
                 bind tk = list_get(toks, k)
-                if !str_starts_with(tk, "@") && !str_starts_with(tk, "~") {
+                if !str_starts_with(tk, "@") && !str_starts_with(tk, "~") && !str_starts_with(tk, "^") {
                     bind pi = fxp_find(ps, tk)
                     if pi >= 0.0 {
                         bind v = list_get(ps, pi * 2.0 + 1.0)

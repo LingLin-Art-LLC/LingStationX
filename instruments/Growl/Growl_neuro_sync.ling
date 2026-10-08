@@ -1,0 +1,10 @@
+# sync wobble under a filter wobble
+name = "neuro sync"
+type = growl
+table=0.333 pos=0.3 detn=0.5 sub=0.45 cut=0.5 res=0.4 drv=0.6 shaper=0.5 sync=0.4 s_mod=0.8
+l1_len=0.2 l1_int=1 l1_loop=1 l1_trig=0 l1_p0=0 l1_p1=0.038 l1_p2=0.146 l1_p3=0.309
+l1_p4=0.5 l1_p5=0.691 l1_p6=0.854 l1_p7=0.962 l1_p8=1 l1_p9=0.962 l1_p10=0.854 l1_p11=0.691
+l1_p12=0.5 l1_p13=0.309 l1_p14=0.146 l1_p15=0.038 l3_len=0.2 l3_int=0.5 l3_loop=1 l3_trig=0
+l3_p0=0 l3_p1=0.125 l3_p2=0.25 l3_p3=0.375 l3_p4=0.5 l3_p5=0.625 l3_p6=0.75 l3_p7=0.875
+l3_p8=1 l3_p9=0.875 l3_p10=0.75 l3_p11=0.625 l3_p12=0.5 l3_p13=0.375 l3_p14=0.25
+l3_p15=0.125 m_l1c=0.875 m_l1w=0.75

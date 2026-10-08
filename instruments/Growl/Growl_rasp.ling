@@ -1,0 +1,7 @@
+# a hissing, high-passed rasp
+name = "rasp"
+type = growl
+table=0.333 pos=0.3 detn=0.5 nois=0.35 ftype=0.5 cut=0.45 res=0.35 drv=0.7 shaper=1 sub=0.3
+l1_len=0.2 l1_int=0.5 l1_loop=1 l1_trig=0 l1_p0=0 l1_p1=0.062 l1_p2=0.125 l1_p3=0.188
+l1_p4=0.25 l1_p5=0.312 l1_p6=0.375 l1_p7=0.438 l1_p8=0.5 l1_p9=0.562 l1_p10=0.625
+l1_p11=0.688 l1_p12=0.75 l1_p13=0.812 l1_p14=0.875 l1_p15=0.938 m_l1c=0.75

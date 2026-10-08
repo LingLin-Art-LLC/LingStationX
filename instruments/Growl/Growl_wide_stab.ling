@@ -1,0 +1,5 @@
+# a short, wide house-style stab
+name = "wide stab"
+type = growl
+table=0 pos=0.1 detn=0.6 stack=0.75 sub=0.1 cut=0.55 res=0.25 drv=0.25 amp_d=0.3 amp_s=0
+amp_r=0.2 wide=0.6 dely=0.3 verb=0.3 env_d=0.3 m_envc=0.875

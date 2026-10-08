@@ -1,8 +1,2 @@
-[ai] genre: orchestral  (model said: {"genre": "electronic"})
-[ai] model reply: {"style": "deep house", "parts": [{"part": 0, "role": "drums"}, {"part": 1, "role": "sub bass"}, {"part": 2, "role": "lead"}, {"part": 3, "role": "pad"}]}
-[ai] genre: orchestral  (model said: {"genre": "electronic"})
-[ai] model reply: {"style": "deep house", "parts": [{"part": 0, "role": "drums"}, {"part": 1, "role": "sub bass"}, {"part": 2, "role": "lead"}, {"part": 3, "role": "pad"}]}
-[ai] genre: pop  (model said: {"genre": "electronic"})
-[ai] model reply: {"style": "deep house", "parts": [{"part": 0, "role": "drums"}, {"part": 1, "role": "sub bass"}, {"part": 2, "role": "lead"}, {"part": 3, "role": "pad"}]}
-[ai] genre: pop  (model said: {"genre": "electronic"})
+[ai] genre: deep house  (model said: {"genre": "electronic"})
 [ai] model reply: {"style": "deep house", "parts": [{"part": 0, "role": "drums"}, {"part": 1, "role": "sub bass"}, {"part": 2, "role": "lead"}, {"part": 3, "role": "pad"}]}

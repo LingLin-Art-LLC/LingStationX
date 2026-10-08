@@ -1,0 +1,7 @@
+# the plain one-beat wobble
+name = "dub wobble"
+type = growl
+table=0 pos=0.15 detn=0.3 sub=0.6 cut=0.2 res=0.45 drv=0.45 l1_len=0.2 l1_int=1 l1_loop=1
+l1_trig=0 l1_p0=0 l1_p1=0.038 l1_p2=0.146 l1_p3=0.309 l1_p4=0.5 l1_p5=0.691 l1_p6=0.854
+l1_p7=0.962 l1_p8=1 l1_p9=0.962 l1_p10=0.854 l1_p11=0.691 l1_p12=0.5 l1_p13=0.309
+l1_p14=0.146 l1_p15=0.038 m_l1c=0.875

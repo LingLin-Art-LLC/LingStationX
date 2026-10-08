@@ -1,0 +1,9 @@
+# the classic yoi sweep with the Talk sequencer on top
+name = "yoi talk"
+type = growl
+table=0.333 pos=0.6 ftype=1 cut=0.5 res=0.5 vow=0.08 drv=0.5 glid=0.2 talk=0.55 t_rate=0.5
+t_glid=0.4 l1_len=0.4 l1_int=0.5 l1_loop=1 l1_trig=1 l1_p0=0 l1_p1=0.062 l1_p2=0.125
+l1_p3=0.188 l1_p4=0.25 l1_p5=0.312 l1_p6=0.375 l1_p7=0.438 l1_p8=0.5 l1_p9=0.562
+l1_p10=0.625 l1_p11=0.688 l1_p12=0.75 l1_p13=0.812 l1_p14=0.875 l1_p15=0.938 m_l1v=1
+m_l1c=0.625 m_envd=0.875 t_s0=1 t_s1=1 t_s2=0.75 t_s3=0 t_s4=0 t_s5=0.25 t_s6=0.5 t_s7=0.5
+t_s8=1 t_s9=1 t_s10=0.75 t_s11=0 t_s12=0 t_s13=0.25 t_s14=0.5 t_s15=0.5

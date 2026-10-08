@@ -1,0 +1,7 @@
+# hard-synced saw with the ratio swept by lane 3
+name = "screech"
+type = growl
+table=0.333 pos=0.2 detn=0.15 sub=0.5 cut=0.75 res=0.3 drv=0.55 shaper=0.5 sync=0.55
+s_mod=0.6 l3_len=0.4 l3_int=0.5 l3_loop=1 l3_trig=0 l3_p0=0 l3_p1=0.062 l3_p2=0.125
+l3_p3=0.188 l3_p4=0.25 l3_p5=0.312 l3_p6=0.375 l3_p7=0.438 l3_p8=0.5 l3_p9=0.562
+l3_p10=0.625 l3_p11=0.688 l3_p12=0.75 l3_p13=0.812 l3_p14=0.875 l3_p15=0.938 m_l3f=0.625
