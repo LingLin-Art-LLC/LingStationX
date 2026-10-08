@@ -1,0 +1,56 @@
+# Generates the stock instrument patches (instruments/*.ling) from the engine's built-ins.
+# Run from the LingStationX folder:  ling run tools/make_patches.ling
+bind start = do {
+    daw_new()
+    fs_mkdir("instruments")
+    bind names = ["Init Saw", "Sub Bass", "Additive Organ", "FM Bell", "Hybrid Pad"]
+    bind i = 0.0
+    while i < len(names) {
+        bind nm = list_get(names, i)
+        bind t = daw_track_add("synth", "")
+        daw_inst_preset(t, nm)
+        daw_track_set_name(t, nm)
+        daw_inst_save(t, "instruments/" + str_replace(nm, " ", "_") + ".ling")
+        bind i = i + 1.0
+    }
+    # drum kits: tweak the physical model of the default kit
+    bind kits = ["Ling_Kit", "Deep_808", "Tight_Punchy", "Roomy"]
+    bind k = 0.0
+    while k < len(kits) {
+        bind d = daw_track_add("drums", "")
+        bind kn = list_get(kits, k)
+        daw_track_set_name(d, str_replace(kn, "_", " "))
+        if kn == "Deep_808" {
+            daw_inst_select_part(d, 0.0)
+            daw_inst_set(d, "tune", 0.25)
+            daw_inst_set(d, "decay", 0.85)
+            daw_inst_set(d, "tension", 0.35)
+            daw_inst_select_part(d, 1.0)
+            daw_inst_set(d, "tune", 0.35)
+            daw_inst_set(d, "body", 0.4)
+        }
+        if kn == "Tight_Punchy" {
+            daw_inst_select_part(d, 0.0)
+            daw_inst_set(d, "decay", 0.25)
+            daw_inst_set(d, "hardness", 0.85)
+            daw_inst_select_part(d, 1.0)
+            daw_inst_set(d, "decay", 0.3)
+            daw_inst_set(d, "hardness", 0.8)
+            daw_inst_select_part(d, 3.0)
+            daw_inst_set(d, "decay", 0.15)
+        }
+        if kn == "Roomy" {
+            daw_inst_select_part(d, 0.0)
+            daw_inst_set(d, "decay", 0.6)
+            daw_inst_select_part(d, 1.0)
+            daw_inst_set(d, "decay", 0.65)
+            daw_inst_select_part(d, 5.0)
+            daw_inst_set(d, "decay", 0.8)
+            daw_fx_add(d, "Reverb")
+        }
+        daw_inst_select_part(d, 0.0)
+        daw_inst_save(d, "instruments/" + kn + ".ling")
+        bind k = k + 1.0
+    }
+    println("wrote patches")
+}

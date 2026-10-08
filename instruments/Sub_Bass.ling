@@ -1,0 +1,7 @@
+# Ling Synth X patch — edit freely; load from the Instrument tab
+name = "Sub Bass"
+type = synth
+wave=0.660 sub=1.000 add=0.000 fm=0.000 cutoff=0.300 reso=0.400 filt_env=0.400
+partials=0.500 rolloff=0.500 odd/even=0.500 fm_ratio=0.250 fm_index=0.300 detune=0.100
+noise=0.000 attack=0.050 decay=0.289 sustain=0.700 release=0.158 lfo_rate=0.300
+lfo_cut=0.000

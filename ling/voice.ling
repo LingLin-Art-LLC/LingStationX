@@ -1,0 +1,125 @@
+# Ling Voice panel (formant singer), in the Ling design system. Uses the knob / selector helpers of growl.ling.
+
+fn voice_header(t, x, y, w) {
+    bind h = 72.0
+    bind mc = ds_col("mod")
+    ds_frame(x, y + 4.0, 118.0, 64.0, mc, "")
+    ds_word(x + 14.0, y + 14.0, 18.0, "LING", mc, false)
+    ds_word(x + 14.0, y + 40.0, 14.0, "voice", mc, true)
+    # singer stepper
+    bind bc = ds_col("bind")
+    bind px = x + 138.0
+    bind presets = daw_inst_presets(t)
+    bind np = len(presets)
+    bind pi = st_get("gr_pre" + num_str(t), 0.0)
+    ds_tile(px, y + 14.0, 22.0, "<", bc, false)
+    if u_hot(px, y + 14.0, 22.0, 22.0) {
+        u_tip("Previous singer")
+        if u_pressed() && np > 0.5 { bind pi = (pi + np - 1.0) % np daw_undo_push() daw_inst_preset(t, list_get(presets, pi)) st_set("gr_pre" + num_str(t), pi) st_set("pc_cur" + num_str(t), list_get(presets, pi)) }
+    }
+    bind nm = sel(np > 0.5, list_get(presets, pi % max(np, 1.0)), "")
+    bind nw = ds_word_w(14.0, "whisper") + 8.0
+    px_outline(px + 26.0, y + 14.0, nw + 4.0, 22.0, bc, 0.5)
+    ds_word(px + 29.0, y + 18.0, 14.0, nm, bc, true)
+    bind nx = px + 26.0 + nw + 8.0
+    ds_tile(nx, y + 14.0, 22.0, ">", bc, false)
+    if u_hot(nx, y + 14.0, 22.0, 22.0) {
+        u_tip("Next singer")
+        if u_pressed() && np > 0.5 { bind pi = (pi + 1.0) % np daw_undo_push() daw_inst_preset(t, list_get(presets, pi)) st_set("gr_pre" + num_str(t), pi) st_set("pc_cur" + num_str(t), list_get(presets, pi)) }
+    }
+    preset_chooser(t, "pc_panel", px, y + 40.0, 172.0)
+    bind sx = nx + 44.0
+    bind snd = daw_track_get(t, "mute") < 0.5
+    bind r = ds_switch("gr_snd", sx, y + 14.0, 16.0, "snd", snd, ds_col("call"), "Sound on or off for this track")
+    if r >= 0.0 { daw_undo_push() daw_track_set(t, "mute", sel(r > 0.5, 0.0, 1.0)) }
+    gr_knob(t, sx + 110.0, y + 28.0, 15.0, "gain", "gain", "call", "Output level")
+    bind mx = sx + 170.0
+    bind lv = m_level(daw_track_get(t, "meter_l"))
+    bind rv = m_level(daw_track_get(t, "meter_r"))
+    bind k = 0.0
+    while k < 12.0 {
+        bind cy = y + 56.0 - k * 4.0
+        bind sp = 5.0 - k * 0.3
+        px_outline(mx, cy, 40.0, 4.0, ds_col("call"), 0.3)
+        if lv * 12.0 > k { ds_hatch(mx + 1.0, cy, 18.0, 4.0, ds_col("call"), 45.0, max(1.5, sp * 0.6), 0.9) }
+        if rv * 12.0 > k { ds_hatch(mx + 21.0, cy, 18.0, 4.0, ds_col("call"), 45.0, max(1.5, sp * 0.6), 0.9) }
+        bind k = k + 1.0
+    }
+    ds_word(x + w - 196.0, y + 4.0, 9.0, "plugin", ds_col("bind"), false)
+    plugin_chooser(t, "pl_panel", x + w - 196.0, y + 16.0, 196.0)
+    return h
+}
+
+fn voice_tract(t, x, y, w) {
+    ds_frame(x, y, w, 196.0, ds_col("asm"), "voice")
+    gr_select(t, x + 12.0, y + 18.0, 14.0, "vowel", ["a", "e", "i", "o", "u"], "asm", "Vowel sung when a note has no lyric")
+    bind fr = daw_inst_plot(t, "filter", 64.0)
+    ds_area(x + 12.0, y + 44.0, w - 24.0, 50.0, fr, ds_col("func"), 45.0, 6.0, "Vocal tract: where the formants of the default vowel sit")
+    bind kx = x + 36.0
+    gr_knob(t, kx, y + 118.0, 15.0, "gender", "gend", "asm", "Gender: moves the formants, low is a deep voice, high a bright one")
+    gr_knob(t, kx + 62.0, y + 118.0, 15.0, "bright", "brgt", "asm", "Brightness of the voice source")
+    gr_knob(t, kx + 124.0, y + 118.0, 15.0, "breath", "brth", "asm", "Breathiness")
+    gr_knob(t, kx + 186.0, y + 118.0, 15.0, "whisp", "whsp", "asm", "Whisper: replaces the voiced sound with breath")
+    gr_knob(t, kx + 248.0, y + 118.0, 15.0, "cons", "cons", "func", "Consonant strength and length")
+}
+
+fn voice_time(t, x, y, w) {
+    ds_frame(x, y, w, 196.0, ds_col("ctl"), "time")
+    bind kx = x + 36.0
+    gr_knob(t, kx, y + 50.0, 15.0, "vib rate", "rate", "ctl", "Vibrato speed")
+    gr_knob(t, kx + 66.0, y + 50.0, 15.0, "vib depth", "dpth", "ctl", "Vibrato depth")
+    gr_knob(t, kx + 132.0, y + 50.0, 15.0, "vib delay", "dely", "ctl", "Vibrato delay: how long a note sits before the vibrato starts")
+    gr_knob(t, kx, y + 130.0, 15.0, "attack", "attk", "ctl", "Attack: how fast the voice swells in")
+    gr_knob(t, kx + 66.0, y + 130.0, 15.0, "release", "rels", "ctl", "Release: how fast the voice fades out")
+    gr_knob(t, kx + 132.0, y + 130.0, 15.0, "glide", "glid", "ctl", "Glide: how slowly the pitch slides between notes")
+}
+
+fn voice_help(t, x, y, w) {
+    bind h = 150.0
+    ds_frame(x, y, w, h, ds_col("bind"), "lyrics")
+    bind c = ds_col("bind")
+    g_text(x + 14.0, y + 18.0, 12.0, C_TEXT, "Open the Piano Roll (F7) on a clip of this track and type lyrics into the strip under the notes:")
+    g_ipa(x + 14.0, y + 38.0, 15.0, c, "[so-fa]-[rei][to][mi-do]")
+    g_text(x + 14.0, y + 62.0, 11.0, C_TEXT_DIM, "[ ]  one note        so-fa  two syllables share the note        ]-[  slur into the next note        [-]  hold the vowel")
+    g_text(x + 14.0, y + 82.0, 11.0, C_TEXT_DIM, "Each syllable can be IPA, plain letters read phonetically (do re mi), pinyin (ni3 hao3), Hanzi, Hangul, kana or Thai.")
+    g_text(x + 14.0, y + 98.0, 11.0, C_TEXT_DIM, "Native script comes in with Ctrl+V or the Paste button; the IPA keys button has every symbol the singer knows.")
+    bind ex = x + 14.0
+    g_uni(ex, y + 118.0, 13.0, ds_col("ink"), "사랑", "korean")
+    g_ipa(ex + 40.0, y + 118.0, 13.0, ds_col("ink"), "sa-ɾaŋ")
+    g_uni(ex + 150.0, y + 118.0, 13.0, ds_col("ink"), "さくら", "japanese")
+    g_ipa(ex + 205.0, y + 118.0, 13.0, ds_col("ink"), "sa-kɯ-ɾa")
+    g_uni(ex + 320.0, y + 118.0, 13.0, ds_col("ink"), "你好", "chinese")
+    g_ipa(ex + 360.0, y + 118.0, 13.0, ds_col("ink"), "ni-xau")
+    g_uni(ex + 470.0, y + 118.0, 13.0, ds_col("ink"), "สวัสดี", "thai")
+    g_ipa(ex + 535.0, y + 118.0, 13.0, ds_col("ink"), "sa-wat̚-diː")
+}
+
+fn voice_panel(x, y, w, h) {
+    g_rect(x, y, w, h, 0.0)
+    bind t = st_get("sel_t", 0.0)
+    if !u_down() { st_set("gr_drag", "") }
+    bind cw = min(w - 32.0, 1000.0)
+    bind x0 = x + 16.0 + (w - 32.0 - cw) * 0.5
+    bind narrow = cw < 700.0
+    bind off = st_get("gr_scroll", 0.0)
+    u_clip(x, y, w, h)
+    bind yy = y + 18.0 - off
+    bind y_start = yy
+    bind yy = yy + voice_header(t, x0, yy, cw) + 18.0
+    bind colw = sel(narrow, cw, floor((cw - 16.0) * 0.62))
+    voice_tract(t, x0, yy, colw)
+    if narrow {
+        bind yy = yy + 214.0
+        voice_time(t, x0, yy, colw)
+    } else {
+        voice_time(t, x0 + colw + 16.0, yy, cw - colw - 16.0)
+    }
+    bind yy = yy + 214.0
+    voice_help(t, x0, yy, cw)
+    bind yy = yy + 168.0
+    ds_frame(x0, yy, cw, 120.0, ds_col("ink"), "play")
+    gr_keyboard(t, x0 + 16.0, yy + 20.0, cw - 32.0, 84.0)
+    bind yy = yy + 140.0
+    u_unclip()
+    st_set("gr_scroll", u_scroll_y("gr_sb", x, y, w - 1.0, h, yy - y_start + 36.0, off))
+}

@@ -1,0 +1,221 @@
+# Lyrics for sung instruments (Ling Voice): the strip under the Piano Roll grid.
+#   type a phrase like  [so-fa]-[rei][to][mi-do]  - one [..] per note, "-" inside = several syllables on one note,
+#   "-" between notes = sustain / slur into the next note, [-] = just sustain the vowel.
+# Each syllable can be IPA, plain letters read phonetically, pinyin, Hanzi, Hangul, kana or Thai script.
+# The field cannot type IME text, so native script comes in with Ctrl+V / Paste; IPA symbols have a palette.
+
+fn lyr_langs() { return ["auto", "ipa", "latin", "pinyin", "korean", "japanese", "thai"] }
+fn lyr_lang_names() { return ["Auto-detect", "IPA", "Latin letters (phonetic)", "Chinese (pinyin / Hanzi)", "Korean (Hangul)", "Japanese (kana)", "Thai"] }
+
+fn lyr_is_voice(t) {
+    if t < 0.0 || t >= daw_track_count() { return false }
+    return daw_track_kind(t) == "voice"
+}
+
+# draw text in a font that has the glyphs (IPA / Hangul / kana / Han / Thai) - the app font has only Latin
+fn g_uni(x, y, size, col, s, script) {
+    bind f = st_get("font_" + script, st_get("font", 0.0))
+    px_text(f, x, y, size, col, s)
+}
+fn g_ipa(x, y, size, col, s) { g_uni(x, y, size, col, s, "ipa") }
+fn g_ipa_fit(x, y, maxw, size, col, s) {
+    bind f = st_get("font_ipa", st_get("font", 0.0))
+    px_text(f, x, y, size, col, px_fit(f, size, maxw, s))
+}
+
+# draw a phrase run by run so each bracketed group gets a font that has its glyphs; returns the end x
+fn g_runs(x, y, size, col, text) {
+    bind cx = x
+    bind parts = str_split(text, "[")
+    bind i = 0.0
+    while i < len(parts) {
+        bind p = list_get(parts, i)
+        if i > 0.0 {
+            bind f0 = st_get("font_latin", st_get("font", 0.0))
+            px_text(f0, cx, y, size, col, "[")
+            bind cx = cx + font_width(f0, size, "[")
+        }
+        bind sub = str_split(p, "]")
+        bind j = 0.0
+        while j < len(sub) {
+            bind seg = list_get(sub, j)
+            if j > 0.0 {
+                bind f1 = st_get("font_latin", st_get("font", 0.0))
+                px_text(f1, cx, y, size, col, "]")
+                bind cx = cx + font_width(f1, size, "]")
+            }
+            if seg != "" {
+                bind f2 = st_get("font_" + daw_lyric_script(seg), st_get("font", 0.0))
+                px_text(f2, cx, y, size, col, seg)
+                bind cx = cx + font_width(f2, size, seg)
+            }
+            bind j = j + 1.0
+        }
+        bind i = i + 1.0
+    }
+    return cx
+}
+
+fn lyr_fonts_load() {
+    bind w = "C:/Windows/Fonts/"
+    bind ipa = font_load(w + "segoeui.ttf")
+    if ipa < 0.0 { bind ipa = font_load(w + "arial.ttf") }
+    if ipa >= 0.0 { st_set("font_ipa", ipa) st_set("font_latin", ipa) }
+    bind k = font_load(w + "malgun.ttf")
+    if k >= 0.0 { st_set("font_korean", k) }
+    bind j = font_load(w + "NotoSansJP-VF.ttf")
+    if j < 0.0 { bind j = font_load(w + "msgothic.ttc") }
+    if j >= 0.0 { st_set("font_japanese", j) }
+    bind z = font_load(w + "NotoSansSC-VF.ttf")
+    if z < 0.0 { bind z = font_load(w + "msyh.ttc") }
+    if z >= 0.0 { st_set("font_chinese", z) }
+    bind th = font_load(w + "leelawad.ttf")
+    if th >= 0.0 { st_set("font_thai", th) }
+}
+
+# symbols the keyboard cannot type, grouped for the palette
+fn lyr_palette() {
+    return [
+        ["vowels", "i y ɨ ʉ ɯ u ɪ ʏ ʊ e ø ɘ ə ɵ ɤ o ɛ œ ɜ ʌ ɔ æ ɐ a ɑ ɒ"],
+        ["stops", "p b t d ʈ ɖ c ɟ k g q ʔ"],
+        ["nasals", "m n ɲ ŋ ɴ"],
+        ["fricatives", "ɸ β f v θ ð s z ʃ ʒ ɕ ʑ ç x ɣ χ h ɦ"],
+        ["liquids", "ɾ r ɹ ɻ l ɭ ʎ ɫ j w ɥ ɰ"],
+        ["marks", "ː ʰ ʲ ʷ ̃ ̚ ͡ [ ] - ~"]
+    ]
+}
+
+fn lyr_insert(sym) {
+    bind cur = sel(st_get("focus", "") == "lyr_text", text_get(), st_get("lyr_text", ""))
+    bind nv = cur + sym
+    text_set(nv)
+    st_set("focus", "lyr_text")
+    st_set("lyr_text_new", nv)
+}
+
+# floating symbol palette above the lyrics strip
+fn lyr_palette_draw(x, y, w) {
+    bind rows = lyr_palette()
+    bind h = len(rows) * 26.0 + 12.0
+    bind py = y - h - 4.0
+    g_rrect(x, py, w, h, 4.0, C_POPUP)
+    g_rframe(x, py, w, h, 4.0, C_POPUP_LINE)
+    bind r = 0.0
+    while r < len(rows) {
+        bind row = list_get(rows, r)
+        bind ry = py + 8.0 + r * 26.0
+        g_text(x + 8.0, ry + 5.0, 10.0, C_TEXT_DIM, list_get(row, 0))
+        bind syms = str_split(list_get(row, 1), " ")
+        bind i = 0.0
+        while i < len(syms) {
+            bind s = list_get(syms, i)
+            bind bx = x + 86.0 + i * 24.0
+            if bx + 22.0 < x + w {
+                bind hot = u_hot(bx, ry, 22.0, 22.0)
+                g_rect(bx, ry, 22.0, 22.0, sel(hot, C_BTN_HOV, C_BTN))
+                g_ipa(bx + 5.0, ry + 3.0, 15.0, C_TEXT_STRONG, s)
+                if hot && u_pressed() { lyr_insert(s) }
+            }
+            bind i = i + 1.0
+        }
+        bind r = r + 1.0
+    }
+}
+
+# the strip: text field, language, IPA preview. Returns its height.
+fn lyr_bar(t, c, x, y, w) {
+    bind h = 46.0
+    g_rect(x, y, w, h, C_BG_PANEL)
+    u_hsep(x, y, w)
+    bind key = num_str(t) + ":" + num_str(c)
+    if st_get("lyr_owner", "") != key {
+        bind info = daw_lyric_text(t, c)
+        st_set("lyr_text", sel(len(info) > 0.5, list_get(info, 0), ""))
+        bind li = 0.0
+        bind k = 0.0
+        while k < len(lyr_langs()) {
+            if len(info) > 1.5 && list_get(info, 1) == list_get(lyr_langs(), k) { bind li = k }
+            bind k = k + 1.0
+        }
+        st_set("lyr_lang", li)
+        st_set("lyr_owner", key)
+        if st_get("focus", "") == "lyr_text" { st_set("focus", "") }
+    }
+    bind lang = list_get(lyr_langs(), st_get("lyr_lang", 0.0))
+    g_text(x + 10.0, y + 8.0, 12.0, C_VIOLET, "Lyrics")
+    # field (plain ASCII typing; the symbol palette and Paste cover everything else)
+    bind fx = x + 62.0
+    bind fw = w - 62.0 - 430.0
+    bind cur = st_get("lyr_text", "")
+    bind focused = st_get("focus", "") == "lyr_text"
+    # Ctrl+V pastes the clipboard (Hangul, kana, Han, Thai, IPA ...)
+    if focused && (key_down("lctrl") || key_down("rctrl")) && key_pressed("v") {
+        bind pasted = str_replace(str_replace(daw_clipboard_get(), "\n", " "), "\r", "")
+        text_set(text_get() + pasted)
+    }
+    bind nv = u_textfield("lyr_text", fx, y + 4.0, fw, 22.0, cur)
+    if focused { bind nv = text_get() }
+    bind scr = daw_lyric_script(nv)
+    # u_textfield drew the text with the Latin font: overdraw non-Latin text with a font that has the glyphs
+    if scr != "latin" {
+        g_rect(fx + 2.0, y + 6.0, fw - 4.0, 18.0, C_BG_DEEP)
+        px_clip(fx + 2.0, y + 6.0, fw - 4.0, 18.0)
+        g_runs(fx + 6.0, y + 7.0, 13.0, C_TEXT_STRONG, nv)
+        px_unclip()
+    }
+    if nv != cur {
+        if st_get("lyr_undo", 0.0) < 0.5 { daw_undo_push() st_set("lyr_undo", 1.0) }
+        st_set("lyr_text", nv)
+        daw_lyric_apply(t, c, nv, lang)
+    }
+    if !focused { st_set("lyr_undo", 0.0) }
+    # language
+    bind lr = u_combo("lyr_lang_cb", fx + fw + 8.0, y + 4.0, 172.0, 22.0, lyr_lang_names(), st_get("lyr_lang", 0.0))
+    if lr >= 0.0 {
+        st_set("lyr_lang", lr)
+        daw_undo_push()
+        daw_lyric_apply(t, c, nv, list_get(lyr_langs(), lr))
+    }
+    bind bx = fx + fw + 188.0
+    if u_button("lyr_pal", bx, y + 4.0, 64.0, 22.0, "IPA keys", sel(st_get("lyr_pal", 0.0) > 0.5, C_SEL, 0.0)) { st_set("lyr_pal", 1.0 - st_get("lyr_pal", 0.0)) }
+    if u_button("lyr_paste", bx + 68.0, y + 4.0, 52.0, 22.0, "Paste", 0.0) {
+        bind pasted = str_replace(str_replace(daw_clipboard_get(), "\n", " "), "\r", "")
+        bind nv2 = nv + pasted
+        st_set("lyr_text", nv2)
+        text_set(nv2)
+        daw_undo_push()
+        daw_lyric_apply(t, c, nv2, lang)
+    }
+    if u_button("lyr_clear", bx + 124.0, y + 4.0, 44.0, 22.0, "Clear", 0.0) {
+        daw_undo_push()
+        st_set("lyr_text", "")
+        text_set("")
+        daw_lyric_apply(t, c, "", lang)
+    }
+    # what will be sung
+    bind ipa = daw_lyric_ipa(nv, lang)
+    bind nn = daw_clip_get(t, c, "notes")
+    bind words = 0.0
+    if str_trim(ipa) != "" { bind words = len(str_split(str_trim(ipa), " ")) }
+    g_text(x + 10.0, y + 31.0, 10.0, C_TEXT_DIM, "sings")
+    g_ipa_fit(fx, y + 29.0, w - 62.0 - 200.0, 13.0, C_TEXT, sel(str_trim(ipa) == "", "(no lyrics)", ipa))
+    bind note = num_str(words) + " lyric" + sel(words == 1.0, "", "s") + " / " + num_str(nn) + " note" + sel(nn == 1.0, "", "s")
+    bind warn = words > nn + 0.5
+    g_text_r(x + w - 10.0, y + 31.0, 10.0, sel(warn, C_ORANGE, C_TEXT_DIM), note + sel(warn, " - extra lyrics are ignored", ""))
+    if st_get("lyr_pal", 0.0) > 0.5 { lyr_palette_draw(fx, y, min(w - 70.0, 86.0 + 28.0 * 24.0)) }
+    return h
+}
+
+# lyric text inside a note rectangle in the roll
+fn lyr_note_label(x, y, w, h, lyric, issel) {
+    if lyric == "" || w < 14.0 { return 0.0 }
+    bind txt = lyric
+    if str_starts_with(txt, "~") {
+        bind txt = str_slice(txt, 1.0, str_len(txt))
+        g_rect(x, y + h * 0.5, 4.0, 1.0, C_TEXT_STRONG)
+        if txt == "" { return 0.0 }
+        g_ipa_fit(x + 6.0, y - 1.0, w - 8.0, 11.0, sel(issel, 16777215.0, C_TEXT_STRONG), txt)
+        return 0.0
+    }
+    g_ipa_fit(x + 3.0, y - 1.0, w - 5.0, 11.0, sel(issel, 16777215.0, C_TEXT_STRONG), txt)
+}

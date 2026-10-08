@@ -1,0 +1,198 @@
+# ━━━ timeline.ling — the ruler shared by the Arranger and the Piano Roll ━━━
+# Click or drag = playhead.  Double-click then drag (or Shift+drag) = select a time range (and the clips / notes in it).
+# Ctrl+drag or the "Loop" chip on a selected range = loop it.  Drag a loop edge to resize the loop.  Esc clears the range.
+# The range is kept in project beats (rg_on, rg_a, rg_b) so it survives switching between the two views.
+# mode: 0 = arranger (project beats), 1 = piano roll (beats from the clip start; origin = the clip's start in the project)
+
+fn tl_region_on() { return st_get("rg_on", 0.0) > 0.5 }
+fn tl_region_clear() { st_set("rg_on", 0.0) }
+fn tl_snap(mode, v) { return sel(mode > 0.5, roll_snap(v), snap_to(v)) }
+
+# which labels fit: every `step` units, fading out when a unit is only a few pixels wide
+fn tl_label_step(px_unit) {
+    bind step = 1.0
+    while step * px_unit < 44.0 && step < 4096.0 { bind step = step * 2.0 }
+    return [step, clampf((px_unit - 1.5) / 2.0, 0.0, 1.0)]
+}
+
+# bar / beat numbers along a ruler (unit = beats per label unit: 4 for bars, 1 for beats)
+fn tl_numbers(gx, gw, ax, bw, unit, size, ty, bg) {
+    bind pxu = bw * unit
+    bind ls = tl_label_step(pxu)
+    bind step = list_get(ls, 0)
+    bind al = list_get(ls, 1)
+    if al < 0.04 { return 0.0 }
+    bind u = floor(ax / unit / step) * step
+    bind lim = ax / unit + gw / pxu + step
+    bind col = c_mix(bg, 13158600.0, al)
+    while u < lim {
+        bind lx = gx + (u * unit - ax) * bw
+        bind txt = num_str(u + 1.0)
+        # a number that would be cut by the edge of the ruler is left out
+        if lx + 3.0 > gx && lx + 6.0 + g_text_w(size, txt) < gx + gw {
+            g_text(lx + 3.0, ty, size, col, txt)
+        }
+        bind u = u + step
+    }
+}
+
+fn tl_chip(id, x, y, w, h, label, tip) {
+    bind hot = u_hot(x, y, w, h)
+    g_rrect(x, y, w, h, 3.0, sel(hot, C_SEL, C_BTN))
+    g_text_c(x + w * 0.5, y + (h - 11.0) * 0.5 - 1.0, 11.0, C_TEXT_STRONG, label)
+    if hot {
+        st_set("tl_chip", 1.0)
+        u_tip(tip)
+        return u_pressed()
+    }
+    return false
+}
+
+# the selected range on the ruler with its Loop / clear chips, and the transport loop on a ruler that does not draw it itself
+fn tl_ruler_marks(gx, y, gw, rh, ax, bw, origin, draw_loop) {
+    st_set("tl_chip", 0.0)
+    u_clip(gx, y, gw, rh)
+    if draw_loop && daw_loop_on() > 0.5 {
+        bind lx0 = gx + (daw_loop_start() - origin - ax) * bw
+        bind lx1 = gx + (daw_loop_end() - origin - ax) * bw
+        g_rect_a(lx0, y, lx1 - lx0, rh, C_LOOP, 0.35)
+        g_rect(lx0, y, 2.0, rh, 9887999.0)
+        g_rect(lx1 - 1.0, y, 2.0, rh, 9887999.0)
+    }
+    if tl_region_on() {
+        bind a = st_get("rg_a", 0.0)
+        bind b = st_get("rg_b", 0.0)
+        bind x0 = gx + (a - origin - ax) * bw
+        bind x1 = gx + (b - origin - ax) * bw
+        g_rect_a(x0, y, x1 - x0, rh, 5263608.0, 0.55)
+        g_rect(x0, y, 1.0, rh, 7900159.0)
+        g_rect(x1, y, 1.0, rh, 7900159.0)
+        if st_get("tl_drag", "") != "region" {
+            bind cx = clampf(x1 + 4.0, gx + 2.0, gx + gw - 70.0)
+            if tl_chip("tl_loop", cx, y + 2.0, 40.0, rh - 4.0, "Loop", "Loop this range and play it (Ctrl+L)") { tl_loop_region() }
+            if tl_chip("tl_clr", cx + 44.0, y + 2.0, 20.0, rh - 4.0, "x", "Clear the selected range (Esc)") { tl_region_clear() }
+        }
+    }
+    u_unclip()
+}
+
+fn tl_loop_region() {
+    if !tl_region_on() { return 0.0 }
+    bind a = st_get("rg_a", 0.0)
+    bind b = st_get("rg_b", 0.0)
+    daw_set_loop(1.0, a, max(b, a + 0.25))
+    daw_seek(a)
+    st_set("status", "Looping " + fmt2(a) + " - " + fmt2(b) + " (beats)")
+}
+
+# the selected range as a tint over the grid / lanes
+fn tl_region_body(gx, y, gw, h, ax, bw, origin) {
+    if !tl_region_on() { return 0.0 }
+    bind x0 = gx + (st_get("rg_a", 0.0) - origin - ax) * bw
+    bind x1 = gx + (st_get("rg_b", 0.0) - origin - ax) * bw
+    g_rect_a(x0, y, x1 - x0, h, 5263608.0, 0.13)
+    g_rect(x0, y, 1.0, h, 7900159.0)
+    g_rect(x1, y, 1.0, h, 7900159.0)
+}
+
+# the transport loop over the grid / lanes of a view that does not draw it (the roll)
+fn tl_loop_body(gx, y, gw, h, ax, bw, origin) {
+    if daw_loop_on() < 0.5 { return 0.0 }
+    bind lx0 = gx + (daw_loop_start() - origin - ax) * bw
+    bind lx1 = gx + (daw_loop_end() - origin - ax) * bw
+    g_rect_a(lx0, y, lx1 - lx0, h, C_LOOP, 0.07)
+    g_rect(lx0, y, 1.0, h, C_LOOP_EDGE)
+    g_rect(lx1, y, 1.0, h, C_LOOP_EDGE)
+}
+
+# clips (arranger) or notes (roll) inside the selected range become the selection
+fn tl_region_select(mode, origin) {
+    bind a = st_get("rg_a", 0.0)
+    bind b = st_get("rg_b", 0.0)
+    if mode < 0.5 {
+        sel_clear()
+        bind t = 0.0
+        while t < daw_track_count() {
+            bind c = 0.0
+            while c < daw_clip_count(t) {
+                if daw_clip_get(t, c, "start") < b && daw_clip_get(t, c, "end") > a { sel_add(t, c) }
+                bind c = c + 1.0
+            }
+            bind t = t + 1.0
+        }
+        return 0.0
+    }
+    bind tc = roll_clip()
+    bind t = list_get(tc, 0)
+    bind c = list_get(tc, 1)
+    if c < 0.0 { return 0.0 }
+    bind notes = daw_clip_notes(t, c)
+    st_lclear("rsel")
+    bind n = len(notes) / 7.0
+    bind i = 0.0
+    while i < n {
+        bind ns = list_get(notes, i * 7.0) + origin
+        bind ne = ns + list_get(notes, i * 7.0 + 1.0)
+        if ne > a && ns < b { st_lpush("rsel", i) }
+        bind i = i + 1.0
+    }
+}
+
+# mouse handling for the ruler row
+fn tl_input(gx, y, gw, rh, ax, bw, origin, mode) {
+    bind mx = u_mx()
+    bind rb = max(0.0, ax + (mx - gx) / bw)
+    bind pb = max(0.0, origin + tl_snap(mode, rb))
+    bind hot = u_hot(gx, y, gw, rh) && st_get("tl_chip", 0.0) < 0.5
+    bind drag = st_get("tl_drag", "")
+    if hot && drag == "" { u_tip("Click: playhead  |  double-click + drag: select a range  |  Ctrl+drag: loop") }
+    if hot && u_pressed() && drag == "" && u_active() == "" {
+        bind lon = daw_loop_on() > 0.5
+        bind ex0 = gx + (daw_loop_start() - origin - ax) * bw
+        bind ex1 = gx + (daw_loop_end() - origin - ax) * bw
+        u_set_active("tl")
+        if lon && abs(mx - ex0) < 5.0 { st_set("tl_drag", "loop_l") }
+        else if lon && abs(mx - ex1) < 5.0 { st_set("tl_drag", "loop_r") }
+        else if u_ctrl() {
+            st_set("tl_drag", "loop")
+            st_set("tl_anchor", pb)
+        } else if u_double() || u_shift() {
+            st_set("tl_drag", "region")
+            st_set("tl_anchor", pb)
+            st_set("tl_moved", 0.0)
+            st_set("rg_a", pb)
+            st_set("rg_b", pb)
+            st_set("rg_on", 1.0)
+        } else {
+            st_set("tl_drag", "seek")
+            daw_seek(pb)
+        }
+    }
+    bind drag = st_get("tl_drag", "")
+    if drag != "" && u_down() {
+        bind an = st_get("tl_anchor", 0.0)
+        if drag == "seek" { daw_seek(pb) }
+        if drag == "loop_l" { daw_set_loop(1.0, min(pb, daw_loop_end() - 0.25), daw_loop_end()) }
+        if drag == "loop_r" { daw_set_loop(1.0, daw_loop_start(), max(pb, daw_loop_start() + 0.25)) }
+        if drag == "loop" { daw_set_loop(1.0, min(an, pb), max(max(an, pb), min(an, pb) + 0.25)) }
+        if drag == "region" {
+            st_set("rg_a", min(an, pb))
+            st_set("rg_b", max(an, pb))
+            if abs(pb - an) > 0.01 {
+                st_set("tl_moved", 1.0)
+                tl_region_select(mode, origin)
+                st_set("cmp_where", 2.0)
+                st_set("pt_where", 2.0)
+            }
+        }
+    }
+    if drag != "" && u_released() {
+        if drag == "region" && st_get("tl_moved", 0.0) < 0.5 {
+            # a double-click with no drag plays from there
+            tl_region_clear()
+            daw_seek(pb)
+            daw_play()
+        }
+        st_set("tl_drag", "")
+    }
+}

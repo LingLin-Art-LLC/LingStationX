@@ -1,0 +1,11 @@
+# Ling Growl patch - edit freely; load from the Parameters tab
+name = "reese"
+type = growl
+detn=0.650 cut=0.320 res=0.250 drv=0.250 glid=0.350 wide=0.500 l1_len=1.000 l1_int=1.000
+l1_loop=1.000 l1_trig=0.000 l1_p0=0.000 l1_p1=0.062 l1_p2=0.125 l1_p3=0.312 l1_p4=0.500
+l1_p5=0.688 l1_p6=0.875 l1_p7=0.938 l1_p8=1.000 l1_p9=0.938 l1_p10=0.875 l1_p11=0.688
+l1_p12=0.500 l1_p13=0.312 l1_p14=0.125 l1_p15=0.062 l2_len=0.800 l2_int=1.000
+l2_loop=1.000 l2_trig=0.000 l2_p0=0.000 l2_p1=0.062 l2_p2=0.125 l2_p3=0.312 l2_p4=0.500
+l2_p5=0.688 l2_p6=0.875 l2_p7=0.938 l2_p8=1.000 l2_p9=0.938 l2_p10=0.875 l2_p11=0.688
+l2_p12=0.500 l2_p13=0.312 l2_p14=0.125 l2_p15=0.062 m_l1c=0.750 m_l2n=0.750 m_l2w=0.625
+m_whlc=0.875

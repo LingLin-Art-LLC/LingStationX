@@ -1,0 +1,141 @@
+# ━━━ pattern.ling — the Pattern tab of the piano roll's Compose column ━━━
+# Drum tracks: a rhythm generator (house, techno, trap, dnb, breakbeat ..., or euclidean) written into the selected time range.
+# Melodic tracks: turn chords into arpeggios, or write an arpeggio over the project's chords, with an order, a rate, octaves,
+# a gate and a rhythm mask (offbeat, gallop, euclidean ...). Both work on the selected range, the playhead or the whole clip.
+
+fn pt_drum_names() { return ["Four on the floor", "House", "Techno", "Trance", "Disco", "Breakbeat", "Trap", "Drum and bass", "Half-time", "Boom bap", "One drop", "Euclidean"] }
+fn pt_drum_ids() { return ["fourfloor", "house", "techno", "trance", "disco", "breakbeat", "trap", "dnb", "halftime", "boombap", "onedrop", "euclid"] }
+fn pt_orders() { return ["up", "down", "updown", "pingpong", "random"] }
+fn pt_order_names() { return ["Up", "Down", "Up and down", "Ping-pong", "Random"] }
+fn pt_rates() { return ["1/4", "1/8", "1/16", "1/32"] }
+fn pt_rhythm_names() { return ["Every step", "Off-beat", "Gallop", "Syncopated", "Dotted", "Euclidean"] }
+
+fn pt_rhythm() {
+    bind i = st_get("pt_rhy", 0.0)
+    if i < 0.5 { return "" }
+    if i < 1.5 { return "offbeat" }
+    if i < 2.5 { return "gallop" }
+    if i < 3.5 { return "syncopated" }
+    if i < 4.5 { return "dotted" }
+    return "euclid:" + num_str(st_get("pt_eh", 5.0)) + "," + num_str(st_get("pt_es", 16.0)) + "," + num_str(st_get("pt_er", 0.0))
+}
+
+# notes the arpeggiator works on: the selected ones, else the ones in the selected range, else every note
+fn pt_pick(t, c) {
+    bind out = []
+    bind i = 0.0
+    while i < st_llen("rsel") {
+        bind out = list_push(out, st_lget("rsel", i))
+        bind i = i + 1.0
+    }
+    return out
+}
+
+# [start, bars, mode] for writing: the selected range (replacing only it), the playhead (adding), or the whole clip
+fn pt_target(t, c) {
+    bind wh = st_get("pt_where", 0.0)
+    bind cs = daw_clip_get(t, c, "start")
+    bind bars = st_get("pt_bars", 4.0)
+    if wh > 1.5 && tl_region_on() {
+        bind a = st_get("rg_a", 0.0)
+        bind b = st_get("rg_b", 0.0)
+        return [max(0.0, a - cs), max(1.0, round((b - a) / 4.0)), 2.0]
+    }
+    if wh > 0.5 { return [max(0.0, daw_position() - cs), bars, 1.0] }
+    return [0.0, bars, 0.0]
+}
+
+fn pt_write(t, c, spec) {
+    bind tg = pt_target(t, c)
+    bind full = spec + ";bars=" + num_str(list_get(tg, 1)) + ";seed=" + num_str(st_get("pt_seed", 1.0))
+    daw_undo_push()
+    bind n = daw_th_generate(t, c, full, list_get(tg, 0), list_get(tg, 2))
+    st_set("pt_seed", st_get("pt_seed", 1.0) + 1.0)
+    st_set("pt_msg", "Wrote " + num_str(n) + " notes at bar " + num_str(floor(list_get(tg, 0) / 4.0) + 1.0) + ", " + num_str(list_get(tg, 1)) + " bar(s). Press again for a variation (Ctrl+Z undoes).")
+    st_set("rfocus_t", 0.0 - 1.0)
+}
+
+fn pt_common(t, c, x, y, w) {
+    bind wr = u_combo("pt_where_c", x + 10.0, y, 150.0, 24.0, ["Replace the clip", "Add at the playhead", "In the selected range"], st_get("pt_where", 0.0))
+    if wr >= 0.0 { st_set("pt_where", wr) }
+    bind inrange = st_get("pt_where", 0.0) > 1.5 && tl_region_on()
+    bind bv = u_dragval("pt_bars_d", x + 168.0, y, w - 178.0, 24.0, st_get("pt_bars", 4.0), 1.0, 64.0, 0.08, sel(inrange, "range", num_str(st_get("pt_bars", 4.0)) + " bars"))
+    if u_has(bv) && !inrange { st_set("pt_bars", round(bv)) }
+    if st_get("pt_where", 0.0) > 1.5 && !tl_region_on() {
+        g_text(x + 10.0, y + 28.0, 10.0, C_ORANGE, "No range selected: double-click then drag on the ruler.")
+    }
+}
+
+fn th_pattern_tab(t, c, x, y, w) {
+    bind drums = daw_track_kind_drums(t)
+    if c < 0.0 {
+        g_text(x + 10.0, y, 12.0, C_TEXT_DIM, "Select a clip in the Arranger first.")
+        return 0.0
+    }
+    g_text(x + 10.0, y - 14.0, 11.0, C_TEXT_DIM, sel(drums, "Drum pattern for the selected range", "Arpeggios and rhythm for the selected range"))
+    pt_common(t, c, x, y + 4.0, w)
+    bind by = y + 48.0
+    if drums {
+        bind dp = u_combo("pt_dpat_c", x + 10.0, by, w - 20.0, 24.0, pt_drum_names(), st_get("pt_dpat", 1.0))
+        if dp >= 0.0 { st_set("pt_dpat", dp) }
+        g_text(x + 10.0, by + 36.0, 11.0, C_TEXT_DIM, "Density")
+        bind v1 = u_hslider("pt_dens", x + 76.0, by + 32.0, w - 96.0, 18.0, st_get("pt_dens", 0.5), 0.0, 1.0, C_ORANGE)
+        if u_has(v1) { st_set("pt_dens", v1) }
+        g_text(x + 10.0, by + 60.0, 11.0, C_TEXT_DIM, "Swing")
+        bind v2 = u_hslider("pt_swing", x + 76.0, by + 56.0, w - 96.0, 18.0, st_get("pt_swing", 0.0), 0.0, 1.0, C_VIOLET)
+        if u_has(v2) { st_set("pt_swing", v2) }
+        g_text(x + 10.0, by + 84.0, 11.0, C_TEXT_DIM, "Fills")
+        bind v3 = u_hslider("pt_fills", x + 76.0, by + 80.0, w - 96.0, 18.0, st_get("pt_fills", 0.5), 0.0, 1.0, C_BLUE)
+        if u_has(v3) { st_set("pt_fills", v3) }
+        if u_button("pt_go_d", x + 10.0, by + 112.0, w - 20.0, 30.0, "Write the drum pattern", C_SEL) {
+            bind spec = "kind=drums;pattern=" + list_get(pt_drum_ids(), st_get("pt_dpat", 1.0)) + ";density=" + fmt2(st_get("pt_dens", 0.5)) + ";swing=" + fmt2(st_get("pt_swing", 0.0)) + ";fills=" + fmt2(st_get("pt_fills", 0.5))
+            pt_write(t, c, spec)
+        }
+        bind msg = st_get("pt_msg", "")
+        if msg != "" { th_wrap(x + 10.0, by + 152.0, w - 20.0, 11.0, C_GREEN, msg, 4.0) }
+        return 0.0
+    }
+    # arpeggios
+    g_text(x + 10.0, by + 4.0, 11.0, C_TEXT_DIM, "Order")
+    bind od = u_combo("pt_order_c", x + 56.0, by, 112.0, 24.0, pt_order_names(), st_get("pt_order", 0.0))
+    if od >= 0.0 { st_set("pt_order", od) }
+    g_text(x + 176.0, by + 4.0, 11.0, C_TEXT_DIM, "Rate")
+    bind rt = u_combo("pt_rate_c", x + 210.0, by, w - 220.0, 24.0, pt_rates(), st_get("pt_rate", 2.0))
+    if rt >= 0.0 { st_set("pt_rate", rt) }
+    g_text(x + 10.0, by + 40.0, 11.0, C_TEXT_DIM, "Octaves")
+    bind ov = u_dragval("pt_oct_d", x + 66.0, by + 36.0, 50.0, 22.0, st_get("pt_oct", 2.0), 1.0, 4.0, 0.03, num_str(st_get("pt_oct", 2.0)))
+    if u_has(ov) { st_set("pt_oct", round(ov)) }
+    g_text(x + 128.0, by + 40.0, 11.0, C_TEXT_DIM, "Gate")
+    bind gv = u_hslider("pt_gate", x + 164.0, by + 36.0, w - 184.0, 18.0, st_get("pt_gate", 0.9), 0.1, 1.2, C_GREEN)
+    if u_has(gv) { st_set("pt_gate", gv) }
+    g_text(x + 10.0, by + 68.0, 11.0, C_TEXT_DIM, "Rhythm")
+    bind ry = u_combo("pt_rhy_c", x + 66.0, by + 64.0, w - 76.0, 24.0, pt_rhythm_names(), st_get("pt_rhy", 0.0))
+    if ry >= 0.0 { st_set("pt_rhy", ry) }
+    if st_get("pt_rhy", 0.0) > 4.5 {
+        g_text(x + 10.0, by + 100.0, 11.0, C_TEXT_DIM, "Hits")
+        bind h1 = u_dragval("pt_eh_d", x + 44.0, by + 96.0, 44.0, 22.0, st_get("pt_eh", 5.0), 1.0, 32.0, 0.05, num_str(st_get("pt_eh", 5.0)))
+        if u_has(h1) { st_set("pt_eh", round(h1)) }
+        g_text(x + 96.0, by + 100.0, 11.0, C_TEXT_DIM, "Steps")
+        bind h2 = u_dragval("pt_es_d", x + 134.0, by + 96.0, 44.0, 22.0, st_get("pt_es", 16.0), 2.0, 32.0, 0.05, num_str(st_get("pt_es", 16.0)))
+        if u_has(h2) { st_set("pt_es", round(h2)) }
+        g_text(x + 186.0, by + 100.0, 11.0, C_TEXT_DIM, "Turn")
+        bind h3 = u_dragval("pt_er_d", x + 220.0, by + 96.0, 44.0, 22.0, st_get("pt_er", 0.0), 0.0, 31.0, 0.05, num_str(st_get("pt_er", 0.0)))
+        if u_has(h3) { st_set("pt_er", round(h3)) }
+    }
+    bind opts = ";order=" + list_get(pt_orders(), st_get("pt_order", 0.0)) + ";rate=" + list_get(pt_rates(), st_get("pt_rate", 2.0)) + ";octaves=" + num_str(st_get("pt_oct", 2.0)) + ";gate=" + fmt2(st_get("pt_gate", 0.9)) + ";rhythm=" + pt_rhythm()
+    bind ny = by + 128.0
+    bind sel_n = st_llen("rsel")
+    if u_button("pt_arp_sel", x + 10.0, ny, w - 20.0, 28.0, sel(sel_n > 0.5, "Turn the " + num_str(sel_n) + " selected notes into an arpeggio", "Turn every chord in the clip into an arpeggio"), C_SEL) {
+        daw_undo_push()
+        bind made = daw_roll_arp(t, c, pt_pick(t, c), list_get(pt_rates(), st_get("pt_rate", 2.0)), list_get(pt_orders(), st_get("pt_order", 0.0)), st_get("pt_oct", 2.0), st_get("pt_gate", 0.9), pt_rhythm(), st_get("pt_seed", 1.0))
+        st_lclear("rsel")
+        st_set("pt_seed", st_get("pt_seed", 1.0) + 1.0)
+        st_set("pt_msg", "Arpeggio: " + num_str(made) + " notes now (Ctrl+Z undoes)")
+    }
+    if u_button("pt_arp_gen", x + 10.0, ny + 34.0, w - 20.0, 28.0, "Write an arpeggio over the project's chords", 0.0) {
+        pt_write(t, c, "kind=arp;density=0.8;harmony=project" + opts)
+    }
+    bind msg = st_get("pt_msg", "")
+    if msg != "" { th_wrap(x + 10.0, ny + 72.0, w - 20.0, 11.0, C_GREEN, msg, 4.0) }
+    g_text(x + 10.0, ny + 130.0, 10.0, C_TEXT_DIM, "Select notes with the Select tool, or select a range on the ruler.")
+}

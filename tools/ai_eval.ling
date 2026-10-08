@@ -1,0 +1,33 @@
+# Evaluate the instrument-choosing model on real projects:  ling run --interp tools/ai_eval.ling --model assets/models/Qwen3-1.7B-Q8_0.gguf
+use "../ling/ai.ling"
+
+bind start = do {
+    bind model = cli_arg("model", "assets/models/Qwen3-1.7B-Q8_0.gguf")
+    bind h = llm_load(model, "assets/models/tokenizer.json", 0)
+    println("== ", model, " handle ", h)
+    bind files = ["C:/Users/User/Music/Anthem of Ling Country/Anthem of Ling Country.flp", "C:/Users/User/Documents/Image-Line/FL Studio/Projects/Arena/Arena.flp", "C:/Users/User/Documents/Image-Line/FL Studio/Projects/Backup/HotBeat_3 (autosaved at 14h13).flp", "C:/Users/User/Music/AmbientMetroidStuff/AmbientMetroidStuff.flp", "tools/test_multi.mid"]
+    bind total_t = 0.0
+    bind fi = 0.0
+    while fi < len(files) {
+        bind f = list_get(files, fi)
+        bind user = daw_ai_prompt(f)
+        if user != "" {
+            bind t0 = time_now()
+            bind job = llm_generate_start(h, ai_system(), ai_example() + "<|user|>\n" + user + "\n", 400, 0.1, 0.9)
+            while !llm_generate_done(job) && time_now() - t0 < 60.0 { sleep(100) }
+            bind raw = llm_generate_poll(job)
+            bind dt = time_now() - t0
+            bind total_t = total_t + dt
+            println("-- ", f, "  (", dt, " s)")
+            println("   reply: ", raw)
+            bind c = daw_ai_choose(f, raw)
+            bind i = 0.0
+            while i < len(c) / 4.0 {
+                println("   part ", list_get(c, i * 4.0), " -> ", list_get(c, i * 4.0 + 1.0), ": ", list_get(c, i * 4.0 + 2.0), "   [", list_get(c, i * 4.0 + 3.0), "]")
+                bind i = i + 1.0
+            }
+        }
+        bind fi = fi + 1.0
+    }
+    println("total generation time ", total_t, " s")
+}

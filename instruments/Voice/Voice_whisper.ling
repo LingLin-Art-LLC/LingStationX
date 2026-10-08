@@ -1,0 +1,4 @@
+# Ling Voice patch - a formant singer; give notes IPA lyrics in the Piano Roll
+name = "whisper"
+type = voice
+gender=0.550 bright=0.800 breath=0.300 whisp=0.900 vib_depth=0.000 attack=0.100 release=0.200 glide=0.100 cons=0.600 gain=0.900

@@ -1,0 +1,12 @@
+# Ling Prism patch - edit freely; load from the Parameters tab
+name = "Neuro Bass"
+type = prism
+a_wave=0.2857 a_uni=0.3333 a_det=0.6055 a_sprd=0.6000 a_oct=0.5000 a_fine=0.5000 a_lvl=0.8000
+a_warp=0.0000 b_wave=0.2857 b_uni=0.0000 b_det=0.0000 b_sprd=0.5000 b_oct=0.2500 b_semi=0.5000
+b_fine=0.5000 b_lvl=0.6000 b_warp=0.0000 mode=0.4000 amt=0.4000 sub=0.3000 ftype=0.2500
+cut=0.4474 res=0.5000 drive=0.7000 keytr=0.5000 fenv=0.5000 amp_a=0.0258 amp_d=0.2179
+amp_s=0.9000 amp_r=0.1183 m1_len=0.1429 m1_time=0.2994 m1_loop=0.0000 m1_int=0.5000 m1_x0=0.0000
+m1_y0=1.0000 m1_x1=0.2500 m1_y1=0.3500 m1_x2=0.6000 m1_y2=0.1000 m1_x3=1.0000 m1_y3=0.0000
+x_m1cut=0.7000 l1_rate=0.5535 l1_shp=0.0000 x_l1cut=0.6750 hz_mix=0.2000 hz_1=0.2500 hz_2=0.3958
+ph_mix=0.0000 ph_rate=0.3693 ph_dep=0.6000 ph_fb=0.4000 ph_st=0.3333 ch_mix=0.0000
+ch_rate=0.0667 dl_mix=0.0000 dl_time=0.4286 dl_fb=0.4000 rv_mix=0.0400 rv_size=0.6000

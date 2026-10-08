@@ -1,0 +1,881 @@
+# ━━━ modals.ling — egui-style floating windows ━━━
+
+fn modal_open(name) {
+    st_set("modal", name)
+    st_set("modal_t0", st_get("now", 0.0))
+    st_set("modal_tab", 0.0)
+    st_set("focus", "")
+}
+fn modal_close() {
+    st_set("modal", "")
+    st_set("focus", "")
+}
+# open the rename/text prompt: kind picks what happens on OK
+fn modal_text(title, kind, initial) {
+    st_set("text_title", title)
+    st_set("text_kind", kind)
+    modal_open("text")
+    st_set("text_val", initial)
+    text_set(initial)
+    st_set("focus", "text_modal")
+}
+
+# window chrome; leaves content origin in wx, wy. returns nothing.
+fn win_begin(title, w, h) {
+    bind W = get_width()
+    bind H = get_height()
+    bind x = floor((W - w) * 0.5)
+    bind y = floor((H - h) * 0.5) - 20.0
+    g_rect_a(0.0, 0.0, W, H, 0, 0.45)
+    px_rrect(x + 3.0, y + 5.0, w, h, 8.0, 0, 0.5)
+    g_rrect(x, y, w, h, 7.0, C_BG_PANEL)
+    g_rframe(x, y, w, h, 7.0, C_POPUP_LINE)
+    g_rrect(x, y, w, 26.0, 7.0, 2434344.0)
+    g_rect(x, y + 14.0, w, 12.0, 2434344.0)
+    g_text(x + 12.0, y + 6.0, 13.0, C_TEXT_STRONG, title)
+    bind hot = u_hot(x + w - 26.0, y + 3.0, 20.0, 20.0)
+    if hot { g_rrect(x + w - 26.0, y + 3.0, 20.0, 20.0, 4.0, C_RED) }
+    icon_draw("x", x + w - 16.0, y + 13.0, 10.0, C_TEXT_STRONG)
+    if hot && u_pressed() { modal_close() }
+    u_hsep(x, y + 26.0, w)
+    st_set("wx", x)
+    st_set("wy", y + 34.0)
+    st_set("ww", w)
+    st_set("wh", h - 34.0)
+}
+
+# ── text input ───────────────────────────────────────────────────────────────
+fn u_textfield(id, x, y, w, h, value) {
+    bind focused = st_get("focus", "") == id
+    bind hot = u_hot(x, y, w, h)
+    if focused && u_pressed() && !hot && st_get("blk", 0.0) < 0.5 {
+        st_set("focus", "")
+        bind focused = false
+    }
+    if hot && u_pressed() && !focused {
+        st_set("focus", id)
+        text_set(value)
+        bind focused = true
+    }
+    bind v = value
+    if focused { bind v = text_poll() }
+    g_rrect(x, y, w, h, 3.0, C_BG_DEEP)
+    g_rframe(x, y, w, h, 3.0, sel(focused, C_BLUE, C_LINE))
+    bind shown = v
+    g_text_fit(x + 6.0, y + (h - 12.0) * 0.5 - 1.0, w - 12.0, 12.0, C_TEXT_STRONG, shown)
+    if focused {
+        bind cx = x + 6.0 + g_text_w(12.0, shown)
+        if floor(st_get("now", 0.0) * 2.0) % 2.0 < 0.5 { g_rect(min(cx, x + w - 6.0), y + 4.0, 1.0, h - 8.0, C_TEXT_STRONG) }
+    }
+    return v
+}
+
+fn modal_overlay() {
+    bind m = st_get("modal", "")
+    if m == "" { return 0.0 }
+    # while a dropdown is open nothing else in the dialog is clickable: the list sits on top of the other combos
+    st_set("blk", sel(st_get("cb_open", "") != "" || st_get("ctx_open", 0.0) > 0.5, 1.0, 0.0))
+    if m == "text" { modal_text_win() }
+    else if m == "unsaved" { modal_unsaved() }
+    else if m == "settings" { modal_settings() }
+    else if m == "picker" { modal_picker() }
+    else if m == "midi_import" { modal_midi_import() }
+    else if m == "fxpicker" { modal_fxpicker() }
+    else if m == "fxview" { modal_fxview() }
+    else if m == "about" { modal_about() }
+    else if m == "help" { modal_help() }
+    else if m == "shortcuts" { modal_shortcuts() }
+    else if m == "render" { modal_render() }
+    else if m == "metadata" { modal_metadata() }
+    else if m == "confirm" { modal_confirm() }
+    else if m == "sfpick" { modal_sfpick() }
+    if key_pressed("escape") { modal_close() }
+}
+
+# generic yes/cancel prompt; runs do_action(confirm_act) on Yes
+fn confirm_open(title, message, act) {
+    st_set("confirm_title", title)
+    st_set("confirm_msg", message)
+    st_set("confirm_act", act)
+    modal_open("confirm")
+}
+fn modal_confirm() {
+    win_begin(st_get("confirm_title", "Confirm"), 400.0, 130.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    g_text_fit(x + 16.0, y + 14.0, 368.0, 13.0, C_TEXT, st_get("confirm_msg", ""))
+    if u_button("cf_yes", x + 16.0, y + 58.0, 110.0, 26.0, "Yes", C_RED) {
+        bind act = st_get("confirm_act", "")
+        modal_close()
+        do_action(act)
+    }
+    if u_button("cf_no", x + 134.0, y + 58.0, 110.0, 26.0, "Cancel", 0.0) {
+        # declining the recovery once is enough: do not ask again at every start
+        if st_get("confirm_act", "") == "file.recover_go" {
+            bind rp = fs_join(st_get("default_root", "."), "recover.txt")
+            if file_exists(rp) { fs_delete(rp) }
+        }
+        modal_close()
+    }
+}
+
+fn modal_text_win() {
+    win_begin(st_get("text_title", "Rename"), 380.0, 120.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    bind v = u_textfield("text_modal", x + 14.0, y + 10.0, 352.0, 26.0, st_get("text_val", ""))
+    st_set("text_val", v)
+    bind okb = u_button("txt_ok", x + 14.0, y + 50.0, 80.0, 26.0, "OK", 0.0)
+    bind cancel = u_button("txt_cancel", x + 100.0, y + 50.0, 80.0, 26.0, "Cancel", 0.0)
+    if key_pressed("enter") { bind okb = true }
+    if okb {
+        bind kind = st_get("text_kind", "")
+        daw_undo_push()
+        if kind == "proj_rename" { daw_set_project_name(v) }
+        else if kind == "proj_saveas" {
+            modal_close()
+            save_project_as(v)
+            return 0.0
+        }
+        else if kind == "derive_go" {
+            modal_close()
+            derive_start(st_get("dv_t", 0.0), v)
+            return 0.0
+        }
+        else if kind == "preset_save" { user_preset_save(st_get("psv_t", 0.0), v) }
+        else if kind == "knob_value" { kn_put(to_number(v) / 100.0) }
+        else if kind == "track_rename" { daw_track_set_name(st_get("sel_t", 0.0), v) }
+        else if kind == "clip_rename" {
+            bind k = st_lget("selclips", 0.0)
+            bind t = floor(k / 10000.0)
+            daw_clip_set_name(t, k - t * 10000.0, v)
+        }
+        modal_close()
+    }
+    if cancel { modal_close() }
+}
+
+fn modal_unsaved() {
+    win_begin("Unsaved Changes", 380.0, 128.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    g_text(x + 16.0, y + 12.0, 13.0, C_TEXT, "This project has unsaved changes.")
+    g_text(x + 16.0, y + 32.0, 12.0, C_TEXT_DIM, "Save before continuing?")
+    if u_button("us_save", x + 16.0, y + 60.0, 100.0, 26.0, "Save", C_SEL) {
+        do_action("file.save")
+        bind then = st_get("after_unsaved", "")
+        modal_close()
+        if daw_dirty() < 0.5 { run_after(then) }
+    }
+    if u_button("us_discard", x + 124.0, y + 60.0, 100.0, 26.0, "Discard", 0.0) {
+        bind then = st_get("after_unsaved", "")
+        modal_close()
+        daw_set_dirty(0.0)
+        run_after(then)
+    }
+    if u_button("us_cancel", x + 232.0, y + 60.0, 100.0, 26.0, "Cancel", 0.0) { modal_close() }
+}
+
+fn modal_about() {
+    win_begin("About LingStationX", 420.0, 260.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    bind t = st_get("now", 0.0) * 2.4
+    # letters are listed explicitly: slicing a string per character drew overlapping chunks
+    bind letters = ["L", "i", "n", "g", "S", "t", "a", "t", "i", "o", "n", "X"]
+    bind title = "LingStationX"
+    bind px = x + 210.0 - g_text_w(28.0, title) * 0.5
+    bind i = 0.0
+    while i < len(letters) {
+        bind ch = list_get(letters, i)
+        bind col = c_pal(floor(i - t) % 7.0)
+        g_text(px, y + 24.0, 28.0, col, ch)
+        bind px = px + g_text_w(28.0, ch)
+        bind i = i + 1.0
+    }
+    g_text_c(x + 210.0, y + 74.0, 12.0, C_TEXT, "A digital audio workstation written in Ling")
+    g_text_c(x + 210.0, y + 96.0, 12.0, C_TEXT_DIM, "Ling Synth X  -  Ling Membrane  -  ling-ui")
+    bind bx = x + 100.0
+    bind i = 0.0
+    while i < 7.0 {
+        g_rrect(bx + i * 30.0, y + 132.0, 26.0, 10.0, 3.0, c_pal(i))
+        bind i = i + 1.0
+    }
+    g_text_c(x + 210.0, y + 158.0, 11.0, C_TEXT_DIM, "audio engine: ling-daw    ui: ling-ui    language: ling")
+    if u_button("ab_ok", x + 165.0, y + 190.0, 90.0, 26.0, "Close", 0.0) { modal_close() }
+}
+
+fn modal_help() {
+    win_begin("Help", 520.0, 380.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    bind lines = ["Arranger: double-click a lane to create a MIDI clip, double-click a clip to edit it.", "Draw MIDI tool: drag in a lane to draw a clip. Select tool: drag for a marquee.", "Move tool / Select tool: drag clips, drag a clip's right edge to resize.", "Slice tool: click a clip to cut it at the snapped position.", "Ctrl+drag a clip to copy it. Right-click for clip and track menus.", "Piano Roll: drag to draw notes, drag notes to move, right-click deletes,", "  the lane below edits velocity / pan / cutoff / resonance per note.", "Mixer: level, pan, mute / solo and the FX list for each track;", "  double-click an effect to open its controls.", "Drag audio or MIDI files from the sidebar onto the Arranger.", "Space plays / pauses. Ctrl+Z / Ctrl+Y undo and redo.", "Instruments are plain .ling patch files in the instruments folder."]
+    bind i = 0.0
+    while i < len(lines) {
+        g_text(x + 16.0, y + 8.0 + i * 20.0, 12.0, C_TEXT, list_get(lines, i))
+        bind i = i + 1.0
+    }
+    if u_button("hp_ok", x + 215.0, y + 292.0, 90.0, 26.0, "Close", 0.0) { modal_close() }
+}
+
+fn modal_shortcuts() {
+    win_begin("Keyboard Shortcuts", 700.0, 480.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    bind cols = [
+        ["GLOBAL", "Space|Play / Pause", "Enter|Play from start", "Home / End|Rewind / jump to end", "R|Record", "L|Loop on / off", "F5 F6 F7 F8|Arranger / Params / Roll / Nodes", "F9 F10 F11 F12|Mixer / Settings / Perform / Side", "Tab|Next view (Shift: previous)", "F2|Rename track or clip", "Esc|Deselect", "+ / -|Zoom", ", / .|Grid finer / coarser", "Caps Lock|Typing keyboard = piano", "Shift+M / Shift+S|Mute / solo track"],
+        ["FILE / EDIT", "Ctrl+N / O / S|New / Open / Save", "Ctrl+Shift+S|Save as", "Ctrl+I|Import audio / MIDI", "Ctrl+R|Render audio", "Ctrl+Z / Y|Undo / Redo", "Ctrl+C / X / V|Copy / Cut / Paste", "Ctrl+A|Select all", "Ctrl+B|Duplicate selection", "Ctrl+D|Duplicate track", "Ctrl+L|Loop", "Ctrl+P|Settings", "Delete|Delete selection", "F1|Help", "", ""],
+        ["ARRANGER", "P|Draw MIDI", "E|Select", "Y|Move", "S|Slice", "Up / Down|Select track", "Left / Right|Nudge (Shift: bar)", "Ctrl+drag|Copy clip", "Ctrl+scroll|Zoom", "Shift+scroll|Scroll sideways", "", "PIANO ROLL", "P / E|Draw / Select", "Q / Shift+Q|Quantize / Humanize", "[ / ]|Note length", "Up / Down|Semitone (Ctrl: octave)", "Shift+click|Add to selection", "Shift+drag|Copy notes", "Ctrl+click key|Select all that note"],
+        ["PARAMETERS", "PageUp / PageDown|Previous / next preset", "", "PIANO KEYS (Caps Lock)", "A W S E D F T G Y H U J K|Play notes", "Z / X|Octave down / up"]
+    ]
+    bind ci = 0.0
+    bind cx = list_get([16.0, 176.0, 356.0, 536.0], 0)
+    while ci < 4.0 {
+        bind col = list_get(cols, ci)
+        bind r = 0.0
+        while r < len(col) {
+            bind row = list_get(col, r)
+            bind bx = 16.0 + ci * 170.0
+            if r == 0.0 || row == "PIANO ROLL" || row == "PIANO KEYS (Caps Lock)" {
+                g_text(x + bx, y + 6.0 + r * 25.0, 11.0, C_TEXT_DIM, row)
+            } else if row != "" {
+                bind parts = str_split(row, "|")
+                g_text(x + bx, y + 6.0 + r * 25.0, 11.0, C_YELLOW, list_get(parts, 0))
+                g_text_fit(x + bx, y + 6.0 + r * 25.0 + 12.0, 160.0, 11.0, C_TEXT, list_get(parts, 1))
+            }
+            bind r = r + 1.0
+        }
+        bind ci = ci + 1.0
+    }
+}
+
+fn modal_metadata() {
+    win_begin("Metadata", 420.0, 300.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    bind keys = ["title", "artist", "album", "genre", "year", "comment"]
+    bind i = 0.0
+    while i < len(keys) {
+        bind k = list_get(keys, i)
+        g_text(x + 16.0, y + 14.0 + i * 34.0, 12.0, C_TEXT_DIM, str_upper(str_slice(k, 0.0, 1.0)) + str_slice(k, 1.0, str_len(k)))
+        bind v = u_textfield("meta_" + k, x + 90.0, y + 8.0 + i * 34.0, 300.0, 26.0, daw_meta_get(k))
+        if st_get("focus", "") == "meta_" + k { daw_meta_set(k, v) }
+        bind i = i + 1.0
+    }
+    if u_button("md_ok", x + 165.0, y + 220.0, 90.0, 26.0, "Close", 0.0) { modal_close() }
+}
+
+# ── settings ─────────────────────────────────────────────────────────────────
+# chip row: returns the clicked index or -1
+fn set_chips(idp, x, y, cw, labels, cur) {
+    bind j = 0.0
+    bind hit = 0.0 - 1.0
+    while j < len(labels) {
+        if u_tab(idp + num_str(j), x + j * (cw + 4.0), y, cw, 22.0, list_get(labels, j), cur == j, 0.0) { bind hit = j }
+        bind j = j + 1.0
+    }
+    return hit
+}
+fn str_index(l, v) {
+    bind j = 0.0
+    while j < len(l) {
+        if list_get(l, j) == v { return j }
+        bind j = j + 1.0
+    }
+    return 0.0
+}
+fn val_index(vals, v) {
+    bind j = 0.0
+    while j < len(vals) {
+        if abs(list_get(vals, j) - v) < 0.5 { return j }
+        bind j = j + 1.0
+    }
+    return 0.0 - 1.0
+}
+# device lists are cached (enumerating drivers every frame is slow); Refresh rescans
+fn devs_scan() {
+    st_lclear("devs_out")
+    st_lclear("devs_midi")
+    st_lclear("devs_in")
+    bind a = daw_devices()
+    bind i = 0.0
+    while i < len(a) {
+        st_lpush("devs_out", list_get(a, i))
+        bind i = i + 1.0
+    }
+    bind m = daw_midi_inputs()
+    bind i = 0.0
+    while i < len(m) {
+        st_lpush("devs_midi", list_get(m, i))
+        bind i = i + 1.0
+    }
+    bind n = daw_audio_inputs()
+    bind i = 0.0
+    while i < len(n) {
+        st_lpush("devs_in", list_get(n, i))
+        bind i = i + 1.0
+    }
+    st_set("devs_out_l", a)
+    bind ml = ["(none)"]
+    bind i = 0.0
+    while i < len(m) {
+        bind ml = list_push(ml, list_get(m, i))
+        bind i = i + 1.0
+    }
+    st_set("devs_midi_l", ml)
+    bind nl = ["(system default)"]
+    bind i = 0.0
+    while i < len(n) {
+        bind nl = list_push(nl, list_get(n, i))
+        bind i = i + 1.0
+    }
+    st_set("devs_in_l", nl)
+    st_set("devs_ok", 1.0)
+}
+
+fn modal_settings() {
+    win_begin("Settings", 600.0, 470.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    if st_get("devs_ok", 0.0) < 0.5 { devs_scan() }
+    bind tabs = ["General", "Audio", "MIDI", "Audio In", "Theme", "AI"]
+    bind tab = st_get("modal_tab", 0.0)
+    bind nt = ul_tabs(x + 12.0, y + 4.0, 492.0, 24.0, 6.0, tab)
+    if nt != tab { st_set("modal_tab", nt) }
+    bind i = 0.0
+    while i < 6.0 {
+        g_text_c(x + 12.0 + i * 82.0 + 41.0, y + 9.0, 12.0, sel(tab == i, C_TEXT_STRONG, C_TEXT_DIM), list_get(tabs, i))
+        bind i = i + 1.0
+    }
+    if u_button("set_rescan", x + 508.0, y + 4.0, 84.0, 24.0, "Rescan", 0.0) { devs_scan() }
+    u_hsep(x + 8.0, y + 32.0, 584.0)
+    bind by = y + 44.0
+    if tab == 0.0 {
+        bind tg = ul_toggle(x + 20.0, by, 44.0, 22.0, st_get("hide_labels", 0.0) < 0.5)
+        if tg >= 0.0 {
+            st_set("hide_labels", 1.0 - tg)
+            settings_save()
+        }
+        g_text(x + 74.0, by + 5.0, 12.0, C_TEXT, "Show clip labels in Arranger")
+        g_text(x + 20.0, by + 40.0, 12.0, C_TEXT_DIM, "Grid snap")
+        bind names = ["None", "Cell", "Beat", "Bar"]
+        bind j = 0.0
+        while j < 4.0 {
+            if u_tab("set_snap" + num_str(j), x + 100.0 + j * 62.0, by + 36.0, 58.0, 22.0, list_get(names, j), st_get("snap", 1.0) == j, 0.0) {
+                st_set("snap", j)
+                settings_save()
+            }
+            bind j = j + 1.0
+        }
+        bind ry = by + 76.0
+        g_text(x + 20.0, ry + 4.0, 12.0, C_TEXT_DIM, "Autosave (minutes, 0 = off)")
+        bind av = u_dragval("set_auto", x + 220.0, ry, 64.0, 22.0, st_get("autosave", 5.0), 0.0, 60.0, 0.1, num_str(round(st_get("autosave", 5.0))))
+        if u_has(av) { st_set("autosave", round(av)) }
+        if u_check("set_last", x + 20.0, ry + 34.0, "Load last project on startup", st_get("load_last", 0.0) > 0.5) {
+            st_set("load_last", 1.0 - st_get("load_last", 0.0))
+            settings_save()
+        }
+        if u_check("set_snd", x + 20.0, ry + 58.0, "Play startup sound", st_get("startup_sound", 1.0) > 0.5) {
+            st_set("startup_sound", 1.0 - st_get("startup_sound", 1.0))
+            settings_save()
+        }
+    }
+    if tab == 1.0 {
+        g_text(x + 20.0, by, 12.0, C_TEXT_DIM, "Output device")
+        bind dl = st_get("devs_out_l", [])
+        bind dci = u_combo("set_dev", x + 20.0, by + 20.0, 560.0, 24.0, dl, str_index(dl, daw_device()))
+        if dci >= 0.0 {
+            daw_set_device(list_get(dl, dci))
+            settings_save()
+        }
+        bind r1 = by + 62.0
+        bind lat = daw_audio_cfg_get("latency")
+        bind bufv = daw_audio_cfg_get("buffer")
+        bind ratev = daw_audio_cfg_get("rate")
+        g_text(x + 20.0, r1, 12.0, C_TEXT_DIM, "Device buffer size (frames) - smaller = lower latency, larger = fewer dropouts")
+        bind bvals = [0.0, 64.0, 128.0, 256.0, 512.0, 1024.0, 2048.0]
+        bind blabs = ["Driver", "64", "128", "256", "512", "1024", "2048"]
+        bind bi = set_chips("set_buf", x + 20.0, r1 + 18.0, 62.0, blabs, val_index(bvals, bufv))
+        if bi >= 0.0 {
+            daw_audio_config(list_get(bvals, bi), lat, ratev)
+            settings_save()
+        }
+        bind r2 = r1 + 50.0
+        g_text(x + 20.0, r2, 12.0, C_TEXT_DIM, "Safety buffer (ms) - how far ahead audio is rendered; raise it if you hear crackles")
+        bind lvals = [10.0, 30.0, 60.0, 120.0, 250.0]
+        bind llabs = ["10", "30", "60", "120", "250"]
+        bind li2 = set_chips("set_lat", x + 20.0, r2 + 18.0, 62.0, llabs, val_index(lvals, lat))
+        if li2 >= 0.0 {
+            daw_audio_config(bufv, list_get(lvals, li2), ratev)
+            settings_save()
+        }
+        bind r3 = r2 + 50.0
+        g_text(x + 20.0, r3, 12.0, C_TEXT_DIM, "Engine sample rate - lower is lighter on the CPU")
+        bind rvals = [0.0, 1.0, 44100.0, 48000.0, 96000.0]
+        bind rlabs = ["Auto", "Device", "44.1k", "48k", "96k"]
+        bind ri = set_chips("set_rate", x + 20.0, r3 + 18.0, 62.0, rlabs, val_index(rvals, ratev))
+        if ri >= 0.0 {
+            daw_audio_config(bufv, lat, list_get(rvals, ri))
+            settings_save()
+        }
+        bind r4 = r3 + 54.0
+        g_text(x + 20.0, r4, 12.0, C_TEXT, "Engine " + num_str(daw_sample_rate()) + " Hz  >  device " + num_str(daw_device_rate()) + " Hz    buffer " + sel(daw_audio_stats("buffer") > 0.5, num_str(daw_audio_stats("buffer")), "driver default") + "    latency ~" + num_str(round(daw_audio_stats("latency"))) + " ms")
+        bind load = daw_audio_stats("load")
+        g_text(x + 20.0, r4 + 24.0, 12.0, C_TEXT_DIM, "Render load")
+        u_meter_h(x + 100.0, r4 + 27.0, 160.0, 8.0, clampf(load / 100.0, 0.0, 1.0))
+        g_text(x + 268.0, r4 + 24.0, 12.0, sel(load > 80.0, C_RED, C_TEXT), num_str(round(load)) + "%")
+        bind dr = daw_audio_stats("underruns")
+        g_text(x + 330.0, r4 + 24.0, 12.0, sel(dr > 0.5, C_RED, C_TEXT), "Dropouts: " + num_str(dr))
+        if u_button("set_drreset", x + 450.0, r4 + 20.0, 100.0, 22.0, "Reset count", 0.0) { daw_audio_stats_reset() }
+        if u_button("set_tone", x + 20.0, r4 + 52.0, 210.0, 24.0, "Play test tone (left, then right)", 0.0) { daw_test_tone() }
+        bind gr = daw_limiter_gr()
+        g_text(x + 250.0, r4 + 58.0, 11.0, sel(gr > 0.5, C_YELLOW, C_TEXT_DIM), "Limiter reduction: " + fmt1(gr) + " dB (master)")
+    }
+    if tab == 2.0 {
+        g_text(x + 20.0, by, 12.0, C_TEXT_DIM, "MIDI input (notes play the selected track and record when Rec is on)")
+        bind ml = st_get("devs_midi_l", ["(none)"])
+        bind mcur = daw_midi_current()
+        bind mci = u_combo("set_midi", x + 20.0, by + 22.0, 560.0, 24.0, ml, sel(mcur == "", 0.0, str_index(ml, mcur)))
+        if mci >= 0.0 {
+            if mci < 0.5 { daw_midi_close() } else { daw_midi_open(mci - 1.0) }
+            settings_save()
+        }
+        if len(ml) < 1.5 { g_text(x + 20.0, by + 54.0, 12.0, C_TEXT_DIM, "(no MIDI input devices found - plug one in and press Rescan devices)") }
+        bind cy = by + 84.0
+        g_text(x + 20.0, cy + 4.0, 12.0, C_TEXT_DIM, "Listen on channel")
+        bind mc = daw_midi_channel_get()
+        bind cv = u_dragval("set_mch", x + 140.0, cy, 84.0, 22.0, mc, 0.0, 16.0, 0.05, sel(mc < 0.5, "All", "Ch " + num_str(mc)))
+        if u_has(cv) {
+            daw_midi_channel(round(cv))
+            settings_save()
+        }
+        g_text(x + 240.0, cy + 4.0, 11.0, C_TEXT_DIM, "drag to change (All = every channel)")
+        # soundfont used when importing MIDI files
+        bind sy = cy + 40.0
+        g_text(x + 20.0, sy, 12.0, C_TEXT_DIM, "SoundFont used by MIDI import (bank select + program change pick the preset)")
+        bind sfp = daw_gm_sf2_get()
+        g_rrect(x + 20.0, sy + 20.0, 420.0, 24.0, 3.0, C_BG_DEEP)
+        g_text_fit(x + 26.0, sy + 25.0, 410.0, 12.0, C_TEXT, sel(sfp == "", "(none - built-in General MIDI sounds)", sfp))
+        if u_button("sf_browse", x + 448.0, sy + 20.0, 66.0, 24.0, "Browse", 0.0) {
+            bind sp = dlg_open("Choose a SoundFont", "sf2,sf3", "assets/soundfonts")
+            if sp != "" {
+                if daw_gm_sf2_set(sp) < 0.0 { st_set("status", daw_status()) } else { settings_save() }
+            }
+        }
+        if u_button("sf_clear", x + 520.0, sy + 20.0, 56.0, 24.0, "Clear", 0.0) {
+            daw_gm_sf2_set("")
+            settings_save()
+        }
+        g_text(x + 20.0, sy + 52.0, 11.0, C_TEXT_DIM, "Parts without a matching preset fall back to the built-in instruments.")
+    }
+    if tab == 3.0 {
+        g_text(x + 20.0, by, 12.0, C_TEXT_DIM, "Audio input used for audio recording")
+        bind il = st_get("devs_in_l", ["(system default)"])
+        bind icur = daw_audio_input_get()
+        bind ici = u_combo("set_in", x + 20.0, by + 22.0, 560.0, 24.0, il, sel(icur == "", 0.0, str_index(il, icur)))
+        if ici >= 0.0 {
+            daw_audio_input_set(sel(ici < 0.5, "", list_get(il, ici)))
+            settings_save()
+        }
+        bind gy = by + 64.0
+        g_text(x + 20.0, gy + 4.0, 12.0, C_TEXT_DIM, "Input gain")
+        bind gdb = daw_audio_gain_get()
+        bind gv = u_dragval("set_ingain", x + 100.0, gy, 84.0, 22.0, gdb, 0.0, 40.0, 0.2, num_str(round(gdb)) + " dB")
+        if u_has(gv) {
+            daw_audio_gain_set(round(gv))
+            settings_save()
+        }
+        g_text(x + 196.0, gy + 4.0, 11.0, C_TEXT_DIM, "drag to raise a quiet microphone (applied while recording)")
+        bind nrm = ul_check(x + 20.0, gy + 36.0, 18.0, daw_audio_norm_get() > 0.5)
+        if nrm >= 0.0 {
+            daw_audio_norm_set(nrm)
+            settings_save()
+        }
+        g_text(x + 46.0, gy + 39.0, 12.0, C_TEXT, "Normalize quiet takes when recording stops")
+        g_text(x + 20.0, gy + 68.0, 11.0, C_TEXT_DIM, "A mono mic on one side of a stereo input is mirrored to both channels.")
+    }
+    if tab == 5.0 { ai_settings_tab(x, by) }
+    if tab == 4.0 {
+        g_text(x + 20.0, by, 12.0, C_TEXT_DIM, "Color scheme")
+        if u_tab("set_th0", x + 20.0, by + 22.0, 90.0, 24.0, "Dark", st_get("theme_black", 0.0) < 0.5, 0.0) { st_set("theme_black", 0.0)
+            settings_save() }
+        if u_tab("set_th1", x + 116.0, by + 22.0, 90.0, 24.0, "Black", st_get("theme_black", 0.0) > 0.5, 0.0) { st_set("theme_black", 1.0)
+            settings_save() }
+        bind rm = ul_check(x + 20.0, by + 70.0, 18.0, st_get("reduce_motion", 0.0) > 0.5)
+        if rm >= 0.0 {
+            st_set("reduce_motion", rm)
+            settings_save()
+        }
+        g_text(x + 46.0, by + 73.0, 12.0, C_TEXT, "Reduce motion (no moving playheads in the instrument panels)")
+    }
+    if u_button("set_close", x + 250.0, y + 402.0, 100.0, 26.0, "Close", 0.0) {
+        settings_save()
+        modal_close()
+    }
+}
+
+# ── SoundFont sound browser ──────────────────────────────────────────────────
+fn sf_open(t) {
+    st_set("sf_t", t)
+    st_set("sf_q", "")
+    st_set("sf_scroll", 0.0)
+    st_set("focus", "sf_q")
+    st_set("sf_names", daw_sf_presets(t))
+    modal_open("sfpick")
+}
+fn modal_sfpick() {
+    win_begin("Choose a sound", 540.0, 450.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    bind t = st_get("sf_t", 0.0)
+    g_text(x + 14.0, y + 12.0, 12.0, C_TEXT_DIM, "Search")
+    bind q = u_textfield("sf_q", x + 64.0, y + 6.0, 300.0, 24.0, st_get("sf_q", ""))
+    if q != st_get("sf_q", "") { st_set("sf_scroll", 0.0) }
+    st_set("sf_q", q)
+    if st_get("focus", "") == "" { st_set("focus", "sf_q") }
+    bind ql = str_lower(q)
+    bind names = st_get("sf_names", [])
+    bind cur = daw_sf_preset(t)
+    g_text(x + 380.0, y + 12.0, 11.0, C_TEXT_DIM, num_str(len(names)) + " sounds - click to audition")
+    bind ly0 = y + 40.0
+    bind lvh = 318.0
+    # how many rows match
+    bind m = 0.0
+    bind i = 0.0
+    while i < len(names) {
+        if ql == "" || str_find(str_lower(list_get(names, i)), ql) >= 0.0 { bind m = m + 1.0 }
+        bind i = i + 1.0
+    }
+    bind loff = u_scroll_y("sf_sb", x + 8.0, ly0, 520.0, lvh, m * 24.0 + 6.0, st_get("sf_scroll", 0.0))
+    st_set("sf_scroll", loff)
+    u_clip(x + 8.0, ly0, 520.0, lvh)
+    bind ry = ly0 + 3.0 - loff
+    bind i = 0.0
+    while i < len(names) {
+        bind nm = list_get(names, i)
+        if ql == "" || str_find(str_lower(nm), ql) >= 0.0 {
+            if ry > ly0 - 24.0 && ry < ly0 + lvh {
+                if u_tab("sf_r" + num_str(i), x + 14.0, ry, 492.0, 22.0, px_fit(st_get("font", 0.0), 12.0, 470.0, nm), i == cur, 0.0) {
+                    daw_undo_push()
+                    daw_sf_select(t, i)
+                    bind key = 60.0
+                    daw_live(t, key, 0.8, 1.0)
+                    st_set("sf_off_t", st_get("now", 0.0) + 0.7)
+                }
+            }
+            bind ry = ry + 24.0
+        }
+        bind i = i + 1.0
+    }
+    u_unclip()
+    if st_get("sf_off_t", 0.0) > 0.0 && st_get("now", 0.0) > st_get("sf_off_t", 0.0) {
+        daw_live(t, 60.0, 0.8, 0.0)
+        st_set("sf_off_t", 0.0)
+    }
+    if u_button("sf_done", x + 220.0, y + 366.0, 100.0, 26.0, "Done", 0.0) { modal_close() }
+}
+
+# ── plugin (instrument / track) picker ───────────────────────────────────────
+fn modal_picker() {
+    win_begin("Plugin Picker", 460.0, 420.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    g_text(x + 14.0, y + 12.0, 12.0, C_TEXT_DIM, "Search")
+    bind q = u_textfield("pick_q", x + 64.0, y + 6.0, 260.0, 24.0, st_get("pick_q", ""))
+    st_set("pick_q", q)
+    if st_get("focus", "") == "" { st_set("focus", "pick_q") }
+    if u_button("pick_refresh", x + 334.0, y + 6.0, 90.0, 24.0, "Refresh", 0.0) { st_set("picker_scan", 0.0) }
+    bind ql = str_lower(q)
+    # rebuild patch list
+    if st_get("picker_scan", 0.0) < 0.5 {
+        st_lclear("patches")
+        bind dirs = ["instruments", fs_join("instruments", "Growl"), fs_join("instruments", "Voice"), fs_join("instruments", "Prism"), fs_join("instruments", "Electronic GM"), fs_join("instruments", "GM")]
+        bind di = 0.0
+        while di < len(dirs) {
+            bind dn = list_get(dirs, di)
+            bind items = fs_list(dn)
+            bind n = len(items) / 3.0
+            bind i = 0.0
+            while i < n {
+                bind nm = list_get(items, i * 3.0)
+                if list_get(items, i * 3.0 + 1.0) < 0.5 && ext_of(nm) == "ling" { st_lpush("patches", fs_join(dn, nm)) }
+                bind i = i + 1.0
+            }
+            bind di = di + 1.0
+        }
+        st_set("picker_scan", 1.0)
+    }
+    # scrollable list
+    bind ly0 = y + 40.0
+    bind lvh = 302.0
+    bind np0 = st_llen("patches")
+    bind ltotal = 120.0 + np0 * 24.0
+    bind loff = u_scroll_y("pk_sb", x + 8.0, ly0, 446.0, lvh, ltotal, st_get("pk_scroll", 0.0))
+    st_set("pk_scroll", loff)
+    u_clip(x + 8.0, ly0, 446.0, lvh)
+    bind ry = ly0 + 4.0 - loff
+    g_text(x + 14.0, ry, 11.0, C_ORANGE, "NATIVE")
+    bind ry = ry + 18.0
+    bind natives = ["Ling Synth X (subtractive + additive + FM)|synth", "Ling Membrane (physical-modeling drums)|drums", "Ling Prism (polyphonic analog synth)|prism", "Audio Track|audio", "SoundFont instrument (.sf2 file)...|sf2"]
+    bind i = 0.0
+    while i < len(natives) {
+        bind it = str_split(list_get(natives, i), "|")
+        bind label = list_get(it, 0)
+        if ql == "" || str_find(str_lower(label), ql) >= 0.0 {
+            if u_tab("pk_n" + num_str(i), x + 14.0, ry, 430.0, 22.0, label, false, 0.0) {
+                if list_get(it, 1) == "sf2" {
+                    bind sp = dlg_open("Choose a SoundFont", "sf2,sf3", "assets/soundfonts")
+                    if sp != "" {
+                        daw_undo_push()
+                        bind nt = daw_track_add("sf2", sp)
+                        if nt >= 0.0 {
+                            st_set("sel_t", nt)
+                            modal_close()
+                            sf_open(nt)
+                        } else { st_set("status", daw_status()) }
+                    }
+                } else {
+                    daw_undo_push()
+                    bind nt = daw_track_add(list_get(it, 1), "")
+                    st_set("sel_t", nt)
+                    modal_close()
+                }
+            }
+            bind ry = ry + 24.0
+        }
+        bind i = i + 1.0
+    }
+    bind ry = ry + 8.0
+    g_text(x + 14.0, ry, 11.0, C_GREEN, "PATCHES  (instruments/*.ling)")
+    bind ry = ry + 18.0
+    bind np = st_llen("patches")
+    bind i = 0.0
+    while i < np {
+        bind pth = st_lget("patches", i)
+        bind label = path_base(pth)
+        if ql == "" || str_find(str_lower(label), ql) >= 0.0 {
+            if u_tab("pk_p" + num_str(i), x + 14.0, ry, 430.0, 22.0, label, false, 0.0) {
+                daw_undo_push()
+                bind kind = patch_kind(read_file(pth))
+                bind nt = daw_track_add(kind, pth)
+                st_set("sel_t", nt)
+                modal_close()
+            }
+            bind ry = ry + 24.0
+        }
+        bind i = i + 1.0
+    }
+    if np < 0.5 { g_text(x + 14.0, ry, 12.0, C_TEXT_DIM, "(no patches found)") }
+    u_unclip()
+    if u_button("pk_cancel", x + 350.0, y + 350.0, 90.0, 26.0, "Cancel", 0.0) { modal_close() }
+}
+
+fn modal_fxpicker() {
+    win_begin("Add Effect", 320.0, 290.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    bind types = daw_fx_types()
+    bind i = 0.0
+    while i < len(types) {
+        if u_tab("fxp" + num_str(i), x + 16.0, y + 8.0 + i * 30.0, 286.0, 26.0, list_get(types, i), false, c_pal(i)) {
+            daw_undo_push()
+            daw_fx_add(st_get("fx_target", 0.0), list_get(types, i))
+            modal_close()
+        }
+        bind i = i + 1.0
+    }
+    if u_button("fxp_cancel", x + 110.0, y + 168.0, 100.0, 26.0, "Cancel", 0.0) { modal_close() }
+}
+
+# rotary knob, vertical drag. returns new value or -999
+fn u_knob(id, cx, cy, r, label, v, col, readout) {
+    bind hot = u_hot(cx - r - 4.0, cy - r - 4.0, (r + 4.0) * 2.0, (r + 4.0) * 2.0 + 24.0)
+    if hot && u_pressed() {
+        u_set_active(id)
+        st_set("kn_y", u_my())
+        st_set("kn_v", v)
+    }
+    bind out = 0.0 - 999.0
+    if hot && u_rpressed() { kn_open(id) }
+    if u_active() == id && u_down() {
+        bind k = sel(u_shift(), 0.0015, 0.008)
+        bind out = clampf(st_get("kn_v", v) + (st_get("kn_y", 0.0) - u_my()) * k, 0.0, 1.0)
+    } else if hot && u_scroll() != 0.0 && st_get("wheel_used", 0.0) < 0.5 { bind out = clampf(v + u_scroll() * 0.03, 0.0, 1.0) }
+    bind cur = sel(out > 0.0 - 900.0, out, v)
+    bind act = hot || u_active() == id
+    g_disc(cx, cy, r, sel(act, C_BTN, C_BTN_ACT))
+    # value arc: ling-ui's ui_ring (unclipped) when the whole knob is visible, dotted fallback otherwise
+    bind a0 = 2.35619
+    bind fully = true
+    if st_get("clip_on", 0.0) > 0.5 {
+        if cy - r - 6.0 < st_get("clip_y0", 0.0) || cy + r + 6.0 > st_get("clip_y1", 0.0) || cx - r - 6.0 < st_get("clip_x0", 0.0) || cx + r + 6.0 > st_get("clip_x1", 0.0) { bind fully = false }
+    }
+    if fully {
+        ui_ring(cx, cy, r + 3.0, cur, 1.0, c_r(col), c_g(col), c_b(col))
+    } else {
+        bind seg = 24.0
+        bind i = 0.0
+        while i < seg {
+            bind fa = i / seg
+            if fa <= cur {
+                bind a = a0 + fa * 4.71239
+                g_disc(cx + cos(a) * (r + 3.0), cy + sin(a) * (r + 3.0), 1.4, col)
+            }
+            bind i = i + 1.0
+        }
+    }
+    bind ang = a0 + cur * 4.71239
+    g_line(cx + cos(ang) * r * 0.3, cy + sin(ang) * r * 0.3, cx + cos(ang) * (r - 3.0), cy + sin(ang) * (r - 3.0), C_TEXT_STRONG)
+    g_text_c(cx, cy + r + 8.0, 10.0, sel(act, C_TEXT, C_TEXT_DIM), label)
+    if act { g_text_c(cx, cy + r + 20.0, 10.0, col, readout) }
+    return out
+}
+
+# ── render / export ─────────────────────────────────────────────────────────
+fn modal_render() {
+    win_begin("Render Audio", 480.0, 350.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    g_text(x + 16.0, y + 12.0, 12.0, C_TEXT_DIM, "Format")
+    bind fmts = ["WAV 16", "WAV 24", "WAV 32f", "FLAC 16", "FLAC 24", "OGG"]
+    bind sf = st_get("rnd_fmt", 0.0)
+    bind i = 0.0
+    while i < 6.0 {
+        if u_tab("rf" + num_str(i), x + 90.0 + i * 64.0, y + 8.0, 60.0, 22.0, list_get(fmts, i), sf == i, 0.0) {
+            st_set("rnd_fmt", i)
+            render_follow_format()
+        }
+        bind i = i + 1.0
+    }
+    g_text(x + 16.0, y + 48.0, 12.0, C_TEXT_DIM, "Sample rate")
+    g_text(x + 90.0, y + 48.0, 12.0, C_TEXT, num_str(daw_sample_rate()) + " Hz (engine rate)")
+    g_text(x + 16.0, y + 78.0, 12.0, C_TEXT_DIM, "Range (beats)")
+    bind s0 = st_get("rnd_s", 0.0)
+    bind e0 = st_get("rnd_e", ceil(daw_end_beat()))
+    if st_has("rnd_e") < 0.5 { st_set("rnd_e", ceil(daw_end_beat()))
+        bind e0 = ceil(daw_end_beat()) }
+    bind nv = u_dragval("rnd_start", x + 100.0, y + 74.0, 70.0, 22.0, s0, 0.0, 9999.0, 0.25, fmt2(s0))
+    if u_has(nv) { st_set("rnd_s", nv) }
+    bind nv = u_dragval("rnd_end", x + 176.0, y + 74.0, 70.0, 22.0, e0, 0.0, 9999.0, 0.25, fmt2(e0))
+    if u_has(nv) { st_set("rnd_e", nv) }
+    if u_button("rnd_loop", x + 256.0, y + 74.0, 90.0, 22.0, "Use Loop", 0.0) {
+        st_set("rnd_s", daw_loop_start())
+        st_set("rnd_e", daw_loop_end())
+    }
+    if u_button("rnd_full", x + 352.0, y + 74.0, 100.0, 22.0, "Full Song", 0.0) {
+        st_set("rnd_s", 0.0)
+        st_set("rnd_e", ceil(daw_end_beat()))
+    }
+    if st_get("rnd_fmt", 0.0) > 4.5 {
+        g_text(x + 210.0, y + 112.0, 12.0, C_TEXT_DIM, "Ogg quality")
+        bind qv = u_hslider("rnd_q", x + 300.0, y + 108.0, 150.0, 20.0, st_get("rnd_qual", 0.6), 0.0, 1.0, C_GREEN)
+        if u_has(qv) { st_set("rnd_qual", qv) }
+        g_text(x + 300.0, y + 130.0, 10.0, C_TEXT_DIM, num_str(round(64.0 + st_get("rnd_qual", 0.6) * 256.0)) + " kbps approx")
+    }
+    g_text(x + 16.0, y + 112.0, 12.0, C_TEXT_DIM, "Tail (seconds)")
+    bind tl = st_get("rnd_tail", 2.0)
+    bind nv = u_dragval("rnd_tail", x + 110.0, y + 108.0, 70.0, 22.0, tl, 0.0, 30.0, 0.05, fmt1(tl))
+    if u_has(nv) { st_set("rnd_tail", nv) }
+    if u_check("rnd_stems_c", x + 200.0, y + 144.0, "One file per track (stems)", st_get("rnd_stems", 0.0) > 0.5) { st_set("rnd_stems", 1.0 - st_get("rnd_stems", 0.0)) }
+    g_text(x + 16.0, y + 146.0, 12.0, C_TEXT_DIM, "Output file")
+    bind fp = st_get("rnd_path", "")
+    bind fp2 = u_textfield("rnd_path_f", x + 16.0, y + 164.0, 360.0, 24.0, fp)
+    if fp2 != fp {
+        st_set("rnd_path", fp2)
+        bind fp = fp2
+    }
+    if u_button("rnd_browse", x + 384.0, y + 164.0, 80.0, 24.0, "Browse...", 0.0) {
+        bind fi = st_get("rnd_fmt", 0.0)
+        bind ext = sel(fi < 2.5, "wav", sel(fi < 4.5, "flac", "ogg"))
+        bind sdir = sel(fp != "", fs_parent(fp), fs_parent(daw_project_path()))
+        bind p = dlg_save("Render audio", ext, path_base(render_default_path(ext)), sdir)
+        if p != "" { st_set("rnd_path", p) }
+    }
+    bind rs = daw_render_state()
+    if rs > 0.5 {
+        # finished / failed / cancelled: report it once
+        if rs > 1.5 {
+            bind msg = daw_render_message()
+            daw_render_ack()
+            if rs < 2.5 {
+                st_set("status", msg)
+                st_set("rnd_msg", "")
+                modal_close()
+            } else if rs < 3.5 { st_set("rnd_msg", msg) } else { st_set("rnd_msg", "Render cancelled.") }
+            return 0.0
+        }
+        # running: progress bar, elapsed time and ETA
+        bind pg = daw_render_progress()
+        bind el = daw_render_elapsed()
+        g_text(x + 16.0, y + 206.0, 12.0, C_TEXT_DIM, sel(pg > 0.985, "Encoding file...", "Rendering..."))
+        g_rrect(x + 16.0, y + 226.0, 448.0, 14.0, 5.0, C_BG_DEEP)
+        g_rrect(x + 16.0, y + 226.0, max(6.0, 448.0 * pg), 14.0, 5.0, C_GREEN)
+        bind eta = sel(pg > 0.02, el * (1.0 - pg) / pg, 0.0)
+        g_text(x + 16.0, y + 246.0, 11.0, C_TEXT, num_str(round(pg * 100.0)) + "%   " + fmt1(el) + " s elapsed" + sel(pg > 0.02 && pg < 0.985, "   ~" + fmt1(eta) + " s left", ""))
+        if u_button("rnd_abort", x + 190.0, y + 270.0, 100.0, 28.0, "Cancel render", 0.0) { daw_render_cancel() }
+        return 0.0
+    }
+    bind go = u_button("rnd_go", x + 150.0, y + 270.0, 120.0, 28.0, "Render", C_SEL)
+    if u_button("rnd_cancel", x + 280.0, y + 270.0, 100.0, 28.0, "Cancel", 0.0) { modal_close() }
+    if st_get("rnd_msg", "") != "" { g_text_fit(x + 16.0, y + 206.0, 448.0, 12.0, C_RED, st_get("rnd_msg", "")) }
+    if go {
+        if fp == "" { st_set("rnd_msg", "Choose an output file first.") }
+        else if file_exists(fp) && st_get("rnd_ok_over", "") != fp {
+            # never overwrite a render by accident: the second press confirms
+            st_set("rnd_ok_over", fp)
+            st_set("rnd_msg", path_base(fp) + " already exists - press Render again to replace it, or change the name")
+        } else {
+            bind fi = st_get("rnd_fmt", 0.0)
+            bind bits = list_get([16.0, 24.0, 32.0, 16.0, 24.0, 16.0], fi)
+            bind fmtname = sel(fi < 2.5, "wav", sel(fi < 4.5, "flac", "ogg"))
+            st_set("rnd_msg", "")
+            if daw_render_start(fp, st_get("rnd_s", 0.0), st_get("rnd_e", 0.0), st_get("rnd_tail", 2.0), bits, fmtname, st_get("rnd_qual", 0.6), st_get("rnd_stems", 0.0)) < 0.5 { st_set("rnd_msg", "A render is already running.") }
+        }
+    }
+}
+
+fn render_ext() {
+    bind fi = st_get("rnd_fmt", 0.0)
+    return sel(fi < 2.5, "wav", sel(fi < 4.5, "flac", "ogg"))
+}
+
+# a free file name for this project's render: <project folder>/renders/<project name>[ n].<ext>
+fn render_default_path(ext) {
+    bind pp = daw_project_path()
+    bind nm = daw_project_name()
+    bind base = safe_folder_name(sel(str_len(nm) < 1.0, "Untitled", nm))
+    bind dir = sel(pp != "", fs_join(fs_parent(pp), "renders"), fs_join(st_get("default_root", "."), "renders"))
+    fs_mkdir(dir)
+    bind p = fs_join(dir, base + "." + ext)
+    bind k = 2.0
+    while file_exists(p) {
+        bind p = fs_join(dir, base + " " + num_str(k) + "." + ext)
+        bind k = k + 1.0
+    }
+    return p
+}
+
+# opening the dialog starts from this project's own name, not whatever the last project rendered to
+fn render_open() {
+    st_set("rnd_path", render_default_path(render_ext()))
+    st_set("rnd_ok_over", "")
+    st_set("rnd_msg", "")
+    st_set("rnd_s", 0.0)
+    st_set("rnd_e", ceil(daw_end_beat()))
+    modal_open("render")
+}
+
+# changing the format changes the extension of the chosen file
+fn render_follow_format() {
+    bind fp = st_get("rnd_path", "")
+    bind ext = render_ext()
+    st_set("rnd_ok_over", "")
+    if fp == "" { return 0.0 }
+    bind last = 0.0 - 1.0
+    bind i = 0.0
+    while i < str_len(fp) {
+        if str_slice(fp, i, 1.0) == "." { bind last = i }
+        bind i = i + 1.0
+    }
+    if last > 0.5 { st_set("rnd_path", str_slice(fp, 0.0, last) + "." + ext) }
+}

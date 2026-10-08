@@ -1,0 +1,4 @@
+# Ling Voice patch - a formant singer; give notes IPA lyrics in the Piano Roll
+name = "mei"
+type = voice
+gender=0.700 bright=0.550 breath=0.120 vib_rate=0.500 vib_depth=0.300 vib_delay=0.400 attack=0.150 release=0.300 glide=0.150 cons=0.500

@@ -1,0 +1,225 @@
+# ━━━ keys.ling — FL-Studio-style keyboard shortcuts ━━━
+#
+# GLOBAL            Space play/pause · Enter play from start · Home rewind · End jump to end · R record · L loop
+#                   F5 Arranger · F6 Parameters · F7 Piano Roll · F8 Node Editor · F9 Mixer · F10 Settings · F11 Performance · F12 Sidebar
+#                   Tab / Shift+Tab next / previous view · F1 help · F2 rename · Esc deselect · Caps Lock typing keyboard = piano
+#                   Ctrl+Z/Y undo/redo · Ctrl+S/O/N · Ctrl+Shift+S · Ctrl+R render · Ctrl+I import · Ctrl+C/X/V · Ctrl+A · Ctrl+B duplicate
+#                   Ctrl+D duplicate track · Shift+M mute track · Shift+S solo track (several can be soloed; unsoloing a soloed track clears them all) · + / - zoom · , / . grid snap
+# ARRANGER          P draw · E select · Y move · S slice · Up/Down select track · Left/Right nudge (Shift = bar) · Delete
+# PIANO ROLL        P draw · E select · Q quantize · Shift+Q humanize · [ / ] note length · Up/Down semitone (Ctrl = octave)
+#                   Left/Right nudge (Shift = bar) · Ctrl+A select all · Delete
+# PARAMETERS        PageUp / PageDown previous / next preset
+# (letters are tools while the typing keyboard is not a piano; Caps Lock flips it)
+
+fn kb_status(msg) { st_set("status", msg) }
+
+fn kb_go_tab(n) {
+    st_set("tab", n)
+}
+fn kb_tab_step(dir) {
+    bind n = st_get("tab", 0.0) + dir
+    if n < 0.0 { bind n = 4.0 }
+    if n > 4.0 { bind n = 0.0 }
+    kb_go_tab(n)
+}
+
+# zoom: arranger (az) or the roll canvas (rzx)
+fn kb_zoom(dir) {
+    bind f = sel(dir > 0.0, 1.25, 0.8)
+    if st_get("tab", 0.0) == 0.0 {
+        sm_zoom("az", f, 0.05, 4.0)
+    } else if st_get("tab", 0.0) == 1.0 || st_get("tab", 0.0) == 2.0 {
+        sm_zoom("rzx", f, 0.2, 12.0)
+    }
+}
+
+# grid snap finer (-1) / coarser (+1)
+fn kb_snap(dir) {
+    bind tab = st_get("tab", 0.0)
+    if tab == 0.0 {
+        bind s = clampf(st_get("snap", 1.0) + dir, 0.0, 3.0)
+        st_set("snap", s)
+        kb_status("Grid snap: " + list_get(["None", "Cell", "Beat", "Bar"], s))
+    } else if tab == 1.0 || tab == 2.0 {
+        bind s = clampf(st_get("rsnap", 1.0) + dir, 0.0, 5.0)
+        st_set("rsnap", s)
+        kb_status("Snap: " + list_get(roll_len_names(), s))
+    }
+}
+
+# default note length (piano roll)
+fn kb_notelen(dir) {
+    bind s = clampf(st_get("rlen", 3.0) + dir, 0.0, 5.0)
+    st_set("rlen", s)
+    kb_status("Note length: " + list_get(roll_len_names(), s))
+}
+
+fn kb_sel_track(dir) {
+    bind n = daw_track_count()
+    if n < 0.5 { return 0.0 }
+    bind t = clampf(st_get("sel_t", 0.0) + dir, 0.0, n - 1.0)
+    if t != st_get("sel_t", 0.0) {
+        st_set("sel_t", t)
+        st_set("sel_c", 0.0 - 1.0)
+        sel_clear()
+        st_lclear("rsel")
+    }
+}
+
+# move the selected notes by semitones (all notes when none are selected)
+fn kb_pitch(semi) {
+    roll_transpose(semi)
+}
+
+# Ctrl+B: duplicate the selection right after itself
+fn kb_duplicate() {
+    bind tab = st_get("tab", 0.0)
+    if tab == 0.0 {
+        clip_duplicate_selected()
+        return 0.0
+    }
+    bind tc = roll_clip()
+    bind t = list_get(tc, 0)
+    bind c = list_get(tc, 1)
+    if c < 0.0 || st_llen("rsel") < 0.5 { return 0.0 }
+    bind notes = daw_clip_notes(t, c)
+    bind first = 9999.0
+    bind last = 0.0
+    bind i = 0.0
+    while i < st_llen("rsel") {
+        bind ni = st_lget("rsel", i)
+        bind s0 = list_get(notes, ni * 7.0)
+        if s0 < first { bind first = s0 }
+        if s0 + list_get(notes, ni * 7.0 + 1.0) > last { bind last = s0 + list_get(notes, ni * 7.0 + 1.0) }
+        bind i = i + 1.0
+    }
+    bind shift = ceil((last - first) / roll_snap_val()) * roll_snap_val()
+    daw_undo_push()
+    st_lclear("rnew")
+    bind i = 0.0
+    while i < st_llen("rsel") {
+        bind ni = st_lget("rsel", i)
+        bind idx = daw_note_add(t, c, list_get(notes, ni * 7.0) + shift, list_get(notes, ni * 7.0 + 1.0), list_get(notes, ni * 7.0 + 2.0), list_get(notes, ni * 7.0 + 3.0))
+        daw_note_set(t, c, idx, "pan", list_get(notes, ni * 7.0 + 4.0))
+        daw_note_set(t, c, idx, "cutoff", list_get(notes, ni * 7.0 + 5.0))
+        daw_note_set(t, c, idx, "reso", list_get(notes, ni * 7.0 + 6.0))
+        st_lpush("rnew", idx)
+        bind i = i + 1.0
+    }
+    st_lclear("rsel")
+    bind i = 0.0
+    while i < st_llen("rnew") {
+        st_lpush("rsel", st_lget("rnew", i))
+        bind i = i + 1.0
+    }
+    if last + shift > daw_clip_get(t, c, "len") { daw_clip_set(t, c, "len", ceil(last + shift)) }
+}
+
+# Parameters: step through the instrument's stock presets
+fn kb_preset(dir) {
+    bind t = st_get("sel_t", 0.0)
+    if t >= daw_track_count() || daw_track_get(t, "audio") > 0.5 { return 0.0 }
+    bind ps = daw_inst_presets(t)
+    if len(ps) < 1.0 { return 0.0 }
+    bind k = "preset_i:" + num_str(t)
+    bind i = st_get(k, 0.0 - 1.0) + dir
+    if i < 0.0 { bind i = len(ps) - 1.0 }
+    if i > len(ps) - 1.0 { bind i = 0.0 }
+    st_set(k, i)
+    daw_undo_push()
+    daw_inst_preset(t, list_get(ps, i))
+    kb_status("Preset: " + list_get(ps, i))
+}
+
+fn kb_rename() {
+    if st_get("tab", 0.0) == 0.0 && st_llen("selclips") > 0.5 {
+        bind k0 = st_lget("selclips", 0.0)
+        bind t0 = floor(k0 / 10000.0)
+        modal_text("Rename Clip", "clip_rename", daw_clip_name(t0, k0 - t0 * 10000.0))
+    } else { do_action("mixer.rename") }
+}
+fn kb_mute() {
+    bind t = st_get("sel_t", 0.0)
+    if t >= daw_track_count() { return 0.0 }
+    daw_undo_push()
+    daw_track_set(t, "mute", 1.0 - daw_track_get(t, "mute"))
+}
+fn kb_solo() {
+    bind t = st_get("sel_t", 0.0)
+    if t >= daw_track_count() { return 0.0 }
+    daw_undo_push()
+    if daw_track_get(t, "solo") > 0.5 { solo_clear() } else { daw_track_set(t, "solo", 1.0) }
+}
+
+fn kb_deselect() {
+    tl_region_clear()
+    sel_clear()
+    st_lclear("rsel")
+}
+
+# ── shortcuts that work with or without a modifier-free letter ───────────────
+fn kb_global(shift) {
+    if key_pressed("space") { do_action("transport.play") }
+    if key_pressed("enter") {
+        daw_stop()
+        daw_play()
+    }
+    if key_pressed("home") { do_action("transport.stop") }
+    if key_pressed("end") { daw_seek(ceil(daw_end_beat())) }
+    if key_pressed("r") { do_action("transport.rec") }
+    if key_pressed("l") { do_action("transport.loop") }
+    if key_pressed("delete") || key_pressed("backspace") { do_action("edit.delete") }
+    if key_pressed("escape") { kb_deselect() }
+    if key_pressed("f1") { do_action("help.help") }
+    if key_pressed("f2") { kb_rename() }
+    if key_pressed("f5") { kb_go_tab(0.0) }
+    if key_pressed("f6") { kb_go_tab(1.0) }
+    if key_pressed("f7") { kb_go_tab(2.0) }
+    if key_pressed("f8") { kb_go_tab(3.0) }
+    if key_pressed("f9") { do_action("view.mixer") }
+    if key_pressed("f10") { do_action("file.settings") }
+    if key_pressed("f11") { kb_go_tab(4.0) }
+    if key_pressed("f12") { do_action("view.sidebar") }
+    if key_pressed("tab") { kb_tab_step(sel(shift, 0.0 - 1.0, 1.0)) }
+    if key_pressed("=") || key_pressed("numpad+") { kb_zoom(1.0) }
+    if key_pressed("-") || key_pressed("numpad-") { kb_zoom(0.0 - 1.0) }
+    if key_pressed(",") { kb_snap(0.0 - 1.0) }
+    if key_pressed(".") { kb_snap(1.0) }
+    if shift && key_pressed("m") { kb_mute() }
+    if shift && key_pressed("s") { kb_solo() }
+    # arrows: nudge sideways; up/down depend on the view
+    bind tab = st_get("tab", 0.0)
+    bind step = sel(shift, 4.0, 1.0)
+    if key_pressed("left") { nudge(0.0 - step) }
+    if key_pressed("right") { nudge(step) }
+    if tab == 0.0 {
+        if key_pressed("up") { kb_sel_track(0.0 - 1.0) }
+        if key_pressed("down") { kb_sel_track(1.0) }
+    } else if tab == 1.0 || tab == 2.0 {
+        if key_pressed("up") { kb_pitch(1.0) }
+        if key_pressed("down") { kb_pitch(0.0 - 1.0) }
+    }
+    if tab == 1.0 {
+        if key_pressed("pageup") { kb_preset(0.0 - 1.0) }
+        if key_pressed("pagedown") { kb_preset(1.0) }
+    }
+}
+
+# ── tool letters (only while the typing keyboard is NOT a piano) ─────────────
+fn kb_tools(shift) {
+    bind tab = st_get("tab", 0.0)
+    if tab == 0.0 {
+        if key_pressed("p") { st_set("atool", 0.0) }
+        if key_pressed("e") { st_set("atool", 1.0) }
+        if key_pressed("y") { st_set("atool", 2.0) }
+        if key_pressed("s") && !shift { st_set("atool", 3.0) }
+    } else if tab == 1.0 || tab == 2.0 {
+        if key_pressed("p") { st_set("rtool", 0.0) }
+        if key_pressed("e") { st_set("rtool", 1.0) }
+        if key_pressed("q") {
+            if shift { roll_humanize() } else { roll_quantize() }
+        }
+        if key_pressed("[") { kb_notelen(0.0 - 1.0) }
+        if key_pressed("]") { kb_notelen(1.0) }
+    }
+}

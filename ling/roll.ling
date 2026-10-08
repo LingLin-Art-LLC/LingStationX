@@ -1,0 +1,1301 @@
+# ━━━ roll.ling — piano roll, lane editor, tools panel, instrument parameters ━━━
+
+fn roll_lens() { return [0.125, 0.25, 0.5, 1.0, 2.0, 4.0] }
+fn roll_len_names() { return ["1/32", "1/16", "1/8", "1/4", "1/2", "1"] }
+
+fn roll_focus() {
+    st_set("rfocus_t", 0.0 - 1.0)
+    st_lclear("rsel")
+}
+
+# the clip being edited: returns [t, c] or [-1, -1]
+fn roll_clip() {
+    bind t = st_get("sel_t", 0.0)
+    bind c = st_get("sel_c", 0.0 - 1.0)
+    if c < 0.0 && st_llen("selclips") > 0.5 {
+        bind k = st_lget("selclips", 0.0)
+        bind t = floor(k / 10000.0)
+        bind c = k - t * 10000.0
+        st_set("sel_t", t)
+        st_set("sel_c", c)
+    }
+    if t >= 0.0 && t < daw_track_count() && c < 0.0 && daw_clip_count(t) > 0.5 { bind c = 0.0 }
+    if t < 0.0 || t >= daw_track_count() || c < 0.0 || c >= daw_clip_count(t) { return [0.0 - 1.0, 0.0 - 1.0] }
+    # a note selection belongs to one clip
+    bind owner = num_str(t) + ":" + num_str(c)
+    if st_get("rsel_owner", "") != owner {
+        st_lclear("rsel")
+        st_set("rsel_owner", owner)
+    }
+    return [t, c]
+}
+
+fn roll_view(x, y, w, h, show_params) {
+    g_rect(x, y, w, h, C_ARR_BG)
+    # instruments with their own full panel (Ling Growl) take the whole Parameters tab
+    if show_params {
+        bind st0 = st_get("sel_t", 0.0)
+        if st0 < daw_track_count() && daw_track_kind(st0) == "growl" {
+            growl_panel(x, y, w, h)
+            return 0.0
+        }
+        if st0 < daw_track_count() && daw_track_kind(st0) == "voice" {
+            voice_panel(x, y, w, h)
+            return 0.0
+        }
+        if st0 < daw_track_count() && daw_track_kind(st0) == "prism" {
+            prism_panel(x, y, w, h)
+            return 0.0
+        }
+    }
+    bind tw = sel(st_get("rtab", 0.0) > 0.5, 300.0, 220.0)
+    roll_tools(x, y, tw, h)
+    bind cx = x + tw
+    if show_params {
+        bind pw = 260.0
+        params_panel(cx, y, pw, h)
+        bind cx = cx + pw
+    }
+    roll_canvas(cx, y, x + w - cx, h)
+}
+
+# ── left tools panel ────────────────────────────────────────────────────────
+fn roll_tools(x, y, w, h) {
+    g_rect(x, y, w, h, C_BG_PANEL)
+    u_vsep(x + w - 1.0, y, h)
+    bind tc = roll_clip()
+    bind t = list_get(tc, 0)
+    bind c = list_get(tc, 1)
+    if u_tab("rtab0", x + 10.0, y + 6.0, 70.0, 24.0, "Tools", st_get("rtab", 0.0) < 0.5, 0.0) { st_set("rtab", 0.0) }
+    if u_tab("rtab1", x + 86.0, y + 6.0, 90.0, 24.0, "Compose", st_get("rtab", 0.0) > 0.5, 0.0) { st_set("rtab", 1.0) }
+    if st_get("rtab", 0.0) > 0.5 {
+        th_tools(t, c, x, y, w, h)
+        return 0.0
+    }
+    if c < 0.0 {
+        g_text(x + 10.0, y + 36.0, 12.0, C_TEXT_DIM, "No clip selected.")
+        g_text(x + 10.0, y + 54.0, 11.0, C_TEXT_DIM, "Select a clip in the Arranger")
+        g_text(x + 10.0, y + 68.0, 11.0, C_TEXT_DIM, "(double-click opens it here).")
+        return 0.0
+    }
+    g_text(x + 10.0, y + 34.0, 12.0, C_TEXT_DIM, "Name")
+    bind cn_key = num_str(t) + ":" + num_str(c)
+    if st_get("focus", "") == "clip_name" && st_get("cn_owner", cn_key) != cn_key { st_set("focus", "") }
+    if st_get("focus", "") != "clip_name" { st_set("cn_owner", cn_key) }
+    bind nm = u_textfield("clip_name", x + 50.0, y + 28.0, w - 62.0, 22.0, daw_clip_name(t, c))
+    if st_get("focus", "") == "clip_name" && nm != daw_clip_name(t, c) && st_get("cn_owner", "") == cn_key { daw_clip_set_name(t, c, nm) }
+    bind is_audio = daw_clip_get(t, c, "audio") > 0.5
+    bind ty = y + 60.0
+    if !is_audio {
+        bind tool = st_get("rtool", 0.0)
+        if u_button("rt_draw", x + 10.0, ty, 92.0, 22.0, "Draw", sel(tool == 0.0, C_SEL, 0.0)) { st_set("rtool", 0.0) }
+        if u_button("rt_sel", x + 108.0, ty, 92.0, 22.0, "Select", sel(tool == 1.0, C_SEL, 0.0)) { st_set("rtool", 1.0) }
+        g_text(x + 10.0, ty + 36.0, 12.0, C_TEXT_DIM, "Note length")
+        bind lens = roll_len_names()
+        bind li = st_get("rlen", 3.0)
+        bind lc = u_combo("rt_len", x + 100.0, ty + 31.0, 84.0, 22.0, lens, li)
+        if lc >= 0.0 { st_set("rlen", lc) }
+        g_text(x + 10.0, ty + 66.0, 12.0, C_TEXT_DIM, "Snap")
+        bind sn_i = st_get("rsnap", 1.0)
+        bind sc2 = u_combo("rt_snap", x + 100.0, ty + 61.0, 84.0, 22.0, lens, sn_i)
+        if sc2 >= 0.0 { st_set("rsnap", sc2) }
+        g_text(x + 10.0, ty + 96.0, 12.0, C_TEXT_DIM, "Lane")
+        bind lane_names = ["Velocity", "Pan", "Cutoff", "Resonance"]
+        bind ln = st_get("rlane", 0.0)
+        bind lc2 = u_combo("rt_lane", x + 100.0, ty + 91.0, 100.0, 22.0, lane_names, ln)
+        if lc2 >= 0.0 { st_set("rlane", lc2) }
+        g_text(x + 10.0, ty + 128.0, 11.0, C_TEXT_DIM, "Notes: " + num_str(daw_clip_get(t, c, "notes")))
+        g_text(x + 10.0, ty + 144.0, 11.0, C_TEXT_DIM, "Length: " + fmt2(daw_clip_get(t, c, "len")) + " beats")
+        # quantize / transpose helpers
+        if u_button("rt_q", x + 10.0, ty + 168.0, 92.0, 22.0, "Quantize", 0.0) { roll_quantize() }
+        if u_button("rt_h", x + 108.0, ty + 168.0, 92.0, 22.0, "Humanize", 0.0) { roll_humanize() }
+        if u_button("rt_up", x + 10.0, ty + 196.0, 92.0, 22.0, "Octave +", 0.0) { roll_transpose(12.0) }
+        if u_button("rt_dn", x + 108.0, ty + 196.0, 92.0, 22.0, "Octave -", 0.0) { roll_transpose(0.0 - 12.0) }
+        roll_loop_controls(t, c, x, ty + 228.0, w)
+    } else {
+        g_text(x + 10.0, ty, 12.0, C_TEXT_DIM, "Audio clip")
+        g_text(x + 10.0, ty + 22.0, 11.0, C_TEXT_DIM, "Length: " + fmt2(daw_clip_get(t, c, "seconds")) + " s")
+        g_text(x + 10.0, ty + 48.0, 12.0, C_TEXT_DIM, "Gain")
+        bind gv = u_hslider("ac_gain", x + 60.0, ty + 44.0, w - 76.0, 18.0, daw_clip_get(t, c, "gain"), 0.0, 2.0, C_BLUE)
+        if u_has(gv) {
+            if u_pressed() { daw_undo_push() }
+            daw_clip_set(t, c, "gain", gv)
+        }
+        g_text(x + 10.0, ty + 76.0, 12.0, C_TEXT_DIM, "Pitch")
+        bind pv = u_hslider("ac_pitch", x + 60.0, ty + 72.0, w - 76.0, 18.0, daw_clip_get(t, c, "pitch"), 0.0 - 12.0, 12.0, C_VIOLET)
+        if u_has(pv) {
+            if u_pressed() { daw_undo_push() }
+            daw_clip_set(t, c, "pitch", round(pv * 10.0) / 10.0)
+        }
+        g_text(x + 60.0, ty + 96.0, 11.0, C_TEXT_DIM, fmt1(daw_clip_get(t, c, "pitch")) + " semitones (duration kept)")
+        bind warp = daw_clip_get(t, c, "warp")
+        if u_check("ac_warp", x + 10.0, ty + 122.0, "Warp to project tempo", warp > 0.5) {
+            daw_undo_push()
+            if warp > 0.5 { daw_clip_set(t, c, "warp", 0.0) } else {
+                bind d = daw_clip_detect_bpm(t, c)
+                if d < 20.0 { bind d = daw_bpm() }
+                daw_clip_set(t, c, "warp", round(d * 10.0) / 10.0)
+            }
+        }
+        if warp > 0.5 {
+            g_text(x + 10.0, ty + 148.0, 12.0, C_TEXT_DIM, "Source BPM")
+            bind wv = u_dragval("ac_wbpm", x + 96.0, ty + 143.0, 70.0, 22.0, warp, 20.0, 400.0, 0.2, fmt1(warp))
+            if u_has(wv) {
+                if u_pressed() { daw_undo_push() }
+                daw_clip_set(t, c, "warp", round(wv * 10.0) / 10.0)
+            }
+            if u_button("ac_detect", x + 10.0, ty + 172.0, 92.0, 22.0, "Detect BPM", 0.0) {
+                daw_undo_push()
+                bind d = daw_clip_detect_bpm(t, c)
+                if d >= 20.0 { daw_clip_set(t, c, "warp", round(d * 10.0) / 10.0) }
+                st_set("status", "Detected " + fmt1(d) + " BPM")
+            }
+            g_text(x + 10.0, ty + 202.0, 10.0, C_TEXT_DIM, "The clip stretches when you change")
+            g_text(x + 10.0, ty + 214.0, 10.0, C_TEXT_DIM, "the project tempo (pitch is kept).")
+        }
+    }
+}
+
+# ── instrument parameters ───────────────────────────────────────────────────
+fn params_panel(x, y, w, h) {
+    g_rect(x, y, w, h, C_BG_SIDE)
+    u_vsep(x + w - 1.0, y, h)
+    bind t = st_get("sel_t", 0.0)
+    if t >= daw_track_count() || daw_track_count() < 0.5 {
+        g_text(x + 12.0, y + 12.0, 12.0, C_TEXT_DIM, "No track selected.")
+        return 0.0
+    }
+    bind col = c_track(t)
+    g_text(x + 10.0, y + 8.0, 14.0, C_TEXT_STRONG, "Parameters")
+    g_text(x + 10.0, y + 28.0, 11.0, col, daw_track_name(t) + "  -  " + daw_track_inst(t))
+    if daw_track_get(t, "audio") > 0.5 {
+        g_text(x + 10.0, y + 56.0, 12.0, C_TEXT_DIM, "Audio track: no instrument.")
+        return 0.0
+    }
+    bind cy = y + 48.0
+    # presets / patch file
+    g_text(x + 10.0, cy, 10.0, C_TEXT_DIM, "PLUGIN")
+    plugin_chooser(t, "pl_params", x + 10.0, cy + 14.0, w - 20.0)
+    bind cy = cy + 48.0
+    g_text(x + 10.0, cy, 10.0, C_TEXT_DIM, "PRESET")
+    preset_chooser(t, "pc_params", x + 10.0, cy + 14.0, w - 20.0)
+    bind cy = cy + 48.0
+    if u_button("patch_load", x + 10.0, cy, 92.0, 22.0, "Load Patch...", 0.0) {
+        bind p = dlg_open("Load .ling patch", "ling")
+        if p != "" {
+            daw_undo_push()
+            daw_inst_load(t, p)
+        }
+    }
+    if u_button("patch_save", x + 106.0, cy, 92.0, 22.0, "Save Patch...", 0.0) {
+        bind p = dlg_save("Save .ling patch", "ling", "patch.ling")
+        if p != "" { daw_inst_save(t, p) }
+    }
+    # A/B compare: flip between two versions of the settings while you tweak
+    bind abs = daw_inst_ab_side(t)
+    if u_button("patch_ab", x + 202.0, cy, 46.0, 22.0, sel(abs > 0.5, "B", "A") + "/B", sel(abs > 0.5, C_SEL, 0.0)) {
+        daw_inst_ab(t)
+        st_set("status", "Compare: now editing " + sel(daw_inst_ab_side(t) > 0.5, "B", "A") + " (click A/B to flip)")
+    }
+    if u_button("patch_derive", x + 10.0, cy + 28.0, w - 20.0, 22.0, "Derive a similar sound (Qwen)...", 0.0) { derive_open(t) }
+    if st_get("dv_msg", "") != "" { g_text_fit(x + 10.0, cy + 54.0, w - 20.0, 10.0, C_GREEN, st_get("dv_msg", "")) }
+    bind cy = cy + 70.0
+    # drum pieces
+    bind parts = daw_inst_parts(t)
+    if len(parts) > 0.0 {
+        drum_pads(t, x + 10.0, cy, w - 20.0, col)
+        bind cy = cy + 4.0 * 64.0 + 60.0
+        g_text(x + 10.0, cy, 10.0, C_TEXT_DIM, "PIECE: " + str_upper(list_get(parts, daw_inst_part(t))))
+        bind cy = cy + 16.0
+    }
+    bind vh = y + h - cy
+    if daw_track_kind(t) == "synth" {
+        params_grouped(t, x, cy, w, vh, col)
+    } else if daw_track_kind(t) == "sf2" {
+        params_sf2(t, x, cy, w, col)
+    } else {
+        params_flat(t, x, cy, w, vh, col)
+    }
+}
+
+# knob laid out at grid slot i (3 per row); returns nothing
+fn params_knob(t, part, name, v, kx, ky, col) {
+    bind nv = ds_knob("pk" + num_str(t) + "_" + num_str(part) + "_" + name, kx, ky, 15.0, ds_abbr(name), v, ds_col("asm"), fmt2(v), name)
+    if u_has(nv) {
+        if st_get("gr_drag", "") != name { daw_undo_push() st_set("gr_drag", name) }
+        daw_inst_set(t, name, nv)
+    }
+    if !u_down() { st_set("gr_drag", "") }
+}
+
+fn params_flat(t, x, cy, w, vh, col) {
+    bind ps = daw_inst_params(t)
+    bind n = len(ps) / 2.0
+    bind part = daw_inst_part(t)
+    bind rows_h = ceil(n / 3.0) * 66.0
+    bind off = st_get("par_scroll", 0.0)
+    bind off = u_scroll_y("par_sb", x, cy, w - 1.0, vh, rows_h + 8.0, off)
+    st_set("par_scroll", off)
+    u_clip(x, cy, w - 1.0, vh)
+    bind i = 0.0
+    while i < n {
+        bind ky = cy + 26.0 + floor(i / 3.0) * 66.0 - off
+        if ky > cy - 30.0 && ky < cy + vh + 30.0 {
+            params_knob(t, part, list_get(ps, i * 2.0), list_get(ps, i * 2.0 + 1.0), x + 42.0 + (i % 3.0) * 78.0, ky, col)
+        }
+        bind i = i + 1.0
+    }
+    u_unclip()
+}
+
+# Ling Synth X: knobs grouped by section
+fn params_grouped(t, x, cy, w, vh, col) {
+    bind ps = daw_inst_params(t)
+    bind groups = ["SOURCES", "FILTER", "ADDITIVE", "FM", "STRING", "AMP ENVELOPE", "FILTER ENV", "PITCH", "VOICE", "LFO"]
+    bind members = [["wave", "pulse", "sub", "add", "fm", "string", "detune", "noise", "gain"], ["cutoff", "reso", "filt env", "key track", "vel cut", "filt mode"], ["partials", "rolloff", "odd/even", "inharm", "damp"], ["fm ratio", "fm index", "fm env"], ["str decay", "str bright", "str pos", "click"], ["attack", "decay", "sustain", "release"], ["fenv attack", "fenv decay", "fenv sustain"], ["pitch env", "pitch time"], ["breath", "formant", "vowel"], ["lfo rate", "lfo cut", "lfo pitch", "lfo amp", "vib delay"]]
+    # content height
+    bind total = 4.0
+    bind g = 0.0
+    while g < len(groups) {
+        bind total = total + 20.0 + ceil(len(list_get(members, g)) / 3.0) * 62.0 + 6.0
+        bind g = g + 1.0
+    }
+    bind off = st_get("par_scroll", 0.0)
+    st_set("par_scroll", u_scroll_y("par_sb", x, cy, w - 1.0, vh, total, off))
+    u_clip(x, cy, w - 1.0, vh)
+    bind yy = cy + 8.0 - off
+    # section colours follow the design system: sources red, transforms indigo, time green
+    bind keys = ["asm", "func", "asm", "asm", "asm", "ctl", "ctl", "ctl", "func", "ctl"]
+    bind g = 0.0
+    while g < len(groups) {
+        bind names = list_get(members, g)
+        bind rows = ceil(len(names) / 3.0)
+        bind fh = 20.0 + rows * 62.0 + 6.0
+        if yy + fh > cy && yy < cy + vh {
+            ds_frame(x + 10.0, yy + 6.0, w - 24.0, fh - 8.0, ds_col(list_get(keys, g)), str_lower(list_get(groups, g)))
+            bind k = 0.0
+            while k < len(names) {
+                bind nm = list_get(names, k)
+                bind v = inst_param(t, nm)
+                bind nv = ds_knob("pk" + num_str(t) + "_" + nm, x + 44.0 + (k % 3.0) * 72.0, yy + 40.0 + floor(k / 3.0) * 62.0, 14.0, ds_abbr(nm), v, ds_col(list_get(keys, g)), fmt2(v), nm)
+                if u_has(nv) {
+                    if st_get("gr_drag", "") != nm { daw_undo_push() st_set("gr_drag", nm) }
+                    daw_inst_set(t, nm, nv)
+                }
+                bind k = k + 1.0
+            }
+        }
+        bind yy = yy + fh
+        bind g = g + 1.0
+    }
+    if !u_down() { st_set("gr_drag", "") }
+    u_unclip()
+}
+
+# at most four letters for a knob label (the full name is the tooltip)
+fn ds_abbr(name) {
+    bind m = ["filt env", "fenv", "key track", "ktrk", "vel cut", "vcut", "filt mode", "mode", "odd/even", "o-e", "inharm", "inhm", "fm ratio", "frat", "fm index", "fidx", "fm env", "fmen", "str decay", "sdec", "str bright", "sbrt", "str pos", "spos", "click", "clik", "attack", "att", "decay", "dec", "sustain", "sus", "release", "rel", "fenv attack", "fatt", "fenv decay", "fdec", "fenv sustain", "fsus", "pitch env", "penv", "pitch time", "ptim", "breath", "brth", "formant", "form", "vowel", "vowl", "lfo rate", "lrat", "lfo cut", "lcut", "lfo pitch", "lptc", "lfo amp", "lamp", "vib delay", "vdly", "partials", "part", "rolloff", "roll", "string", "strg", "detune", "detn", "noise", "nois", "cutoff", "cut", "reso", "res", "pulse", "puls"]
+    bind i = 0.0
+    while i < len(m) {
+        if list_get(m, i) == name { return list_get(m, i + 1.0) }
+        bind i = i + 2.0
+    }
+    return str_slice(name, 0.0, 4.0)
+}
+
+# SoundFont instrument: sound browser + a few shaping knobs
+fn inst_param(t, name) {
+    bind ps = daw_inst_params(t)
+    bind j = 0.0
+    while j < len(ps) {
+        if list_get(ps, j) == name { return list_get(ps, j + 1.0) }
+        bind j = j + 2.0
+    }
+    return 0.0
+}
+fn params_sf2(t, x, cy, w, col) {
+    bind names = daw_sf_presets(t)
+    bind cur = daw_sf_preset(t)
+    g_text(x + 10.0, cy, 10.0, C_TEXT_DIM, "SOUND")
+    bind label = sel(len(names) > 0.5, list_get(names, cur), "(no presets)")
+    if u_button("sf_pick", x + 10.0, cy + 14.0, w - 20.0, 26.0, px_fit(st_get("font", 0.0), 12.0, w - 40.0, label), 0.0) { sf_open(t) }
+    g_text(x + 10.0, cy + 48.0, 10.0, C_TEXT_DIM, "SoundFont: " + path_base(daw_track_patch(t)))
+    bind ky = cy + 96.0
+    bind nm = ["gain", "tune", "attack", "release", "bend range"]
+    bind k = 0.0
+    while k < len(nm) {
+        bind n1 = list_get(nm, k)
+        params_knob(t, 0.0, n1, inst_param(t, n1), x + 42.0 + (k % 3.0) * 78.0, ky + floor(k / 3.0) * 70.0, col)
+        bind k = k + 1.0
+    }
+}
+
+# 4x4 pad grid of the physically-modelled kit (MIDI keys 36..51)
+fn drum_pads(t, x, y, w, col) {
+    bind names = ["Kick", "Rim", "Snare", "Clap", "Snare 2", "Tom L", "Hat C", "Tom M", "Hat P", "Tom H", "Hat O", "Tom 2", "Tom 3", "Crash", "Tom 4", "Ride"]
+    bind piece = [0.0, 1.0, 1.0, 7.0, 1.0, 2.0, 3.0, 2.0, 3.0, 2.0, 4.0, 2.0, 2.0, 5.0, 2.0, 6.0]
+    bind cur = daw_inst_part(t)
+    if u_button("kit_rand", x, y - 2.0, 96.0, 20.0, "Randomize Kit", 0.0) {
+        daw_undo_push()
+        bind keep = daw_inst_part(t)
+        bind pi = 0.0
+        while pi < 8.0 {
+            daw_inst_select_part(t, pi)
+            drum_randomize(t)
+            bind pi = pi + 1.0
+        }
+        daw_inst_select_part(t, keep)
+    }
+    if u_button("pad_rand", x + 102.0, y - 2.0, 96.0, 20.0, "Randomize Pad", 0.0) {
+        daw_undo_push()
+        drum_randomize(t)
+    }
+    bind y = y + 24.0
+    bind i = 0.0
+    while i < 16.0 {
+        bind px = x + (i % 4.0) * 60.0
+        bind py = y + 14.0 + floor(i / 4.0) * 62.0
+        bind pc = list_get(piece, i)
+        bind is_sel = pc == cur
+        bind hot = u_hot(px, py, 56.0, 56.0)
+        bind bg = sel(is_sel, 7371898.0, 2106400.0)
+        if hot { bind bg = c_tint(bg, 1.25) }
+        g_rrect(px, py, 56.0, 56.0, 6.0, bg)
+        g_rframe(px, py, 56.0, 56.0, 6.0, 5263470.0)
+        g_text_c(px + 28.0, py + 20.0, 11.0, 15132390.0, list_get(names, i))
+        g_text_c(px + 28.0, py + 36.0, 9.0, C_TEXT_DIM, num_str(36.0 + i))
+        if hot && u_pressed() {
+            daw_inst_select_part(t, pc)
+            daw_live(t, 36.0 + i, 0.9, 1.0)
+            st_set("pad_off_t", st_get("now", 0.0) + 0.25)
+            st_set("pad_off_k", 36.0 + i)
+            st_set("pad_off_track", t)
+        }
+        bind i = i + 1.0
+    }
+    if st_get("pad_off_t", 0.0) > 0.0 && st_get("now", 0.0) > st_get("pad_off_t", 0.0) {
+        daw_live(st_get("pad_off_track", 0.0), st_get("pad_off_k", 36.0), 0.9, 0.0)
+        st_set("pad_off_t", 0.0)
+    }
+}
+
+# ── the piano-roll canvas ───────────────────────────────────────────────────
+fn note_color(len, vel, pan, cut) {
+    # 8 colours chosen by note length
+    bind idx = 0.0
+    if len > 0.2 { bind idx = 1.0 }
+    if len > 0.4 { bind idx = 2.0 }
+    if len > 0.8 { bind idx = 3.0 }
+    if len > 1.6 { bind idx = 4.0 }
+    if len > 3.2 { bind idx = 5.0 }
+    if len > 6.4 { bind idx = 6.0 }
+    if len > 12.8 { bind idx = 7.0 }
+    bind r = list_get([230.0, 240.0, 235.0, 90.0, 80.0, 90.0, 160.0, 210.0], idx)
+    bind g = list_get([70.0, 140.0, 210.0, 210.0, 170.0, 120.0, 90.0, 70.0], idx)
+    bind b = list_get([60.0, 60.0, 80.0, 120.0, 220.0, 230.0, 220.0, 200.0], idx)
+    if pan > 0.0 { bind r = min(255.0, r + pan * 80.0) }
+    if pan < 0.0 { bind b = min(255.0, b + abs(pan) * 80.0) }
+    bind g = min(255.0, g + (cut - 0.5) * 160.0)
+    return c_rgb(r, g, b)
+}
+
+fn roll_canvas(x, y, w, h) {
+    bind tc = roll_clip()
+    bind t = list_get(tc, 0)
+    bind c = list_get(tc, 1)
+    g_rect(x, y, w, h, C_ROLL_BG)
+    if c < 0.0 {
+        g_text_c(x + w * 0.5, y + h * 0.4, 13.0, C_TEXT_DIM, "Double-click a MIDI clip in the Arranger to edit its notes")
+        return 0.0
+    }
+    if daw_clip_get(t, c, "audio") > 0.5 {
+        roll_audio_view(t, c, x, y, w, h)
+        return 0.0
+    }
+    bind key_w = 56.0
+    bind ruler_h = 20.0
+    bind lane_h = 130.0
+    if st_has("rzx") < 0.5 { sm_set("rzx", 1.6) }
+    if st_has("rscroll") < 0.5 { sm_set("rscroll", 0.0) }
+    if st_has("rbot") < 0.5 { sm_set("rbot", 36.0) }
+    bind rz = sm_tick("rzx", 0.2, 12.0)
+    bind rzy = st_get("rzy", 1.3)
+    bind bw = 24.0 * rz
+    bind kh = 10.0 * rzy
+    bind gx = x + key_w
+    bind gw = w - key_w
+    bind th = th_on() && !daw_track_kind_drums(t)
+    bind th_h = sel(th, th_lane_h(), 0.0)
+    bind gy = y + ruler_h + th_h
+    bind is_voice = lyr_is_voice(t)
+    bind lyr_h = sel(is_voice, 46.0, 0.0)
+    bind gh = h - ruler_h - th_h - lane_h - 4.0 - lyr_h
+    if gh < 60.0 || gw < 80.0 { return 0.0 }
+    bind clen = daw_clip_get(t, c, "len")
+    bind cstart = daw_clip_get(t, c, "start")
+    bind hix = max(0.0, clen + 2.0 - gw / bw * 0.3)
+    bind hiy = max(0.0, 127.0 - gh / kh + 1.0)
+    bind rx = sm_tick("rscroll", 0.0, hix)
+    bind rbot = sm_tick("rbot", 0.0, hiy)
+    if st_get("rfocus_t", 0.0) < 0.0 {
+        st_set("rfocus_t", 1.0)
+        sm_set("rscroll", 0.0)
+        bind rx = 0.0
+        bind nn = daw_clip_get(t, c, "notes")
+        if nn > 0.5 {
+            bind ns = daw_clip_notes(t, c)
+            bind lo = 127.0
+            bind hi = 0.0
+            bind i = 0.0
+            while i < nn {
+                bind k = list_get(ns, i * 7.0 + 2.0)
+                if k < lo { bind lo = k }
+                if k > hi { bind hi = k }
+                bind i = i + 1.0
+            }
+            bind rbot = clampf(floor((lo + hi) * 0.5 - gh / kh * 0.5), 0.0, 127.0)
+        } else { bind rbot = clampf(sel(daw_track_kind_drums(t), 34.0, 48.0), 0.0, 127.0) }
+        sm_set("rbot", rbot)
+    }
+    bind hover = u_hot(x, y, w, h)
+    if hover && u_scroll() != 0.0 {
+        if u_ctrl() {
+            # the beat under the mouse stays under it while the zoom glides
+            st_set("rz_ab", rx + (u_mx() - gx) / bw)
+            st_set("rz_ax", u_mx() - gx)
+            sm_zoom("rzx", 1.0 + u_scroll() * 0.1, 0.2, 12.0)
+        } else if u_shift() || u_my() < gy || u_my() > gy + gh {
+            # Shift+wheel, or the wheel over the ruler / chord lanes / controller lane, scrolls along the beats
+            sm_push("rscroll", 0.0 - u_scroll() * 40.0 / bw, 0.0, hix, 1.6)
+        } else {
+            sm_push("rbot", u_scroll() * 3.0, 0.0, hiy, 3.0)
+        }
+    }
+    # a tilt wheel or trackpad swipe scrolls sideways
+    if hover && u_scroll_x() != 0.0 { sm_push("rscroll", u_scroll_x() * 40.0 / bw, 0.0, hix, 1.6) }
+    if abs(rz - sm_target("rzx")) > 0.003 && st_has("rz_ab") > 0.5 {
+        bind rx = max(0.0, st_get("rz_ab", 0.0) - st_get("rz_ax", 0.0) / bw)
+        sm_set("rscroll", rx)
+    }
+    bind nrows = ceil(gh / kh) + 1.0
+    bind drums = daw_track_kind_drums(t)
+    # theory: key sections, chords, phrases and a role for every note
+    bind thk = []
+    bind thc = []
+    bind thp = []
+    bind thr = []
+    if th {
+        bind thk = daw_th_keys(t, c)
+        bind thc = daw_th_chords(t, c)
+        bind thp = daw_th_phrases(t, c)
+        bind thr = daw_th_roles(t, c)
+    }
+    bind thkey = th_key_at(thk, rx)
+
+    # ── keyboard column + row stripes ──
+    u_clip(x, gy, w, gh)
+    bind rb0 = floor(rbot)
+    bind rfr = rbot - rb0
+    bind i = 0.0
+    while i < nrows + 1.0 {
+        bind key = rb0 + i
+        bind ry = gy + gh - (i + 1.0) * kh + rfr * kh
+        if key <= 127.0 && key >= 0.0 {
+            bind pc = key % 12.0
+            bind black = pc == 1.0 || pc == 3.0 || pc == 6.0 || pc == 8.0 || pc == 10.0
+            g_rect(gx, ry, gw, kh, sel(black, C_ROLL_BG, 1447192.0))
+            if th && list_get(thkey, 0) >= 0.0 {
+                if !th_in_key(list_get(thkey, 0), list_get(thkey, 1), pc) { g_rect_a(gx, ry, gw, kh - 1.0, 0, 0.30) }
+                else if pc == list_get(thkey, 0) { g_rect_a(gx, ry, gw, kh - 1.0, c_rgb(70.0, 160.0, 150.0), 0.14) }
+            }
+            bind cl = pc == 0.0
+            g_rect_a(gx, ry + kh - 1.0, gw, sel(cl, 2.0, 1.0), sel(cl, 6308936.0, 1316378.0), sel(cl, 0.9, 0.6))
+            g_rect(x, ry, key_w - 1.0, kh - 1.0, sel(black, C_KEY_BLACK, C_KEY_WHITE))
+            if drums {
+                bind dn = drum_key_name(key)
+                if dn != "" {
+                    g_rect_a(gx, ry, gw, kh - 1.0, c_track(t), 0.10)
+                    g_text(x + 3.0, ry + 0.0, 9.0, sel(black, 11842740.0, 3158064.0), dn)
+                }
+            } else if cl { g_text(x + 3.0, ry, 9.0, 3158064.0, "C" + num_str(floor(key / 12.0) - 1.0)) }
+        }
+        bind i = i + 1.0
+    }
+    u_unclip()
+    # ── beat grid ──
+    u_clip(gx, y, gw, gy + gh - y)
+    bind b0 = floor(rx)
+    bind lim = rx + gw / bw + 1.0
+    bind b = b0
+    while b < lim {
+        bind lx = gx + (b - rx) * bw
+        bind major = b % 4.0 < 0.001
+        g_rect_a(lx, gy, 1.0, gh, sel(major, 3816256.0, 2368548.0), sel(major, 0.9, 0.7))
+        if bw >= 40.0 {
+            g_rect_a(lx + bw * 0.25, gy, 1.0, gh, 1316378.0, 0.6)
+            g_rect_a(lx + bw * 0.5, gy, 1.0, gh, 1842722.0, 0.7)
+            g_rect_a(lx + bw * 0.75, gy, 1.0, gh, 1316378.0, 0.6)
+        }
+        if lx >= gx { g_text(lx + 3.0, y + 4.0, 10.0, 11842740.0, num_str(b + 1.0)) }
+        bind b = b + 1.0
+    }
+    g_rect(gx, y, gw, ruler_h, C_RULER)
+    bind b = b0
+    while b < lim {
+        bind lx = gx + (b - rx) * bw
+        g_rect(lx, y + ruler_h - sel(b % 4.0 < 0.001, 8.0, 4.0), 1.0, sel(b % 4.0 < 0.001, 8.0, 4.0), 6316128.0)
+        bind b = b + 1.0
+    }
+    tl_numbers(gx, gw, rx, bw, 1.0, 10.0, y + 3.0, C_RULER)
+    # clip end shade
+    bind ex = gx + (clen - rx) * bw
+    if ex < gx + gw { g_rect_a(max(ex, gx), gy, gx + gw - max(ex, gx), gh, 0, 0.45) }
+    g_rect(ex, gy, 1.0, gh, C_LOOP_EDGE)
+    bind lpl = daw_clip_get(t, c, "loop")
+    if lpl > 0.5 {
+        bind lk = 1.0
+        while lk * lpl < clen {
+            bind lx2 = gx + (lk * lpl - rx) * bw
+            g_rect_a(lx2, gy, 2.0, gh, C_LOOP_EDGE, 0.55)
+            bind lk = lk + 1.0
+        }
+    }
+    u_unclip()
+
+    # the ruler: playhead, selected range, loop (timeline.ling)
+    tl_ruler_marks(gx, y, gw, ruler_h, rx, bw, cstart, true)
+    tl_input(gx, y, gw, ruler_h, rx, bw, cstart, 1.0)
+    u_clip(gx, gy, gw, gh)
+    tl_loop_body(gx, gy, gw, gh, rx, bw, cstart)
+    tl_region_body(gx, gy, gw, gh, rx, bw, cstart)
+    u_unclip()
+    if th { th_lanes(t, c, x, gx, y + ruler_h, gw, rx, bw, thk, thc, thp) }
+    if !drums && u_chip("th_chip", x + 3.0, y + 2.0, 52.0, 16.0, "Theory", th_on(), c_rgb(70.0, 200.0, 170.0)) { st_set("th_on", sel(th_on(), 0.0, 1.0)) }
+
+    # ── notes ──
+    u_clip(gx, gy, gw, gh)
+    bind nn = daw_clip_get(t, c, "notes")
+    bind notes = daw_clip_notes(t, c)
+    roll_mark_sel(nn)
+    bind lyrs = sel(is_voice, daw_note_lyrics(t, c), [])
+    bind hit = 0.0 - 1.0
+    bind hit_edge = false
+    bind i = 0.0
+    while i < nn {
+        bind ns = list_get(notes, i * 7.0)
+        bind nl = list_get(notes, i * 7.0 + 1.0)
+        bind k = list_get(notes, i * 7.0 + 2.0)
+        bind v = list_get(notes, i * 7.0 + 3.0)
+        bind pan = list_get(notes, i * 7.0 + 4.0)
+        bind cu = list_get(notes, i * 7.0 + 5.0)
+        bind nx = gx + (ns - rx) * bw
+        bind ny = gy + gh - (k - rbot + 1.0) * kh
+        bind nw = max(3.0, nl * bw)
+        if nx + nw > gx && nx < gx + gw && ny > gy - kh && ny < gy + gh {
+            bind col = note_color(nl, v, pan, cu)
+            bind role = 0.0 - 1.0
+            if th && i * 2.0 + 1.0 < len(thr) {
+                bind role = list_get(thr, i * 2.0)
+                bind col = th_role_color(role)
+            }
+            bind a = clampf(v * 200.0 + 30.0, 40.0, 230.0) / 255.0
+            bind issel = roll_sel_flag(i)
+            bind beyond = daw_clip_get(t, c, "loop") > 0.5 && ns >= daw_clip_get(t, c, "loop")
+            g_rect_a(nx, ny + 1.0, nw, kh - 1.0, col, sel(beyond, 0.25, max(0.55, a)))
+            g_frame(nx, ny + 1.0, nw, kh - 1.0, sel(issel, 15132415.0, c_tint(col, 0.6)))
+            if issel { g_frame(nx + 1.0, ny + 2.0, nw - 2.0, kh - 3.0, 15132415.0) }
+            if role > 2.5 { g_frame(nx - 1.0, ny, nw + 2.0, kh + 1.0, th_role_color(role)) }
+            if is_voice && i < len(lyrs) { lyr_note_label(nx, ny + 1.0, nw, kh - 1.0, list_get(lyrs, i), issel) }
+            if u_hot(nx, ny + 1.0, nw, kh - 1.0) {
+                bind hit = i
+                bind hit_edge = u_mx() > nx + nw - 5.0
+            }
+        }
+        bind i = i + 1.0
+    }
+    if th { th_note_tip(hit, thr) }
+    # playhead
+    if daw_playing() > 0.5 || true {
+        bind px = gx + (daw_position() - cstart - rx) * bw
+        if px >= gx && px < gx + gw { g_rect(px, y, 2.0, gy + gh - y, C_PLAYHEAD) }
+    }
+    # marquee
+    if st_get("r_drag", "") == "marquee" {
+        bind mx0 = st_get("rmq_x", 0.0)
+        bind my0 = st_get("rmq_y", 0.0)
+        g_rect_a(min(mx0, u_mx()), min(my0, u_my()), abs(u_mx() - mx0), abs(u_my() - my0), 5263608.0, 0.20)
+        g_frame(min(mx0, u_mx()), min(my0, u_my()), abs(u_mx() - mx0), abs(u_my() - my0), 7900159.0)
+    }
+    u_unclip()
+
+    # zoom handle (bottom-right of the grid)
+    g_rrect(gx + gw - 18.0, gy + gh - 18.0, 14.0, 14.0, 2.0, 1711644.0)
+    g_rframe(gx + gw - 18.0, gy + gh - 18.0, 14.0, 14.0, 2.0, 4610680.0)
+    # scrollbars: beats along the bottom of the grid, keys down the right edge
+    bind view_b = gw / bw
+    bind nrx = u_bar_h("roll_hs", gx, gy + gh - 11.0, gw - 32.0, view_b, max(clen + 8.0, rx + view_b), rx)
+    if st_get("bar_busy", 0.0) > 0.5 && abs(nrx - rx) > 0.0001 { sm_set("rscroll", nrx) }
+    bind view_k = gh / kh
+    bind off_top = 128.0 - (rbot + view_k)
+    bind noff = u_bar_v("roll_vs", gx + gw - 11.0, gy, gh - 32.0, view_k, 128.0, off_top)
+    if st_get("bar_busy", 0.0) > 0.5 && abs(noff - off_top) > 0.0001 { sm_set("rbot", clampf(128.0 - view_k - noff, 0.0, 127.0)) }
+    if st_get("bar_busy", 0.0) > 0.5 && u_active() != "roll_hs" && u_active() != "roll_vs" && !u_down() { st_set("bar_busy", 0.0) }
+    if st_get("bar_busy", 0.0) < 0.5 { roll_input(t, c, x, y, w, h, gx, gy, gw, gh, rx, rbot, bw, kh, nn, notes, hit, hit_edge, cstart, clen, key_w) }
+    if is_voice { lyr_bar(t, c, x, gy + gh + 2.0, w) }
+    roll_lane(t, c, gx, gy + gh + 4.0 + lyr_h, gw, lane_h, rx, bw, nn, notes)
+    # keyboard audition
+    if u_hot(x, gy, key_w, gh) && u_pressed() {
+        bind key = floor(rbot + (gy + gh - u_my()) / kh)
+        if u_ctrl() {
+            # Ctrl+click a key: select every note on it (Ctrl+Shift: that note in every octave)
+            st_lclear("rsel")
+            bind q = 0.0
+            while q < nn {
+                bind nk2 = list_get(notes, q * 7.0 + 2.0)
+                if nk2 == key || (u_shift() && nk2 % 12.0 == key % 12.0) { st_lpush("rsel", q) }
+                bind q = q + 1.0
+            }
+            st_set("status", "Selected " + num_str(st_llen("rsel")) + " notes on " + sel(u_shift(), th_pc_name(key), th_note_name(key)))
+        } else {
+            daw_live(t, key, 0.85, 1.0)
+            st_set("aud_key", key)
+        }
+    }
+    if u_released() && st_get("aud_key", 0.0 - 1.0) >= 0.0 {
+        daw_live(t, st_get("aud_key", 0.0), 0.85, 0.0)
+        st_set("aud_key", 0.0 - 1.0)
+    }
+}
+
+fn daw_track_kind_drums(t) { return daw_track_kind(t) == "drums" }
+
+fn drum_key_name(k) {
+    if k == 35.0 { return "Kick 2" }
+    if k == 36.0 { return "Kick" }
+    if k == 37.0 { return "Rim" }
+    if k == 38.0 { return "Snare" }
+    if k == 39.0 { return "Clap" }
+    if k == 40.0 { return "Snare 2" }
+    if k == 41.0 { return "Tom L" }
+    if k == 42.0 { return "Hat C" }
+    if k == 43.0 { return "Tom M" }
+    if k == 44.0 { return "Hat P" }
+    if k == 45.0 { return "Tom H" }
+    if k == 46.0 { return "Hat O" }
+    if k == 47.0 { return "Tom 2" }
+    if k == 48.0 { return "Tom 3" }
+    if k == 49.0 { return "Crash" }
+    if k == 50.0 { return "Tom 4" }
+    if k == 51.0 { return "Ride" }
+    if k == 52.0 || k == 55.0 || k == 57.0 { return "Crash 2" }
+    if k == 53.0 || k == 59.0 { return "Ride 2" }
+    return ""
+}
+
+# 1 where note i is selected; rebuilt once a frame (the scan in roll_is_sel per note made big selections O(n^2))
+fn roll_mark_sel(nn) {
+    st_lclear("rflag")
+    bind i = 0.0
+    while i < nn {
+        st_lpush("rflag", 0.0)
+        bind i = i + 1.0
+    }
+    bind n = st_llen("rsel")
+    bind j = 0.0
+    while j < n {
+        st_lset("rflag", st_lget("rsel", j), 1.0)
+        bind j = j + 1.0
+    }
+}
+fn roll_sel_flag(i) { return st_lget("rflag", i) > 0.5 }
+
+fn roll_is_sel(i) {
+    bind n = st_llen("rsel")
+    bind j = 0.0
+    while j < n {
+        if st_lget("rsel", j) == i { return true }
+        bind j = j + 1.0
+    }
+    return false
+}
+
+fn roll_snap_val() { return list_get(roll_lens(), st_get("rsnap", 1.0)) }
+fn roll_snap(v) {
+    bind s = roll_snap_val()
+    return round(v / s) * s
+}
+
+fn roll_input(t, c, x, y, w, h, gx, gy, gw, gh, rx, rbot, bw, kh, nn, notes, hit, hit_edge, cstart, clen, key_w) {
+    bind mx = u_mx()
+    bind my = u_my()
+    bind in_grid = u_hot(gx, gy, gw, gh)
+    bind mb = rx + (mx - gx) / bw
+    bind mk = floor(rbot + (gy + gh - my) / kh)
+    bind drag = st_get("r_drag", "")
+    bind tool = st_get("rtool", 0.0)
+    # zoom handle drag
+    if u_hot(gx + gw - 18.0, gy + gh - 18.0, 14.0, 14.0) && u_pressed() {
+        u_set_active("rzoom")
+        st_set("rz_x", mx)
+        st_set("rz_y", my)
+        st_set("rz_zx", st_get("rzx", 1.0))
+        st_set("rz_zy", st_get("rzy", 1.0))
+    }
+    if u_active() == "rzoom" && u_down() {
+        st_set("rzx", clampf(st_get("rz_zx", 1.0) * (1.0 + (mx - st_get("rz_x", 0.0)) / 200.0), 0.25, 6.0))
+        st_set("rzy", clampf(st_get("rz_zy", 1.0) * (1.0 - (my - st_get("rz_y", 0.0)) / 200.0), 0.6, 3.0))
+        return 0.0
+    }
+    if in_grid && u_pressed() && drag == "" && u_active() == "" {
+        if hit >= 0.0 {
+            bind was_sel = roll_is_sel(hit)
+            if u_shift() && !hit_edge {
+                # Shift+click adds the note to the selection; if the mouse then drags, the selection is copied and the copies follow it
+                if !was_sel { st_lpush("rsel", hit) }
+                st_set("r_drag", "shiftpend")
+                st_set("r_sp_x", mx)
+                st_set("r_sp_y", my)
+                st_set("r_sp_hit", hit)
+                st_set("r_sp_was", sel(was_sel, 1.0, 0.0))
+                st_set("r_sp_gb", mb - list_get(notes, hit * 7.0))
+                st_set("r_sp_gk", mk - list_get(notes, hit * 7.0 + 2.0))
+            } else {
+            if !was_sel {
+                if !u_ctrl() && !u_shift() { st_lclear("rsel") }
+                st_lpush("rsel", hit)
+            }
+            daw_undo_push()
+            bind ns = list_get(notes, hit * 7.0)
+            bind nl = list_get(notes, hit * 7.0 + 1.0)
+            bind nk = list_get(notes, hit * 7.0 + 2.0)
+            st_set("r_new", 0.0)
+            if hit_edge {
+                st_set("r_drag", "resize")
+            } else {
+                st_set("r_drag", "move")
+                daw_live(t, nk, 0.8, 1.0)
+                st_set("aud_key", nk)
+            }
+            st_set("r_hit", hit)
+            st_set("r_grab_b", mb - ns)
+            st_set("r_grab_k", mk - nk)
+            st_set("r_len0", nl)
+            roll_store_origins(notes)
+            # the start of the selection, for stretching it when an end is dragged
+            bind sst = 99999.0
+            bind sj = 0.0
+            while sj < st_llen("rsel") {
+                bind sst = min(sst, st_lget("rorig", st_lget("rsel", sj) * 2.0))
+                bind sj = sj + 1.0
+            }
+            st_set("r_selstart", sst)
+            # Shift on an end: the whole selection is resized as one block from its own end (the grabbed note's end is not used twice)
+            bind blk = u_shift() && hit_edge && st_llen("rsel") > 1.5
+            st_set("r_block", sel(blk, 1.0, 0.0))
+            if blk {
+                bind send = 0.0
+                bind sj = 0.0
+                while sj < st_llen("rsel") {
+                    bind qi = st_lget("rsel", sj)
+                    bind send = max(send, list_get(notes, qi * 7.0) + list_get(notes, qi * 7.0 + 1.0))
+                    bind sj = sj + 1.0
+                }
+                st_set("r_selend", send)
+            }
+            }
+        } else if tool == 0.0 {
+            # draw a new note and immediately drag its length
+            daw_undo_push()
+            bind st0 = max(0.0, floor(mb / roll_snap_val()) * roll_snap_val())
+            bind ln = list_get(roll_lens(), st_get("rlen", 3.0))
+            bind idx = daw_note_add(t, c, st0, ln, clampf(mk, 0.0, 127.0), 0.85)
+            if st0 + ln > clen { daw_clip_set(t, c, "len", ceil(st0 + ln)) }
+            st_lclear("rsel")
+            st_lpush("rsel", idx)
+            st_set("r_drag", "resize")
+            st_set("r_new", 1.0)
+            st_set("r_px", mx)
+            st_set("r_hit", idx)
+            st_set("r_len0", ln)
+            daw_live(t, mk, 0.8, 1.0)
+            st_set("aud_key", mk)
+            roll_store_origins(daw_clip_notes(t, c))
+        } else {
+            # a marquee replaces the selection, or with Shift adds to it
+            st_lclear("rmq_base")
+            if u_shift() {
+                bind bq = 0.0
+                while bq < st_llen("rsel") {
+                    st_lpush("rmq_base", st_lget("rsel", bq))
+                    bind bq = bq + 1.0
+                }
+            } else { st_lclear("rsel") }
+            st_lclear("rmq_flag")
+            bind fq = 0.0
+            while fq < nn {
+                st_lpush("rmq_flag", 0.0)
+                bind fq = fq + 1.0
+            }
+            bind fb = 0.0
+            while fb < st_llen("rmq_base") {
+                st_lset("rmq_flag", st_lget("rmq_base", fb), 1.0)
+                bind fb = fb + 1.0
+            }
+            st_set("r_drag", "marquee")
+            st_set("rmq_x", mx)
+            st_set("rmq_y", my)
+            st_set("rmq_b", mb)
+            st_set("rmq_k", mk)
+        }
+    }
+    if in_grid && u_rpressed() && hit >= 0.0 {
+        daw_undo_push()
+        daw_note_remove(t, c, hit)
+        st_lclear("rsel")
+    }
+    if drag == "shiftpend" && u_down() && (abs(mx - st_get("r_sp_x", mx)) > 4.0 || abs(my - st_get("r_sp_y", my)) > 4.0) {
+        daw_undo_push()
+        bind nh = roll_dup_selection(t, c, st_get("r_sp_hit", 0.0))
+        bind notes2 = daw_clip_notes(t, c)
+        st_set("r_drag", "move")
+        st_set("r_hit", nh)
+        st_set("r_grab_b", st_get("r_sp_gb", 0.0))
+        st_set("r_grab_k", st_get("r_sp_gk", 0.0))
+        st_set("r_len0", list_get(notes2, nh * 7.0 + 1.0))
+        roll_store_origins(notes2)
+        st_set("status", "Dragging a copy of " + num_str(st_llen("rsel")) + " note(s)")
+        daw_live(t, list_get(notes2, nh * 7.0 + 2.0), 0.8, 1.0)
+        st_set("aud_key", list_get(notes2, nh * 7.0 + 2.0))
+    }
+    if drag == "shiftpend" && u_released() {
+        # a Shift+click that did not drag: a selected note is taken out of the selection again
+        if st_get("r_sp_was", 0.0) > 0.5 {
+            bind keep = []
+            bind kq = 0.0
+            while kq < st_llen("rsel") {
+                if st_lget("rsel", kq) != st_get("r_sp_hit", 0.0) { bind keep = list_push(keep, st_lget("rsel", kq)) }
+                bind kq = kq + 1.0
+            }
+            st_lclear("rsel")
+            bind kq = 0.0
+            while kq < len(keep) {
+                st_lpush("rsel", list_get(keep, kq))
+                bind kq = kq + 1.0
+            }
+        }
+    }
+    if u_down() && drag != "" {
+        bind hi = st_get("r_hit", 0.0)
+        if drag == "move" {
+            bind db = roll_snap(mb - st_get("r_grab_b", 0.0)) - st_lget("rorig", hi * 2.0)
+            bind dk = (mk - st_get("r_grab_k", 0.0)) - st_lget("rorig", hi * 2.0 + 1.0)
+            roll_apply_move(t, c, db, dk)
+        }
+        if drag == "resize" && !(st_get("r_new", 0.0) > 0.5 && abs(mx - st_get("r_px", 0.0)) < 5.0 && st_get("r_moved", 0.0) < 0.5) {
+            st_set("r_moved", 1.0)
+            bind s0 = st_lget("rorig", hi * 2.0)
+            bind nl = max(roll_snap_val(), roll_snap(mb) - s0)
+            bind dl = nl - st_get("r_len0", nl)
+            bind alt = key_down("lalt") || key_down("ralt")
+            if st_get("r_block", 0.0) > 0.5 && !alt {
+                # Shift + the end of the selection: every start and length scales from the start of the selection so that its end
+                # follows the (snapped) cursor
+                bind sst = st_get("r_selstart", 0.0)
+                bind end0 = st_get("r_selend", sst + 1.0)
+                bind k = max(0.1, (max(roll_snap(mb), sst + roll_snap_val()) - sst) / max(0.05, end0 - sst))
+                roll_apply_stretch(t, c, sst, k)
+                st_set("r_lenlast", st_get("r_len0", 1.0) * k)
+            } else if st_llen("rsel") > 1.5 && !alt {
+                # plain: only the grabbed note changes (Alt gives every selected note the same extra length)
+                roll_apply_resize(t, c, dl)
+            } else { roll_apply_resize(t, c, dl) }
+            st_set("r_lenlast", nl)
+            if s0 + nl > clen { daw_clip_set(t, c, "len", ceil(s0 + nl)) }
+        }
+        if drag == "marquee" {
+            bind ba = min(st_get("rmq_b", 0.0), mb)
+            bind bb = max(st_get("rmq_b", 0.0), mb)
+            bind ka = min(st_get("rmq_k", 0.0), mk)
+            bind kb = max(st_get("rmq_k", 0.0), mk)
+            st_lclear("rsel")
+            bind bq = 0.0
+            while bq < st_llen("rmq_base") {
+                st_lpush("rsel", st_lget("rmq_base", bq))
+                bind bq = bq + 1.0
+            }
+            bind i = 0.0
+            while i < nn {
+                bind ns = list_get(notes, i * 7.0)
+                bind ne = ns + list_get(notes, i * 7.0 + 1.0)
+                bind nk = list_get(notes, i * 7.0 + 2.0)
+                if ne > ba && ns < bb && nk >= ka && nk <= kb && st_lget("rmq_flag", i) < 0.5 { st_lpush("rsel", i) }
+                bind i = i + 1.0
+            }
+        }
+    }
+    if u_released() && drag != "" {
+        st_set("r_drag", "")
+        if drag == "resize" && st_get("r_moved", 0.0) > 0.5 { st_set("rlen", roll_nearest_len(st_get("r_lenlast", 1.0))) }
+        st_set("r_moved", 0.0)
+        if st_get("aud_key", 0.0 - 1.0) >= 0.0 { }
+    }
+}
+
+fn roll_nearest_len(v) {
+    bind lens = roll_lens()
+    bind best = 3.0
+    bind bd = 999.0
+    bind i = 0.0
+    while i < 6.0 {
+        bind d = abs(list_get(lens, i) - v)
+        if d < bd {
+            bind bd = d
+            bind best = i
+        }
+        bind i = i + 1.0
+    }
+    return best
+}
+
+fn roll_store_origins(notes) {
+    st_lclear("rorig")
+    bind n = len(notes) / 7.0
+    bind i = 0.0
+    while i < n {
+        st_lpush("rorig", list_get(notes, i * 7.0))
+        st_lpush("rorig", list_get(notes, i * 7.0 + 2.0))
+        st_lpush("rorig_len", list_get(notes, i * 7.0 + 1.0))
+        bind i = i + 1.0
+    }
+    st_lclear("rorig_len")
+    bind i = 0.0
+    while i < n {
+        st_lpush("rorig_len", list_get(notes, i * 7.0 + 1.0))
+        bind i = i + 1.0
+    }
+}
+
+# the three edits below hand the whole selection to the engine in one call
+fn roll_sel_list() { return st_get("rsel", []) }
+
+fn roll_apply_move(t, c, db, dk) {
+    daw_notes_apply(t, c, "move", roll_sel_list(), st_get("rorig", []), st_get("rorig_len", []), db, dk)
+}
+fn roll_apply_resize(t, c, dl) {
+    daw_notes_apply(t, c, "resize", roll_sel_list(), st_get("rorig", []), st_get("rorig_len", []), dl, roll_snap_val())
+}
+
+# ── lane editor: velocity / pan / cutoff / resonance bars ───────────────────
+fn roll_lane(t, c, gx, y, gw, h, rx, bw, nn, notes) {
+    g_rect(gx, y, gw, h, C_ARR_BG)
+    g_rect(gx, y, gw, 1.0, C_HDR_LINE)
+    bind lane = st_get("rlane", 0.0)
+    bind names = ["Velocity", "Pan", "Cutoff", "Resonance"]
+    g_text(gx + 6.0, y + 4.0, 10.0, C_TEXT_DIM, list_get(names, lane))
+    u_clip(gx, y, gw, h)
+    bind mid = y + h * 0.5
+    if lane == 1.0 { g_rect(gx, mid, gw, 1.0, 3947580.0) }
+    bind b = floor(rx)
+    bind lim = rx + gw / bw + 1.0
+    while b < lim {
+        g_rect_a(gx + (b - rx) * bw, y + 2.0, 1.0, h - 4.0, sel(b % 4.0 < 0.001, 1974300.0, 1579550.0), 0.9)
+        bind b = b + 1.0
+    }
+    bind i = 0.0
+    while i < nn {
+        bind ns = list_get(notes, i * 7.0)
+        bind nx = gx + (ns - rx) * bw
+        if nx > gx - 6.0 && nx < gx + gw {
+            bind v = 0.0
+            bind col = 13783120.0
+            if lane == 0.0 { bind v = list_get(notes, i * 7.0 + 3.0) }
+            if lane == 1.0 { bind v = (list_get(notes, i * 7.0 + 4.0) + 1.0) * 0.5 }
+            if lane == 2.0 { bind v = list_get(notes, i * 7.0 + 5.0) }
+            if lane == 3.0 { bind v = list_get(notes, i * 7.0 + 6.0) }
+            if lane == 0.0 { bind col = 13783120.0 }
+            if lane == 1.0 { bind col = sel(v >= 0.5, 13783120.0, 5273302.0) }
+            if lane == 2.0 { bind col = 5949560.0 }
+            if lane == 3.0 { bind col = 13809744.0 }
+            bind bar_top = y + h - 6.0 - v * (h - 22.0)
+            if lane == 1.0 {
+                if v >= 0.5 { g_rect(nx, bar_top, 5.0, mid - bar_top, col) } else { g_rect(nx, mid, 5.0, bar_top - mid, col) }
+            } else { g_rect(nx, bar_top, 5.0, y + h - 6.0 - bar_top, col) }
+            g_rect(nx - 2.0, bar_top - 2.0, 9.0, 4.0, sel(roll_sel_flag(i), 16777215.0, c_tint(col, 1.3)))
+        }
+        bind i = i + 1.0
+    }
+    u_unclip()
+    # edit: press near a bar and drag vertically
+    bind mx = u_mx()
+    bind my = u_my()
+    if u_hot(gx, y, gw, h) && u_pressed() && st_get("r_drag", "") == "" {
+        bind best = 0.0 - 1.0
+        bind bd = 8.0
+        bind j = 0.0
+        while j < nn {
+            bind dx = abs(gx + (list_get(notes, j * 7.0) - rx) * bw + 2.5 - mx)
+            if roll_sel_flag(j) { bind dx = dx - 0.5 }
+            if dx < bd {
+                bind bd = dx
+                bind best = j
+            }
+            bind j = j + 1.0
+        }
+        if best >= 0.0 {
+            daw_undo_push()
+            u_set_active("lane")
+            st_set("lane_note", best)
+        }
+    }
+    if u_active() == "lane" && u_down() {
+        bind v = clampf((y + h - 6.0 - my) / (h - 22.0), 0.0, 1.0)
+        bind ln = st_get("lane_note", 0.0)
+        # editing a selected note edits every selected note
+        bind targets = roll_is_sel(ln)
+        if lane == 0.0 { roll_lane_set(t, c, ln, "vel", max(0.02, v), targets) }
+        if lane == 1.0 { roll_lane_set(t, c, ln, "pan", v * 2.0 - 1.0, targets) }
+        if lane == 2.0 { roll_lane_set(t, c, ln, "cutoff", v, targets) }
+        if lane == 3.0 { roll_lane_set(t, c, ln, "reso", v, targets) }
+    }
+}
+fn roll_lane_set(t, c, ln, field, v, all_sel) {
+    if all_sel {
+        bind n = st_llen("rsel")
+        bind i = 0.0
+        while i < n {
+            daw_note_set(t, c, st_lget("rsel", i), field, v)
+            bind i = i + 1.0
+        }
+    } else { daw_note_set(t, c, ln, field, v) }
+}
+
+fn roll_audio_view(t, c, x, y, w, h) {
+    g_text(x + 16.0, y + 16.0, 14.0, C_TEXT_STRONG, daw_clip_name(t, c))
+    bind pk = daw_clip_peaks(t, c, 1024.0)
+    bind px = x + 16.0
+    bind pw = w - 32.0
+    bind mid = y + h * 0.5
+    bind amp = h * 0.3
+    bind i = 0.0
+    while i < pw {
+        bind idx = floor(i / pw * 1024.0)
+        bind hgt = list_get(pk, idx) * amp
+        g_rect(px + i, mid - hgt, 1.0, max(1.0, hgt * 2.0), c_track(t))
+        bind i = i + 1.0
+    }
+}
+
+# ── selection ops used by the edit menu ─────────────────────────────────────
+fn roll_select_all() {
+    bind tc = roll_clip()
+    if list_get(tc, 1) < 0.0 { return 0.0 }
+    st_lclear("rsel")
+    bind n = daw_clip_get(list_get(tc, 0), list_get(tc, 1), "notes")
+    bind i = 0.0
+    while i < n {
+        st_lpush("rsel", i)
+        bind i = i + 1.0
+    }
+}
+fn roll_delete_selected() {
+    bind tc = roll_clip()
+    bind t = list_get(tc, 0)
+    bind c = list_get(tc, 1)
+    if c < 0.0 || st_llen("rsel") < 0.5 { return 0.0 }
+    daw_undo_push()
+    while st_llen("rsel") > 0.5 {
+        bind best = 0.0
+        bind bv = st_lget("rsel", 0.0)
+        bind i = 1.0
+        while i < st_llen("rsel") {
+            if st_lget("rsel", i) > bv {
+                bind bv = st_lget("rsel", i)
+                bind best = i
+            }
+            bind i = i + 1.0
+        }
+        daw_note_remove(t, c, bv)
+        st_ldel("rsel", best)
+    }
+}
+fn roll_copy() {
+    bind tc = roll_clip()
+    bind t = list_get(tc, 0)
+    bind c = list_get(tc, 1)
+    if c < 0.0 || st_llen("rsel") < 0.5 { return 0.0 }
+    bind notes = daw_clip_notes(t, c)
+    st_lclear("nclip")
+    bind first = 9999.0
+    bind i = 0.0
+    while i < st_llen("rsel") {
+        bind ni = st_lget("rsel", i)
+        if list_get(notes, ni * 7.0) < first { bind first = list_get(notes, ni * 7.0) }
+        bind i = i + 1.0
+    }
+    bind i = 0.0
+    while i < st_llen("rsel") {
+        bind ni = st_lget("rsel", i)
+        bind f = 0.0
+        while f < 7.0 {
+            st_lpush("nclip", list_get(notes, ni * 7.0 + f) - sel(f < 0.5, first, 0.0))
+            bind f = f + 1.0
+        }
+        bind i = i + 1.0
+    }
+    st_set("status", "Copied " + num_str(st_llen("rsel")) + " note(s)")
+}
+fn roll_paste() {
+    bind tc = roll_clip()
+    bind t = list_get(tc, 0)
+    bind c = list_get(tc, 1)
+    if c < 0.0 || st_llen("nclip") < 0.5 { return 0.0 }
+    daw_undo_push()
+    bind base = max(0.0, daw_position() - daw_clip_get(t, c, "start"))
+    if base >= daw_clip_get(t, c, "len") { bind base = 0.0 }
+    st_lclear("rsel")
+    bind n = st_llen("nclip") / 7.0
+    bind last_end = 0.0
+    bind i = 0.0
+    while i < n {
+        bind ns = base + st_lget("nclip", i * 7.0)
+        bind nl = st_lget("nclip", i * 7.0 + 1.0)
+        bind idx = daw_note_add(t, c, ns, nl, st_lget("nclip", i * 7.0 + 2.0), st_lget("nclip", i * 7.0 + 3.0))
+        daw_note_set(t, c, idx, "pan", st_lget("nclip", i * 7.0 + 4.0))
+        daw_note_set(t, c, idx, "cutoff", st_lget("nclip", i * 7.0 + 5.0))
+        daw_note_set(t, c, idx, "reso", st_lget("nclip", i * 7.0 + 6.0))
+        st_lpush("rsel", idx)
+        if ns + nl > last_end { bind last_end = ns + nl }
+        bind i = i + 1.0
+    }
+    if last_end > daw_clip_get(t, c, "len") { daw_clip_set(t, c, "len", ceil(last_end)) }
+}
+fn roll_targets() {
+    # the selected notes, or all notes when none are selected
+    bind tc = roll_clip()
+    bind t = list_get(tc, 0)
+    bind c = list_get(tc, 1)
+    st_lclear("rtargets")
+    if c < 0.0 { return 0.0 }
+    if st_llen("rsel") > 0.5 {
+        bind i = 0.0
+        while i < st_llen("rsel") {
+            st_lpush("rtargets", st_lget("rsel", i))
+            bind i = i + 1.0
+        }
+    } else {
+        bind n = daw_clip_get(t, c, "notes")
+        bind i = 0.0
+        while i < n {
+            st_lpush("rtargets", i)
+            bind i = i + 1.0
+        }
+    }
+}
+fn roll_quantize() {
+    bind tc = roll_clip()
+    roll_targets()
+    if list_get(tc, 1) < 0.0 { return 0.0 }
+    daw_undo_push()
+    bind notes = daw_clip_notes(list_get(tc, 0), list_get(tc, 1))
+    bind i = 0.0
+    while i < st_llen("rtargets") {
+        bind ni = st_lget("rtargets", i)
+        daw_note_set(list_get(tc, 0), list_get(tc, 1), ni, "start", max(0.0, roll_snap(list_get(notes, ni * 7.0))))
+        bind i = i + 1.0
+    }
+}
+fn roll_humanize() {
+    bind tc = roll_clip()
+    roll_targets()
+    if list_get(tc, 1) < 0.0 { return 0.0 }
+    daw_undo_push()
+    bind notes = daw_clip_notes(list_get(tc, 0), list_get(tc, 1))
+    bind i = 0.0
+    while i < st_llen("rtargets") {
+        bind ni = st_lget("rtargets", i)
+        daw_note_set(list_get(tc, 0), list_get(tc, 1), ni, "start", max(0.0, list_get(notes, ni * 7.0) + (rand() - 0.5) * 0.06))
+        daw_note_set(list_get(tc, 0), list_get(tc, 1), ni, "vel", clampf(list_get(notes, ni * 7.0 + 3.0) + (rand() - 0.5) * 0.2, 0.05, 1.0))
+        bind i = i + 1.0
+    }
+}
+fn roll_transpose(semi) {
+    bind tc = roll_clip()
+    roll_targets()
+    if list_get(tc, 1) < 0.0 { return 0.0 }
+    daw_undo_push()
+    bind notes = daw_clip_notes(list_get(tc, 0), list_get(tc, 1))
+    bind i = 0.0
+    while i < st_llen("rtargets") {
+        bind ni = st_lget("rtargets", i)
+        daw_note_set(list_get(tc, 0), list_get(tc, 1), ni, "key", clampf(list_get(notes, ni * 7.0 + 2.0) + semi, 0.0, 127.0))
+        bind i = i + 1.0
+    }
+}
+
+# loop the clip's content over its length (MIDI clips)
+fn roll_loop_controls(t, c, x, y, w) {
+    bind ll = daw_clip_get(t, c, "loop")
+    if u_check("rt_loopon", x + 10.0, y, "Loop content", ll > 0.5) {
+        daw_undo_push()
+        if ll > 0.5 { daw_clip_set(t, c, "loop", 0.0) } else {
+            # default loop length = end of the last note, rounded up to a beat
+            bind notes = daw_clip_notes(t, c)
+            bind endb = 1.0
+            bind i = 0.0
+            while i < len(notes) / 7.0 {
+                bind ne = list_get(notes, i * 7.0) + list_get(notes, i * 7.0 + 1.0)
+                if ne > endb { bind endb = ne }
+                bind i = i + 1.0
+            }
+            daw_clip_set(t, c, "loop", min(ceil(endb), max(1.0, daw_clip_get(t, c, "len") * 0.5)))
+        }
+    }
+    if ll > 0.5 {
+        g_text(x + 10.0, y + 28.0, 12.0, C_TEXT_DIM, "Loop length")
+        bind lv = u_dragval("rt_looplen", x + 100.0, y + 24.0, 84.0, 22.0, ll, 0.25, 256.0, 0.05, fmt2(ll) + " b")
+        if u_has(lv) {
+            if u_pressed() { daw_undo_push() }
+            daw_clip_set(t, c, "loop", max(0.25, round(lv * 4.0) / 4.0))
+        }
+    }
+}
+
+# small random nudge of the current drum piece's physical-model parameters
+fn drum_randomize(t) {
+    daw_inst_set(t, "tune", 0.25 + rand() * 0.5)
+    daw_inst_set(t, "decay", 0.2 + rand() * 0.6)
+    daw_inst_set(t, "tension", 0.2 + rand() * 0.6)
+    daw_inst_set(t, "hardness", 0.2 + rand() * 0.7)
+    daw_inst_set(t, "body", 0.2 + rand() * 0.7)
+}
+
+# duplicate the selected notes in place and make the copies the selection; returns the copy of `hit`
+fn roll_dup_selection(t, c, hit) {
+    bind notes = daw_clip_notes(t, c)
+    bind n = st_llen("rsel")
+    bind newhit = hit
+    st_lclear("rnew")
+    bind i = 0.0
+    while i < n {
+        bind ni = st_lget("rsel", i)
+        bind idx = daw_note_add(t, c, list_get(notes, ni * 7.0), list_get(notes, ni * 7.0 + 1.0), list_get(notes, ni * 7.0 + 2.0), list_get(notes, ni * 7.0 + 3.0))
+        daw_note_set(t, c, idx, "pan", list_get(notes, ni * 7.0 + 4.0))
+        daw_note_set(t, c, idx, "cutoff", list_get(notes, ni * 7.0 + 5.0))
+        daw_note_set(t, c, idx, "reso", list_get(notes, ni * 7.0 + 6.0))
+        st_lpush("rnew", idx)
+        if ni == hit { bind newhit = idx }
+        bind i = i + 1.0
+    }
+    st_lclear("rsel")
+    bind i = 0.0
+    while i < st_llen("rnew") {
+        st_lpush("rsel", st_lget("rnew", i))
+        bind i = i + 1.0
+    }
+    return newhit
+}
+
+# scale the selected notes' starts and lengths about `sst` by `k` (stretching a selection like a block)
+fn roll_apply_stretch(t, c, sst, k) {
+    daw_notes_apply(t, c, "stretch", roll_sel_list(), st_get("rorig", []), st_get("rorig_len", []), sst, k)
+}

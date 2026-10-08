@@ -1,0 +1,9 @@
+# Ling Growl patch - edit freely; load from the Parameters tab
+name = "laser"
+type = growl
+table=1.000 pos=0.300 detn=0.100 sub=0.000 cut=0.450 res=0.550 shaper=1.000 drv=0.300
+amp_a=0.000 amp_d=0.350 amp_s=0.000 glid=0.000 dely=0.350 verb=0.200 l1_len=0.000
+l1_int=1.000 l1_loop=0.000 l1_trig=0.000 l1_p0=1.000 l1_p1=0.750 l1_p2=0.562 l1_p3=0.438
+l1_p4=0.312 l1_p5=0.250 l1_p6=0.188 l1_p7=0.125 l1_p8=0.125 l1_p9=0.062 l1_p10=0.062
+l1_p11=0.062 l1_p12=0.000 l1_p13=0.000 l1_p14=0.000 l1_p15=0.000 m_l1p=1.000 m_l1c=0.875
+m_velc=0.625

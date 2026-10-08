@@ -1,0 +1,6 @@
+# Ling Growl patch - edit freely; load from the Parameters tab
+name = "stab"
+type = growl
+pos=0.100 detn=0.350 stack=0.750 sub=0.200 cut=0.300 res=0.300 drv=0.200 amp_a=0.000
+amp_d=0.320 amp_s=0.150 amp_r=0.250 env_d=0.300 glid=0.000 wide=0.700 dely=0.350
+verb=0.300 m_envc=0.875 m_velc=0.750 m_whlc=0.750

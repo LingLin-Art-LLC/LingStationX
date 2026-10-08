@@ -1,0 +1,463 @@
+# ━━━ theory.ling — the theory assistant in the piano roll ━━━
+# A chord lane and a phrase lane above the notes, notes coloured by what they are against the key and the chords, a prompt box
+# that writes music, auto-correct, next-chord suggestions and the project's style story. The analysis comes from ling-daw's
+# theory.rs / compose.rs (daw_th_*, daw_style_*, daw_lib_*); this file only draws it and wires the buttons.
+
+fn th_on() { return st_get("th_on", 1.0) > 0.5 }
+fn th_lane_h() { return 52.0 }
+
+fn th_pc_name(k) {
+    return list_get(["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"], k % 12.0)
+}
+fn th_note_name(k) { return th_pc_name(k) + num_str(floor(k / 12.0) - 1.0) }
+
+# note roles: 0 chord tone, 1 scale tone, 2 chromatic passing, 3 clash with the chord, 4 out of key
+fn th_role_color(r) {
+    if r < 0.5 { return c_rgb(70.0, 200.0, 170.0) }
+    if r < 1.5 { return c_rgb(100.0, 150.0, 235.0) }
+    if r < 2.5 { return c_rgb(235.0, 205.0, 80.0) }
+    if r < 3.5 { return c_rgb(240.0, 140.0, 50.0) }
+    return c_rgb(235.0, 70.0, 70.0)
+}
+fn th_role_name(r) {
+    return list_get(["chord tone", "scale tone", "passing note", "clashes with the chord", "out of key"], clampf(r, 0.0, 4.0))
+}
+
+# word-wrapped text; returns the number of lines it needs
+fn th_wrap(x, y, w, size, col, text, maxl) {
+    bind words = str_split(text, " ")
+    bind line = ""
+    bind n = 0.0
+    bind i = 0.0
+    while i < len(words) {
+        bind wd = list_get(words, i)
+        bind cand = sel(line == "", wd, line + " " + wd)
+        if g_text_w(size, cand) > w && line != "" {
+            if n < maxl { g_text(x, y + n * (size + 3.0), size, col, line) }
+            bind n = n + 1.0
+            bind line = wd
+        } else { bind line = cand }
+        bind i = i + 1.0
+    }
+    if line != "" {
+        if n < maxl { g_text(x, y + n * (size + 3.0), size, col, line) }
+        bind n = n + 1.0
+    }
+    return n
+}
+
+fn th_key_at(thk, beat) {
+    bind n = len(thk) / 5.0
+    bind i = 0.0
+    while i < n {
+        if beat >= list_get(thk, i * 5.0) && beat < list_get(thk, i * 5.0 + 1.0) { return [list_get(thk, i * 5.0 + 2.0), list_get(thk, i * 5.0 + 3.0)] }
+        bind i = i + 1.0
+    }
+    if n > 0.5 { return [list_get(thk, (n - 1.0) * 5.0 + 2.0), list_get(thk, (n - 1.0) * 5.0 + 3.0)] }
+    return [0.0 - 1.0, 0.0]
+}
+
+# is this pitch class inside the key (minor keys also take the raised 6th and 7th)
+fn th_in_key(tonic, minor, pc) {
+    bind rel = (pc - tonic + 120.0) % 12.0
+    if minor > 0.5 { return rel == 0.0 || rel == 2.0 || rel == 3.0 || rel == 5.0 || rel == 7.0 || rel == 8.0 || rel == 10.0 }
+    return rel == 0.0 || rel == 2.0 || rel == 4.0 || rel == 5.0 || rel == 7.0 || rel == 9.0 || rel == 11.0
+}
+
+fn th_phrase_color(kind) {
+    if kind == "progression" { return c_rgb(110.0, 130.0, 225.0) }
+    if kind == "cadence" { return c_rgb(200.0, 110.0, 200.0) }
+    if kind == "motif" { return c_rgb(230.0, 170.0, 70.0) }
+    if kind == "sequence" { return c_rgb(235.0, 125.0, 70.0) }
+    if kind == "run" { return c_rgb(90.0, 190.0, 120.0) }
+    return c_rgb(90.0, 190.0, 200.0)
+}
+
+# the chord lane and the phrase lane (x = left edge of the roll, gx = left of the grid)
+fn th_lanes(t, c, x, gx, y, gw, rx, bw, thk, thc, thp) {
+    bind lh = th_lane_h()
+    g_rect(x, y, gx + gw - x, lh, c_mix(C_ROLL_BG, 0, 0.25))
+    g_rect(x, y + lh - 1.0, gx + gw - x, 1.0, C_LINE)
+    bind kk = th_key_at(thk, rx)
+    bind kname = ""
+    if list_get(kk, 0) >= 0.0 { bind kname = th_pc_name(list_get(kk, 0)) + sel(list_get(kk, 1) > 0.5, " min", " maj") }
+    g_text(x + 4.0, y + 5.0, 11.0, C_TEXT_STRONG, kname)
+    g_text(x + 4.0, y + 20.0, 9.0, C_TEXT_DIM, "chords")
+    g_text(x + 4.0, y + 31.0, 9.0, C_TEXT_DIM, "phrases")
+    u_clip(gx, y, gw, lh)
+    # key changes
+    bind nk = len(thk) / 5.0
+    bind i = 1.0
+    while i < nk {
+        bind kx = gx + (list_get(thk, i * 5.0) - rx) * bw
+        g_rect_a(kx, y, 1.0, lh, c_rgb(180.0, 120.0, 230.0), 0.8)
+        g_text(kx + 3.0, y + 24.0, 9.0, c_rgb(200.0, 150.0, 240.0), "key: " + list_get(thk, i * 5.0 + 4.0))
+        bind i = i + 1.0
+    }
+    # chords
+    bind n = len(thc) / 8.0
+    bind i = 0.0
+    while i < n {
+        bind cs = list_get(thc, i * 8.0)
+        bind cl = list_get(thc, i * 8.0 + 1.0)
+        bind nm = list_get(thc, i * 8.0 + 4.0)
+        bind rn = list_get(thc, i * 8.0 + 5.0)
+        bind dia = list_get(thc, i * 8.0 + 6.0)
+        bind imp = list_get(thc, i * 8.0 + 7.0)
+        bind bx = gx + (cs - rx) * bw
+        bind bwid = cl * bw
+        if bx + bwid > gx && bx < gx + gw {
+            bind col = sel(dia > 0.5, c_rgb(70.0, 160.0, 150.0), c_rgb(215.0, 150.0, 60.0))
+            bind hot = u_hot(bx, y + 2.0, bwid, 17.0)
+            g_rrect_a(bx + 1.0, y + 2.0, bwid - 2.0, 17.0, 3.0, col, sel(hot, 0.9, sel(imp > 0.5, 0.35, 0.65)))
+            if bwid > 30.0 { g_text(bx + 5.0, y + 4.0, 11.0, C_TEXT_STRONG, nm) }
+            if bwid > 60.0 { g_text(bx + 9.0 + g_text_w(11.0, nm), y + 6.0, 10.0, C_TEXT_DIM, rn) }
+            if hot {
+                u_tip(nm + "  (" + rn + ")" + sel(dia > 0.5, "", " - outside the key") + sel(imp > 0.5, " - implied by the melody" , "") + ". Click to see what can follow it")
+                if u_pressed() {
+                    st_set("th_next_beat", cs + cl)
+                    st_set("rtab", 1.0)
+                    st_set("cmp_sub", 0.0)
+                }
+            }
+        }
+        bind i = i + 1.0
+    }
+    # phrases: progressions and cadences on the first row, motifs / runs / arpeggios on the second
+    bind np = len(thp) / 4.0
+    bind i = 0.0
+    while i < np {
+        bind ps = list_get(thp, i * 4.0)
+        bind pe = list_get(thp, i * 4.0 + 1.0)
+        bind kind = list_get(thp, i * 4.0 + 2.0)
+        bind lab = list_get(thp, i * 4.0 + 3.0)
+        bind row = sel(kind == "progression" || kind == "cadence", 0.0, 1.0)
+        bind bx = gx + (ps - rx) * bw
+        bind bwid = (pe - ps) * bw
+        if bx + bwid > gx && bx < gx + gw {
+            bind py = y + 22.0 + row * 14.0
+            bind hot = u_hot(bx, py, bwid, 12.0)
+            g_rrect_a(bx + 1.0, py, max(3.0, bwid - 2.0), 12.0, 2.0, th_phrase_color(kind), sel(hot, 0.95, 0.5))
+            if bwid > 40.0 { g_text_fit(bx + 4.0, py + 1.0, bwid - 8.0, 9.0, C_TEXT_STRONG, lab) }
+            if hot { u_tip(lab) }
+        }
+        bind i = i + 1.0
+    }
+    u_unclip()
+}
+
+# a tip for the note under the mouse when it is wrong
+fn th_note_tip(hit, thr) {
+    if hit < 0.0 || hit * 2.0 + 1.0 >= len(thr) { return 0.0 }
+    bind r = list_get(thr, hit * 2.0)
+    bind sg = list_get(thr, hit * 2.0 + 1.0)
+    if r < 2.5 { return 0.0 }
+    bind msg = "This note " + sel(r < 3.5, "grinds against the chord", "is not in the key")
+    if sg >= 0.0 { bind msg = msg + " - try " + th_note_name(sg) }
+    u_tip(msg + ". Auto-correct in Compose > Fix")
+}
+
+# ── prompt ───────────────────────────────────────────────────────────────────
+fn cmp_prompt_full() {
+    bind p = st_get("cmp_prompt", "")
+    bind part = st_get("cmp_part", 0.0)
+    if part > 0.5 { bind p = p + " " + list_get(["", "melody", "chords", "bass", "arp", "pad"], part) }
+    if st_get("cmp_bars", 0.0) > 0.5 { bind p = p + " " + num_str(st_get("cmp_bars", 0.0)) + " bars" }
+    return p + " seed " + num_str(st_get("cmp_seed", 1.0))
+}
+
+# the style to write in: this project's thumbprint, or a library file's
+fn cmp_style_fields() {
+    bind k = st_get("sty_sel", 0.0)
+    if k > 0.5 && k - 1.0 < st_llen("lib_fields") { return st_lget("lib_fields", k - 1.0) }
+    return daw_style_fields()
+}
+
+# interpret the request (the model's JSON reply is "" when it was not asked) and write it into the clip
+fn cmp_write(t, c, reply) {
+    bind style = sel(st_get("cmp_style_on", 0.0) > 0.5, cmp_style_fields(), "")
+    bind spec = daw_th_spec(cmp_prompt_full(), reply, style, t, c)
+    daw_undo_push()
+    bind add = st_get("cmp_where", 0.0)
+    bind start = sel(add > 0.5, max(0.0, daw_position() - daw_clip_get(t, c, "start")), 0.0)
+    bind mode = add
+    if add > 1.5 {
+        if tl_region_on() {
+            bind start = max(0.0, st_get("rg_a", 0.0) - daw_clip_get(t, c, "start"))
+            bind spec = spec + ";bars=" + num_str(max(1.0, round((st_get("rg_b", 0.0) - st_get("rg_a", 0.0)) / 4.0)))
+        } else { bind mode = 1.0 bind start = max(0.0, daw_position() - daw_clip_get(t, c, "start")) }
+    }
+    bind n = daw_th_generate(t, c, spec, start, mode)
+    st_set("cmp_spec", spec)
+    st_set("cmp_msg", "Wrote " + num_str(n) + " notes: " + daw_th_spec_summary(spec))
+    st_set("rfocus_t", 0.0 - 1.0)
+    st_set("cmp_seed", st_get("cmp_seed", 1.0) + 1.0)
+}
+
+fn th_check(id, x, y, label, key, dflt) {
+    if u_check(id, x, y, label, st_get(key, dflt) > 0.5) { st_set(key, sel(st_get(key, dflt) > 0.5, 0.0, 1.0)) }
+}
+
+fn th_fix_mask() {
+    bind m = 0.0
+    if st_get("fx_key", 1.0) > 0.5 { bind m = m + 1.0 }
+    if st_get("fx_tension", 1.0) > 0.5 { bind m = m + 2.0 }
+    if st_get("fx_timing", 1.0) > 0.5 { bind m = m + 4.0 }
+    if st_get("fx_dupes", 1.0) > 0.5 { bind m = m + 8.0 }
+    if st_get("fx_passing", 0.0) > 0.5 { bind m = m + 16.0 }
+    return m
+}
+
+# ── the Compose column (replaces the Tools column while its tab is open) ─────
+fn th_tools(t, c, x, y, w, h) {
+    bind sub = st_get("cmp_sub", 0.0)
+    bind sw = (w - 20.0 - 16.0) / 5.0
+    bind names = ["Write", "Fix", "Style", "Pattern", "Harmony"]
+    bind is_audio = c >= 0.0 && t < daw_track_count() && daw_clip_get(t, c, "audio") > 0.5
+    bind is_drum = c >= 0.0 && t < daw_track_count() && !is_audio && daw_track_kind_drums(t)
+    bind i = 0.0
+    while i < 5.0 && !is_drum && !is_audio {
+        if u_tab("cmp_sub" + num_str(i), x + 10.0 + i * (sw + 4.0), y + 34.0, sw, 22.0, list_get(names, i), sub == i, 0.0) { st_set("cmp_sub", i) }
+        bind i = i + 1.0
+    }
+    u_hsep(x, y + sel(is_drum || is_audio, 40.0, 62.0), w)
+    if c < 0.0 {
+        g_text(x + 10.0, y + 74.0, 12.0, C_TEXT_DIM, "Select a MIDI clip in the Arranger first.")
+        return 0.0
+    }
+    if daw_clip_get(t, c, "audio") > 0.5 {
+        vocal_panel(t, c, x, y + 52.0, w)
+        return 0.0
+    }
+    bind by = y + 72.0
+    # drum tracks have no key or chords: they get the pattern generator only
+    if daw_track_kind_drums(t) { th_pattern_tab(t, c, x, by - 14.0, w) }
+    else if sub == 0.0 { th_write_tab(t, c, x, by, w) }
+    else if sub == 1.0 { th_fix_tab(t, c, x, by, w) }
+    else if sub == 2.0 { th_style_tab(t, c, x, by, w) }
+    else if sub == 4.0 { th_harmony_tab(t, c, x, by, w) }
+    else { th_pattern_tab(t, c, x, by + 14.0, w) }
+}
+
+# ── Harmony: add a harmonized part under the selected notes ───────────────────
+# melodic tracks other than `t` (and not audio / drums): the tracks a harmony can be built off or put on
+fn hm_tracks(t) {
+    bind out = []
+    bind n = daw_track_count()
+    bind i = 0.0
+    while i < n {
+        if daw_track_kind(i) != "audio" && !daw_track_kind_drums(i) { bind out = list_push(out, i) }
+        bind i = i + 1.0
+    }
+    return out
+}
+
+fn hm_names(ids, first) {
+    bind out = [first]
+    bind i = 0.0
+    while i < len(ids) {
+        bind out = list_push(out, daw_track_name(list_get(ids, i)))
+        bind i = i + 1.0
+    }
+    return out
+}
+
+# write the harmony; ref_sel / dst_sel are the combo choices (0 = every other track / a new track)
+fn hm_run(t, c, prompt, ref_sel, dst_sel) {
+    bind ids = hm_tracks(t)
+    bind rt = sel(ref_sel < 0.5 || ref_sel - 1.0 >= len(ids), 0.0 - 1.0, list_get(ids, ref_sel - 1.0))
+    daw_undo_push()
+    bind dst = 0.0
+    if dst_sel < 0.5 || dst_sel - 1.0 >= len(ids) {
+        # a new track with the same sound; it lands right under this one, so every later track moves down by one
+        bind dst = daw_track_dup(t, 0.0)
+        if dst < 0.0 { return 0.0 }
+        daw_track_set_name(dst, daw_track_name(t) + " harmony")
+        if rt > t + 0.5 { bind rt = rt + 1.0 }
+    } else { bind dst = list_get(ids, dst_sel - 1.0) }
+    bind n = daw_th_harmonize(t, c, st_get("rsel", []), rt, prompt, dst)
+    on_tracks_changed()
+    if n < 0.5 {
+        st_set("hm_msg", "Nothing to harmonize here (no notes, or no track to write on).")
+        return 0.0
+    }
+    st_set("hm_msg", "Wrote " + num_str(n) + " notes on " + daw_track_name(dst) + ": " + daw_th_harm_summary(prompt))
+    st_set("status", "Added a harmonized part (" + num_str(n) + " notes)")
+    return n
+}
+
+fn th_harmony_tab(t, c, x, y, w) {
+    g_text(x + 10.0, y, 12.0, C_TEXT_STRONG, "Add a harmonized part")
+    bind ns = st_llen("rsel")
+    g_text(x + 10.0, y + 18.0, 10.0, C_TEXT_DIM, sel(ns > 0.5, "Harmonizing the " + num_str(ns) + " selected note(s)", "No notes selected: harmonizing the whole clip"))
+    g_text(x + 10.0, y + 36.0, 12.0, C_TEXT_DIM, "How (optional)")
+    bind pv = u_textfield("hm_prompt_f", x + 10.0, y + 54.0, w - 20.0, 24.0, st_get("hm_prompt", ""))
+    if st_get("focus", "") == "hm_prompt_f" && pv != st_get("hm_prompt", "") { st_set("hm_prompt", pv) }
+    g_text(x + 10.0, y + 82.0, 10.0, C_TEXT_DIM, "e.g. thirds above, choir, jazz stack, soft")
+    bind ids = hm_tracks(t)
+    g_text(x + 10.0, y + 104.0, 12.0, C_TEXT_DIM, "Build it off the chords of")
+    bind rs = u_combo("hm_ref_c", x + 10.0, y + 122.0, w - 20.0, 24.0, hm_names(ids, "All the other tracks"), st_get("hm_ref", 0.0))
+    if rs >= 0.0 { st_set("hm_ref", rs) }
+    g_text(x + 10.0, y + 154.0, 12.0, C_TEXT_DIM, "Put it on")
+    bind ds = u_combo("hm_dst_c", x + 10.0, y + 172.0, w - 20.0, 24.0, hm_names(ids, "A new track (same sound)"), st_get("hm_dst", 0.0))
+    if ds >= 0.0 { st_set("hm_dst", ds) }
+    th_wrap(x + 10.0, y + 206.0, w - 20.0, 11.0, C_TEXT_DIM, "Will write: " + daw_th_harm_summary(st_get("hm_prompt", "")), 3.0)
+    if u_button("hm_go", x + 10.0, y + 252.0, w - 20.0, 28.0, "Add harmonized part", C_SEL) { hm_run(t, c, st_get("hm_prompt", ""), st_get("hm_ref", 0.0), st_get("hm_dst", 0.0)) }
+    bind msg = st_get("hm_msg", "")
+    if msg != "" { th_wrap(x + 10.0, y + 290.0, w - 20.0, 11.0, C_GREEN, msg, 5.0) }
+}
+
+fn th_write_tab(t, c, x, y, w) {
+    g_text(x + 10.0, y, 12.0, C_TEXT_DIM, "Describe what to write")
+    bind pv = u_textfield("cmp_prompt_f", x + 10.0, y + 18.0, w - 20.0, 24.0, st_get("cmp_prompt", ""))
+    if st_get("focus", "") == "cmp_prompt_f" && pv != st_get("cmp_prompt", "") { st_set("cmp_prompt", pv) }
+    g_text(x + 10.0, y + 46.0, 10.0, C_TEXT_DIM, "e.g. 8 bars sparse trance melody in F# minor, i VI III VII")
+    bind pr = u_combo("cmp_part_c", x + 10.0, y + 66.0, 132.0, 24.0, ["Part: from text", "Melody", "Chords", "Bass", "Arp", "Pad"], st_get("cmp_part", 0.0))
+    if pr >= 0.0 { st_set("cmp_part", pr) }
+    bind bv = u_dragval("cmp_bars_d", x + 150.0, y + 66.0, w - 160.0, 24.0, st_get("cmp_bars", 0.0), 0.0, 64.0, 0.1, sel(st_get("cmp_bars", 0.0) < 0.5, "Bars: from text", num_str(st_get("cmp_bars", 0.0)) + " bars"))
+    if u_has(bv) { st_set("cmp_bars", round(bv)) }
+    bind wr = u_combo("cmp_where_c", x + 10.0, y + 96.0, 132.0, 24.0, ["Replace the clip", "Add at the playhead", "In the selected range"], st_get("cmp_where", 0.0))
+    if wr >= 0.0 { st_set("cmp_where", wr) }
+    th_check("cmp_style_chk", x + 152.0, y + 100.0, "In my style", "cmp_style_on", 0.0)
+    if u_button("cmp_go", x + 10.0, y + 130.0, 132.0, 28.0, "Write it", C_SEL) { cmp_write(t, c, "") }
+    bind ai_label = sel(daw_ai_available() > 0.5, "Ask Qwen to write", "Qwen not in this build")
+    if u_button("cmp_ai", x + 150.0, y + 130.0, w - 160.0, 28.0, ai_label, 0.0) { cmp_ai_start(t, c) }
+    bind msg = st_get("cmp_msg", "")
+    if msg != "" { th_wrap(x + 10.0, y + 168.0, w - 20.0, 11.0, C_GREEN, msg, 4.0) }
+    # what can follow
+    bind thc = daw_th_chords(t, c)
+    bind nb = st_get("th_next_beat", 0.0 - 1.0)
+    bind plen = 4.0
+    if nb < 0.0 {
+        if len(thc) > 7.0 { bind nb = list_get(thc, len(thc) - 8.0) + list_get(thc, len(thc) - 7.0) } else { bind nb = 0.0 }
+    }
+    bind k = len(thc) / 8.0 - 1.0
+    bind pname = ""
+    while k >= 0.0 {
+        if list_get(thc, k * 8.0) < nb - 0.01 {
+            bind pname = list_get(thc, k * 8.0 + 4.0) + " (" + list_get(thc, k * 8.0 + 5.0) + ")"
+            bind plen = list_get(thc, k * 8.0 + 1.0)
+            bind k = 0.0 - 1.0
+        } else { bind k = k - 1.0 }
+    }
+    u_hsep(x, y + 232.0, w)
+    g_text(x + 10.0, y + 242.0, 12.0, C_TEXT_STRONG, "Chords that work next")
+    g_text(x + 10.0, y + 258.0, 10.0, C_TEXT_DIM, sel(pname == "", "at bar " + num_str(floor(nb / 4.0) + 1.0) + " (no chord before it)", "after " + pname + ", at bar " + num_str(floor(nb / 4.0) + 1.0 + sel(nb % 4.0 > 0.01, 0.0, 0.0)) + " beat " + num_str(nb % 4.0 + 1.0)))
+    bind nx = daw_th_next(t, c, nb)
+    bind cnt = min(6.0, len(nx) / 5.0)
+    bind j = 0.0
+    while j < cnt {
+        bind bx = x + 10.0 + (j % 2.0) * ((w - 24.0) / 2.0 + 4.0)
+        bind by = y + 276.0 + floor(j / 2.0) * 28.0
+        bind lab = list_get(nx, j * 5.0) + "   " + list_get(nx, j * 5.0 + 1.0)
+        if u_button("cmp_nx" + num_str(j), bx, by, (w - 24.0) / 2.0, 24.0, lab, 0.0) {
+            daw_undo_push()
+            bind added = daw_th_insert_chord(t, c, nb, plen, list_get(nx, j * 5.0 + 2.0), list_get(nx, j * 5.0 + 3.0))
+            st_set("th_next_beat", nb + plen)
+            st_set("status", "Added " + list_get(nx, j * 5.0 + 1.0) + " (" + num_str(added) + " notes)")
+        }
+        bind j = j + 1.0
+    }
+    g_text(x + 10.0, y + 366.0, 10.0, C_TEXT_DIM, "Click a chord in the lane above the notes to choose where.")
+}
+
+fn th_fix_tab(t, c, x, y, w) {
+    bind sm = daw_th_summary(t, c)
+    if len(sm) < 10.0 { return 0.0 }
+    g_text(x + 10.0, y, 13.0, C_TEXT_STRONG, "Key: " + list_get(sm, 0))
+    g_text(x + 10.0, y + 18.0, 11.0, C_TEXT_DIM, sel(list_get(sm, 9) > 0.5, num_str(list_get(sm, 9)) + " key change(s) found", "no key changes") + sel(list_get(sm, 10) > 0.5, "; chords from the other tracks", "; chords from this clip"))
+    g_text(x + 10.0, y + 40.0, 12.0, C_TEXT, num_str(list_get(sm, 5)) + " out of key, " + num_str(list_get(sm, 6)) + " clashing, " + num_str(list_get(sm, 7)) + " passing")
+    g_text(x + 10.0, y + 62.0, 12.0, C_TEXT_DIM, "Auto-correct lines the score up with the key")
+    g_text(x + 10.0, y + 77.0, 12.0, C_TEXT_DIM, "and the chords:")
+    th_check("fx_key_c", x + 10.0, y + 98.0, "Pull out-of-key notes into the key", "fx_key", 1.0)
+    th_check("fx_ten_c", x + 10.0, y + 118.0, "Resolve notes that clash with the chord", "fx_tension", 1.0)
+    th_check("fx_pas_c", x + 10.0, y + 138.0, "Also straighten chromatic passing notes", "fx_passing", 0.0)
+    th_check("fx_tim_c", x + 10.0, y + 158.0, "Snap timing to the score's grid", "fx_timing", 1.0)
+    th_check("fx_dup_c", x + 10.0, y + 178.0, "Remove doubled and overlapping notes", "fx_dupes", 1.0)
+    bind mask = th_fix_mask()
+    bind prev = daw_th_autocorrect(t, c, mask, 0.0)
+    bind total = list_get(prev, 0)
+    if u_button("fx_go", x + 10.0, y + 206.0, w - 20.0, 28.0, sel(total > 0.5, "Auto-correct (" + num_str(total) + " changes)", "Nothing to correct"), sel(total > 0.5, C_SEL, 0.0)) {
+        if total > 0.5 {
+            daw_undo_push()
+            daw_th_autocorrect(t, c, mask, 1.0)
+            st_set("status", "Auto-corrected " + num_str(total) + " notes (Ctrl+Z undoes it)")
+        }
+    }
+    if total > 0.5 {
+        g_text(x + 10.0, y + 240.0, 10.0, C_TEXT_DIM, num_str(list_get(prev, 1)) + " key, " + num_str(list_get(prev, 2)) + " clash, " + num_str(list_get(prev, 5)) + " passing, " + num_str(list_get(prev, 3)) + " timing, " + num_str(list_get(prev, 4)) + " doubled")
+    }
+    u_hsep(x, y + 262.0, w)
+    g_text(x + 10.0, y + 272.0, 12.0, C_TEXT_STRONG, "Move to another key")
+    g_text(x + 10.0, y + 288.0, 10.0, C_TEXT_DIM, "Scale degrees stay put, so the melody is the same tune.")
+    bind tn = u_combo("rt_tonic_c", x + 10.0, y + 306.0, 80.0, 24.0, ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"], st_get("rt_tonic", list_get(sm, 1)))
+    if tn >= 0.0 { st_set("rt_tonic", tn) }
+    bind md = u_combo("rt_mode_c", x + 98.0, y + 306.0, 90.0, 24.0, ["major", "minor"], st_get("rt_minor", list_get(sm, 2)))
+    if md >= 0.0 { st_set("rt_minor", md) }
+    if u_button("rt_go", x + 196.0, y + 306.0, w - 206.0, 24.0, "Retune", 0.0) {
+        daw_undo_push()
+        bind moved = daw_th_retune(t, c, st_get("rt_tonic", list_get(sm, 1)), st_get("rt_minor", list_get(sm, 2)))
+        st_set("status", "Moved " + num_str(moved) + " notes to " + th_pc_name(st_get("rt_tonic", 0.0)) + sel(st_get("rt_minor", 0.0) > 0.5, " minor", " major"))
+    }
+    th_check("th_show_chk", x + 10.0, y + 346.0, "Show theory colours and lanes", "th_on", 1.0)
+    g_rect(x + 10.0, y + 372.0, 10.0, 10.0, th_role_color(0.0))
+    g_text(x + 24.0, y + 371.0, 10.0, C_TEXT_DIM, "chord tone")
+    g_rect(x + 100.0, y + 372.0, 10.0, 10.0, th_role_color(1.0))
+    g_text(x + 114.0, y + 371.0, 10.0, C_TEXT_DIM, "scale tone")
+    g_rect(x + 190.0, y + 372.0, 10.0, 10.0, th_role_color(2.0))
+    g_text(x + 204.0, y + 371.0, 10.0, C_TEXT_DIM, "passing")
+    g_rect(x + 10.0, y + 388.0, 10.0, 10.0, th_role_color(3.0))
+    g_text(x + 24.0, y + 387.0, 10.0, C_TEXT_DIM, "clash")
+    g_rect(x + 100.0, y + 388.0, 10.0, 10.0, th_role_color(4.0))
+    g_text(x + 114.0, y + 387.0, 10.0, C_TEXT_DIM, "out of key")
+}
+
+fn th_style_tab(t, c, x, y, w) {
+    g_text(x + 10.0, y, 12.0, C_TEXT_STRONG, "This project as a story")
+    bind story = daw_style_thumbprint()
+    bind lines = th_wrap(x + 10.0, y + 20.0, w - 20.0, 11.0, C_TEXT, story, 11.0)
+    bind by = y + 20.0 + min(lines, 11.0) * 14.0 + 8.0
+    if u_button("sty_refresh", x + 10.0, by, 90.0, 24.0, "Refresh", 0.0) { st_set("cmp_msg", "Style refreshed") }
+    if u_button("sty_copy", x + 106.0, by, 100.0, 24.0, "Copy text", 0.0) {
+        daw_clipboard_set(story)
+        st_set("status", "Style story copied")
+    }
+    g_text(x + 10.0, by + 34.0, 10.0, C_TEXT_DIM, "It is saved with the project and refreshed when you save.")
+    g_text(x + 10.0, by + 48.0, 10.0, C_TEXT_DIM, "Turn on \"In my style\" in Write to compose with it.")
+    u_hsep(x, by + 68.0, w)
+    g_text(x + 10.0, by + 78.0, 12.0, C_TEXT_STRONG, "Library")
+    g_text(x + 10.0, by + 94.0, 10.0, C_TEXT_DIM, "MIDI files in library/midi become styles you can borrow.")
+    if u_button("lib_scan", x + 10.0, by + 112.0, 110.0, 24.0, "Scan library", 0.0) { th_lib_scan() }
+    g_text(x + 128.0, by + 118.0, 11.0, C_TEXT_DIM, num_str(st_llen("lib_names")) + " file(s)")
+    bind names = ["This project"]
+    bind i = 0.0
+    while i < st_llen("lib_names") {
+        bind names = list_push(names, st_lget("lib_names", i))
+        bind i = i + 1.0
+    }
+    bind sr = u_combo("sty_sel_c", x + 10.0, by + 144.0, w - 20.0, 24.0, names, st_get("sty_sel", 0.0))
+    if sr >= 0.0 { st_set("sty_sel", sr) }
+    bind k = st_get("sty_sel", 0.0)
+    if k > 0.5 && k - 1.0 < st_llen("lib_story") {
+        th_wrap(x + 10.0, by + 178.0, w - 20.0, 10.0, C_TEXT_DIM, st_lget("lib_story", k - 1.0), 9.0)
+        g_text(x + 10.0, by + 292.0, 10.0, C_TEXT_DIM, "Writing with \"In my style\" now uses this file's feel,")
+        g_text(x + 10.0, by + 305.0, 10.0, C_TEXT_DIM, "in your project's key and over your chords.")
+    }
+}
+
+fn th_lib_scan() {
+    bind dir = st_get("lib_dir", "library/midi")
+    bind r = daw_lib_scan(dir)
+    st_lclear("lib_names")
+    st_lclear("lib_fields")
+    st_lclear("lib_story")
+    bind n = len(r) / 8.0
+    bind i = 0.0
+    while i < n {
+        st_lpush("lib_names", list_get(r, i * 8.0 + 1.0) + "  " + list_get(r, i * 8.0 + 2.0) + "  " + list_get(r, i * 8.0 + 3.0) + " bpm")
+        st_lpush("lib_story", list_get(r, i * 8.0 + 6.0))
+        st_lpush("lib_fields", list_get(r, i * 8.0 + 7.0))
+        bind i = i + 1.0
+    }
+    st_set("status", "Library: " + num_str(n) + " file(s) analysed in " + dir)
+}

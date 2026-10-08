@@ -1,0 +1,815 @@
+# ━━━ arranger.ling — timeline: ruler, track tiles, clips, tools ━━━
+
+fn snap_step() {
+    bind mode = st_get("snap", 1.0)
+    if mode < 0.5 { return 0.0 }
+    if mode > 2.5 { return 4.0 }
+    if mode > 1.5 { return 1.0 }
+    # "cell": adapts to zoom
+    bind bw = 22.0 * st_get("az", 1.0)
+    if bw >= 88.0 { return 0.25 }
+    if bw >= 44.0 { return 0.5 }
+    if bw >= 22.0 { return 1.0 }
+    if bw >= 10.0 { return 2.0 }
+    return 4.0
+}
+fn snap_to(v) {
+    bind s = snap_step()
+    if s < 0.001 { return v }
+    return round(v / s) * s
+}
+fn snap_floor(v) {
+    bind s = snap_step()
+    if s < 0.001 { return v }
+    return floor(v / s) * s
+}
+
+# adaptive grid step for drawing lines
+fn grid_step(bw) {
+    if bw >= 120.0 { return 0.25 }
+    if bw >= 60.0 { return 0.5 }
+    if bw >= 18.0 { return 1.0 }
+    if bw >= 8.0 { return 2.0 }
+    if bw >= 4.0 { return 4.0 }
+    return 16.0
+}
+
+# ── selection helpers ────────────────────────────────────────────────────────
+fn ck(t, c) { return t * 10000.0 + c }
+fn sel_has(t, c) {
+    bind k = ck(t, c)
+    bind n = st_llen("selclips")
+    bind i = 0.0
+    while i < n {
+        if st_lget("selclips", i) == k { return true }
+        bind i = i + 1.0
+    }
+    return false
+}
+fn sel_clear() { st_lclear("selclips") }
+fn sel_add(t, c) {
+    if !sel_has(t, c) { st_lpush("selclips", ck(t, c)) }
+}
+fn sel_count() { return st_llen("selclips") }
+
+fn arranger_view(x, y, w, h) {
+    g_rect(x, y, w, h, C_ARR_BG)
+    # the header rows may be wider than a narrow view: keep them inside it
+    u_clip(x, y, w, 64.0)
+    # heading + options
+    g_text(x + 12.0, y + 8.0, 14.0, C_TEXT_STRONG, "Arranger")
+    bind hide = st_get("hide_labels", 0.0) > 0.5
+    bind cw = 24.0 + g_text_w(12.0, "Hide clip labels")
+    if u_check("hidelabels", x + w - cw - 12.0, y + 9.0, "Hide clip labels", hide) { st_set("hide_labels", sel(hide, 0.0, 1.0)) }
+    if u_button("fixall_btn", x + w - cw - 12.0 - 128.0, y + 5.0, 118.0, 22.0, "Fix all scores", sel(fa_open(), C_SEL, 0.0)) {
+        if fa_open() { st_set("fa_open", 0.0) } else { fa_start() }
+    }
+    # tools row
+    bind ty = y + 32.0
+    bind tools = ["Draw MIDI", "Select (Box)", "Move", "Slice"]
+    bind icons = ["draw", "select", "move", "slice"]
+    bind tool = st_get("atool", 1.0)
+    bind i = 0.0
+    bind tx = x + 12.0
+    while i < 4.0 {
+        bind on = tool == i
+        bind hot = u_hot(tx, ty, 110.0, 22.0)
+        g_rrect_a(tx, ty, 110.0, 22.0, 3.0, sel(on, C_SEL, C_BG_DEEP), sel(on, 0.85, 0.85))
+        if hot && !on { g_rrect_a(tx, ty, 110.0, 22.0, 3.0, C_BTN, 0.5) }
+        icon_draw(list_get(icons, i), tx + 16.0, ty + 11.0, 12.0, 14342874.0)
+        g_text(tx + 30.0, ty + 5.0, 12.0, C_TEXT, list_get(tools, i))
+        if hot { u_tip(list_get(["Draw MIDI clips (P)", "Select, box-select, move clips (E)", "Move clips only (Y)", "Slice a clip at the cursor (S)"], i)) }
+        if hot && u_pressed() { st_set("atool", i) }
+        bind tx = tx + 116.0
+        bind i = i + 1.0
+    }
+    u_vsep(tx, ty + 3.0, 16.0)
+    bind tx = tx + 10.0
+    # grid snap combo
+    g_text(tx, ty + 5.0, 12.0, C_TEXT_DIM, "Grid Snap")
+    bind snap_names = ["None", "Cell", "Beat", "Bar"]
+    bind sm = st_get("snap", 1.0)
+    bind sc = u_combo("snapbtn", tx + 66.0, ty, 72.0, 22.0, snap_names, sm)
+    if sc >= 0.0 { st_set("snap", sc) }
+    bind tx = tx + 148.0
+    u_vsep(tx, ty + 3.0, 16.0)
+    if u_button("autoperf", tx + 10.0, ty, 128.0, 22.0, "Auto Performance", 0.0) { do_action("perf.auto_0") }
+    bind zx = tx + 150.0
+    u_vsep(zx, ty + 3.0, 16.0)
+    g_text(zx + 8.0, ty + 5.0, 12.0, C_TEXT_DIM, "Zoom")
+    if u_icon_button("zoom_out", zx + 48.0, ty, 26.0, 22.0, "minus", 10.0, C_TEXT, false) { sm_zoom("az", 0.8, 0.05, 4.0) }
+    if u_icon_button("zoom_in", zx + 78.0, ty, 26.0, 22.0, "plus", 10.0, C_TEXT, false) { sm_zoom("az", 1.25, 0.05, 4.0) }
+
+    u_unclip()
+    bind cy = y + 64.0
+    bind ch = h - 64.0
+    # the Fix all scores sidebar docks on the right and the canvas gives up that much width
+    bind pw = sel(fa_open(), fa_width(), 0.0)
+    if fa_open() { fixall_panel(x + w - pw, y, pw, h) }
+    arranger_canvas(x, cy, w - pw, ch)
+}
+
+fn arranger_canvas(x, y, w, h) {
+    bind shelf = 160.0
+    bind ruler_h = 24.0
+    bind row_h = 52.0
+    if st_has("az") < 0.5 { sm_set("az", 1.0) }
+    bind az = sm_tick("az", 0.05, 4.0)
+    bind bw = 22.0 * az
+    bind gx = x + shelf
+    bind gw = w - shelf
+    bind n = daw_track_count()
+    bind top = y + ruler_h
+    bind vh = h - ruler_h
+    bind hix = max(0.0, max(daw_end_beat(), 16.0) + 16.0 - gw / bw * 0.3)
+    bind hiy = max(0.0, st_get("rowy_total", n * row_h) - vh + 40.0)
+    bind ax = sm_tick("ax", 0.0, hix)
+    bind ay = sm_tick("ay", 0.0, hiy)
+    bind inp_ok = u_hot(x, y, w, h)
+    arr_build_rows(n, row_h)
+
+    # wheel: vertical scroll / shift = horizontal / ctrl = zoom
+    if inp_ok && u_scroll() != 0.0 {
+        if u_ctrl() {
+            # the bar under the mouse stays under it while the zoom glides
+            st_set("az_ab", ax + (u_mx() - gx) / bw)
+            st_set("az_ax", u_mx() - gx)
+            sm_zoom("az", 1.0 + u_scroll() * 0.1, 0.05, 4.0)
+        } else if u_shift() {
+            sm_push("ax", 0.0 - u_scroll() * 40.0 / bw, 0.0, hix, 2.0)
+        } else {
+            sm_push("ay", 0.0 - u_scroll() * row_h * 0.6, 0.0, hiy, 70.0)
+        }
+    }
+    if inp_ok && u_scroll_x() != 0.0 { sm_push("ax", u_scroll_x() * 40.0 / bw, 0.0, hix, 2.0) }
+    if abs(az - sm_target("az")) > 0.002 && st_has("az_ab") > 0.5 {
+        bind ax = max(0.0, st_get("az_ab", 0.0) - st_get("az_ax", 0.0) / bw)
+        sm_set("ax", ax)
+    }
+    if daw_playing() && st_get("a_follow", 1.0) > 0.5 && st_get("a_drag", "") == "" {
+        bind ph = daw_position()
+        if ph > ax + gw / bw - 1.0 || ph < ax { sm_to("ax", max(0.0, ph - 1.0)) }
+    }
+    st_set("a_gx", gx)
+    st_set("a_gw", gw)
+    st_set("a_bw", bw)
+    st_set("a_top", top)
+
+    # ── lanes background + grid ──
+    u_clip(gx, top, gw, vh)
+    bind step = grid_step(bw)
+    bind b0 = floor(ax / step) * step
+    bind r = 0.0
+    while r < n {
+        bind ry = top + st_lget("rowy", r) - ay
+        if ry < top + vh && ry + row_h > top { g_rect(gx, ry, gw, row_h - 1.0, C_LANE) }
+        bind r = r + 1.0
+    }
+    bind b = b0
+    bind lim = ax + gw / bw + step
+    while b < lim {
+        bind lx = gx + (b - ax) * bw
+        bind major = b % 4.0 < 0.001
+        if lx >= gx { g_rect_a(lx, top, 1.0, vh, sel(major, C_GRID_MAJ, C_GRID_MIN), sel(major, 0.9, 0.7)) }
+        bind b = b + step
+    }
+    u_unclip()
+
+    # ── clips ──
+    u_clip(gx, top, gw, vh)
+    bind tool = st_get("atool", 1.0)
+    bind hit_t = 0.0 - 1.0
+    bind hit_c = 0.0 - 1.0
+    bind hit_zone = 0.0
+    bind rec_info = daw_audio_rec_info()
+    bind t = 0.0
+    while t < n {
+        bind ry = top + st_lget("rowy", t) - ay
+        if ry + row_h + arr_extra(t) > top && ry < top + vh {
+            bind nlanes_t = 0.0
+            if st_get("auto_open:" + num_str(t), 0.0) > 0.5 { bind nlanes_t = len(daw_auto_lanes(t)) }
+            bind li = 0.0
+            while li < nlanes_t {
+                bind lp = list_get(daw_auto_lanes(t), li)
+                auto_lane_draw(t, li, lp, gx, gw, ry + row_h + li * 64.0, 64.0, ax, bw, c_track(t))
+                bind li = li + 1.0
+            }
+            bind nc = daw_clip_count(t)
+            bind col = c_track(t)
+            bind c = 0.0
+            while c < nc {
+                bind cs = daw_clip_get(t, c, "start")
+                bind cl = daw_clip_get(t, c, "len")
+                bind cx0 = gx + (cs - ax) * bw
+                bind cx1 = cx0 + cl * bw
+                if cx1 > gx && cx0 < gx + gw {
+                    bind issel = sel_has(t, c)
+                    clip_draw(t, c, cx0, ry + 1.0, max(3.0, cx1 - cx0), row_h - 3.0, col, issel, bw, cs)
+                    if u_hot(cx0, ry + 1.0, cx1 - cx0, row_h - 3.0) {
+                        bind hit_t = t
+                        bind hit_c = c
+                        bind hit_zone = sel(u_mx() > cx1 - 6.0 && cx1 - cx0 > 26.0 && tool != 2.0, 2.0, sel(u_mx() < cx0 + 6.0 && cx1 - cx0 > 26.0 && tool != 2.0, 3.0, 1.0))
+                    }
+                }
+                bind c = c + 1.0
+            }
+            if len(rec_info) > 2.5 && list_get(rec_info, 2) == t { rec_clip_draw(rec_info, gx, ry + 1.0, row_h - 3.0, ax, bw, col) }
+        }
+        bind t = t + 1.0
+    }
+    # marquee
+    if st_get("a_drag", "") == "marquee" {
+        bind mx0 = st_get("mq_x", 0.0)
+        bind my0 = st_get("mq_y", 0.0)
+        bind rx = min(mx0, u_mx())
+        bind rw = abs(u_mx() - mx0)
+        bind ry2 = min(my0, u_my())
+        bind rh2 = abs(u_my() - my0)
+        g_rect_a(rx, ry2, rw, rh2, 5263608.0, 0.20)
+        g_frame(rx, ry2, rw, rh2, 7900159.0)
+    }
+    u_unclip()
+
+    # ── loop region + playhead over lanes ──
+    u_clip(gx, y, gw, h)
+    if daw_loop_on() > 0.5 {
+        bind lx0 = gx + (daw_loop_start() - ax) * bw
+        bind lx1 = gx + (daw_loop_end() - ax) * bw
+        g_rect_a(lx0, top, lx1 - lx0, vh, C_LOOP, 0.07)
+        g_rect(lx0, top, 1.0, vh, C_LOOP_EDGE)
+        g_rect(lx1, top, 1.0, vh, C_LOOP_EDGE)
+    }
+    tl_region_body(gx, top, gw, vh, ax, bw, 0.0)
+    bind phx = gx + (daw_position() - ax) * bw
+    g_rect(phx, top, 2.0, vh, C_PLAYHEAD)
+    u_unclip()
+
+    # ── ruler ──
+    ruler_draw(gx, y, gw, ruler_h, ax, bw)
+    tl_ruler_marks(gx, y, gw, ruler_h, ax, bw, 0.0, false)
+    arr_tags_draw(gx, y, gw, ruler_h, ax, bw)
+
+    # ── track tiles (shelf) ──
+    g_rect(x, y, shelf, h, C_ARR_BG)
+    g_rect(x, y, shelf, ruler_h, C_RULER)
+    g_text(x + 10.0, y + 5.0, 12.0, C_TEXT_DIM, "Tracks")
+    u_clip(x, top, shelf, vh)
+    bind t = 0.0
+    while t < n {
+        bind ry = top + st_lget("rowy", t) - ay
+        if ry + row_h + arr_extra(t) > top && ry < top + vh {
+            track_tile(t, x + 8.0, ry + 1.0, shelf - 10.0, row_h - 3.0)
+            if st_get("auto_open:" + num_str(t), 0.0) > 0.5 {
+                bind lanes = daw_auto_lanes(t)
+                bind li = 0.0
+                while li < len(lanes) {
+                    auto_header(t, li, list_get(lanes, li), x, ry + row_h + li * 64.0, shelf, 64.0, c_track(t))
+                    bind li = li + 1.0
+                }
+                auto_add_header(t, x, ry + row_h + len(lanes) * 64.0, shelf, 64.0, c_track(t))
+            }
+        }
+        bind t = t + 1.0
+    }
+    u_unclip()
+    bind td = st_get("tile_drag", 0.0 - 1.0)
+    if td >= 0.0 {
+        if u_down() {
+            if abs(u_my() - st_get("tile_y0", 0.0)) > 10.0 {
+                bind target = arr_block_at(u_my() - top + ay, n, row_h)
+                if target != td {
+                    if st_get("tile_moved", 0.0) < 0.5 {
+                        daw_undo_push()
+                        st_set("tile_moved", 1.0)
+                    }
+                    daw_track_move(td, target - td)
+                    st_set("tile_drag", target)
+                    st_set("sel_t", target)
+                    sel_clear()
+                }
+            }
+        } else { st_set("tile_drag", 0.0 - 1.0) }
+    }
+    u_vsep(gx - 1.0, y, h)
+    # add-track hint when empty
+    if n < 0.5 {
+        g_text_c(gx + gw * 0.5, top + 40.0, 13.0, C_TEXT_DIM, "No tracks yet. Use the Mixer's + button or File > Import.")
+    }
+    u_hsep(x, y + ruler_h - 1.0, w)
+
+    # scrollbars: along the bottom (beats) and the right edge (tracks)
+    bind end_b = max(max(daw_end_beat(), daw_loop_end() * sel(daw_loop_on() > 0.5, 1.0, 0.0)), 16.0) + 32.0
+    bind view_b = gw / bw
+    bind nax = u_bar_h("arr_hs", gx, top + vh - 10.0, gw - 12.0, view_b, max(end_b, ax + view_b), ax)
+    if st_get("bar_busy", 0.0) > 0.5 && abs(nax - ax) > 0.0001 { sm_set("ax", nax) }
+    bind total_h = st_get("rowy_total", n * row_h) + 40.0
+    bind nay = u_bar_v("arr_vs", gx + gw - 10.0, top, vh - 12.0, vh, total_h, ay)
+    if st_get("bar_busy", 0.0) > 0.5 && abs(nay - ay) > 0.0001 { sm_set("ay", nay) }
+    if st_get("bar_busy", 0.0) > 0.5 && u_active() != "arr_hs" && u_active() != "arr_vs" && !u_down() { st_set("bar_busy", 0.0) }
+    if st_get("bar_busy", 0.0) < 0.5 { arranger_input(x, y, w, h, gx, gw, top, vh, ax, ay, bw, row_h, n, tool, hit_t, hit_c, hit_zone) }
+}
+
+fn ruler_draw(gx, y, gw, rh, ax, bw) {
+    g_rect(gx, y, gw, rh, C_RULER)
+    u_clip(gx, y, gw, rh)
+    # alternating bar bands
+    bind first = floor(ax / 4.0)
+    bind lim = ax + gw / bw + 4.0
+    bind bar = first
+    while bar * 4.0 < lim {
+        bind bx = gx + (bar * 4.0 - ax) * bw
+        if bar % 2.0 < 0.5 { g_rect_a(bx, y, 4.0 * bw, rh, 0, 0.35) }
+        bind bar = bar + 1.0
+    }
+    tl_numbers(gx, gw, ax, bw, 4.0, 11.0, y + 4.0, C_RULER)
+    bind step = grid_step(bw)
+    bind b = floor(ax / step) * step
+    while b < lim {
+        bind lx = gx + (b - ax) * bw
+        bind major = b % 4.0 < 0.001
+        g_rect(lx, y + rh - sel(major, 10.0, 5.0), 1.0, sel(major, 10.0, 5.0), sel(major, 6316128.0, 3684408.0))
+        bind b = b + step
+    }
+    if daw_loop_on() > 0.5 {
+        bind lx0 = gx + (daw_loop_start() - ax) * bw
+        bind lx1 = gx + (daw_loop_end() - ax) * bw
+        g_rect_a(lx0, y, lx1 - lx0, rh, C_LOOP, 0.35)
+        g_rect(lx0, y, 2.0, rh, 9887999.0)
+        g_rect(lx1 - 1.0, y, 2.0, rh, 9887999.0)
+    }
+    bind phx = gx + (daw_position() - ax) * bw
+    g_rect(phx, y, 2.0, rh, 16736336.0)
+    u_unclip()
+}
+fn bar_number(bx, y, n, bw) {
+    if bw * 4.0 >= 20.0 { g_text(bx + 4.0, y + 4.0, 11.0, 13158600.0, num_str(n)) }
+    else if n % 4.0 < 0.5 { g_text(bx + 4.0, y + 4.0, 11.0, 13158600.0, num_str(n)) }
+}
+
+fn track_tile(t, x, y, w, h) {
+    bind col = c_track(t)
+    bind selected = st_get("sel_t", 0.0) == t
+    bind a = sel(selected, 0.55, 0.36)
+    g_rect_a(x, y, w, h, col, a)
+    if selected { g_frame(x, y, w, h, col) }
+    bind nm = daw_track_name(t)
+    bind chev_open = st_get("auto_open:" + num_str(t), 0.0) > 0.5
+    icon_draw(sel(chev_open, "chev_d", "chev_r"), x + 9.0, y + 12.0, 9.0, sel(u_hot(x + 2.0, y + 4.0, 14.0, 16.0), C_TEXT_STRONG, C_TEXT_DIM))
+    if u_hot(x + 2.0, y + 4.0, 14.0, 16.0) {
+        u_tip(sel(chev_open, "Hide automation lanes", "Show automation lanes"))
+        if u_pressed() { auto_toggle(t) }
+    } else if u_hot(x, y, w, h) {
+        if u_pressed() {
+            st_set("sel_t", t)
+            st_set("tile_drag", t)
+            st_set("tile_y0", u_my())
+            st_set("tile_moved", 0.0)
+            if u_double() { do_action("mixer.rename") }
+        }
+        if u_rpressed() {
+            st_set("sel_t", t)
+            ctx_open("track", num_str(t), u_mx(), u_my())
+        }
+    }
+    g_text_outlined(x + 20.0, y + 6.0, 12.0, sel(selected, 14476287.0, 14474460.0), px_fit(st_get("font", 0.0), 12.0, w - 68.0, nm))
+    g_text(x + 8.0, y + 24.0, 10.0, C_TEXT_DIM, daw_track_inst(t))
+    if daw_track_get(t, "mute") > 0.5 { g_text_r(x + w - 8.0, y + 24.0, 10.0, C_ORANGE, "MUTE") }
+    if daw_track_get(t, "solo") > 0.5 { g_text_r(x + w - 8.0, y + 24.0, 10.0, C_YELLOW, "SOLO") }
+    # peak meter 36 x 8
+    bind mx = x + w - 44.0
+    g_rrect(mx, y + 6.0, 36.0, 8.0, 3.0, C_METER_BG)
+    bind lv = m_level(max(daw_track_get(t, "meter_l"), daw_track_get(t, "meter_r")))
+    if lv > 0.01 { g_rrect(mx + 1.0, y + 7.0, 34.0 * lv, 6.0, 2.0, sel(lv > 0.9, C_METER_R, sel(lv > 0.7, C_METER_Y, C_METER_G))) }
+}
+
+# ── one clip ─────────────────────────────────────────────────────────────────
+fn clip_draw(t, c, x, y, w, h, col, issel, bw, cs) {
+    bind hdr = 14.0
+    g_rect_a(x, y, w, h, col, 0.28)
+    g_rect_a(x, y, w, hdr, col, sel(issel, 0.86, 0.66))
+    # alternate 4-beat blocks darkened
+    if bw * 4.0 > 6.0 {
+        bind b = floor(cs / 4.0) * 4.0
+        bind lim = cs + w / bw
+        while b < lim {
+            if floor(b / 4.0) % 2.0 > 0.5 {
+                bind bx0 = max(x, x + (b - cs) * bw)
+                bind bx1 = min(x + w, x + (b + 4.0 - cs) * bw)
+                if bx1 > bx0 { g_rect_a(bx0, y + hdr, bx1 - bx0, h - hdr, 0, 0.11) }
+            }
+            bind b = b + 4.0
+        }
+    }
+    bind ll = daw_clip_get(t, c, "loop")
+    if ll > 0.5 {
+        bind k = 1.0
+        while k * ll * bw < w {
+            g_rect_a(x + k * ll * bw, y + hdr, 1.0, h - hdr, 14411519.0, 0.5)
+            bind k = k + 1.0
+        }
+    }
+    if daw_clip_get(t, c, "audio") > 0.5 {
+        clip_waveform(t, c, x, y + hdr, w, h - hdr, col, bw)
+    } else {
+        clip_notes(t, c, x, y + hdr + 1.0, w, h - hdr - 2.0, bw)
+    }
+    if issel { g_frame(x, y, w, h, col) g_frame(x + 1.0, y + 1.0, w - 2.0, h - 2.0, col) }
+    else { g_frame(x, y, w, h, c_tint(col, 0.7)) }
+    if st_get("hide_labels", 0.0) < 0.5 && w > 16.0 {
+        g_text_fit(x + 5.0, y + 1.0, w - 8.0, 11.0, C_TEXT_STRONG, daw_clip_name(t, c))
+    }
+}
+
+fn clip_notes(t, c, x, y, w, h, bw) {
+    bind nn = daw_clip_get(t, c, "notes")
+    if nn < 0.5 { return 0.0 }
+    # note list + pitch range are cached until the project changes
+    # the key includes the project and the note count: revision numbers restart when another project is opened
+    bind rev = num_str(daw_rev()) + "|" + num_str(nn) + "|" + daw_project_path() + "|" + daw_project_name()
+    bind ck0 = "nc:" + num_str(t) + ":" + num_str(c)
+    if st_get(ck0 + ":rev", "") != rev {
+        bind fresh = daw_clip_notes(t, c)
+        bind lo0 = 127.0
+        bind hi0 = 0.0
+        bind q = 0.0
+        while q < nn {
+            bind kk = list_get(fresh, q * 7.0 + 2.0)
+            if kk < lo0 { bind lo0 = kk }
+            if kk > hi0 { bind hi0 = kk }
+            bind q = q + 1.0
+        }
+        st_set(ck0, fresh)
+        st_set(ck0 + ":lo", lo0)
+        st_set(ck0 + ":hi", hi0)
+        st_set(ck0 + ":rev", rev)
+    }
+    bind notes = st_get(ck0, [])
+    bind lo = st_get(ck0 + ":lo", 0.0)
+    bind hi = st_get(ck0 + ":hi", 127.0)
+    bind span = max(6.0, hi - lo)
+    bind ll = daw_clip_get(t, c, "loop")
+    bind cx0 = max(x, st_get("clip_x0", 0.0))
+    bind cx1 = min(x + w, st_get("clip_x1", get_width()))
+    bind reps = 1.0
+    bind rp0 = 0.0
+    if ll > 0.5 {
+        bind reps = ceil((cx1 - x) / bw / ll)
+        bind rp0 = max(0.0, floor((cx0 - x) / bw / ll))
+    }
+    bind rp = rp0
+    while rp < reps {
+        bind i = 0.0
+        while i < nn {
+            bind ns = list_get(notes, i * 7.0)
+            bind nx = x + (ns + rp * ll) * bw
+            if nx < cx1 && (ll < 0.5 || ns < ll) {
+                bind nl = list_get(notes, i * 7.0 + 1.0)
+                bind nw = min(max(1.5, nl * bw), x + w - nx)
+                if nx + nw > cx0 {
+                    bind k = list_get(notes, i * 7.0 + 2.0)
+                    bind v = list_get(notes, i * 7.0 + 3.0)
+                    bind ny = y + (1.0 - (k - lo) / span) * (h - 3.0)
+                    bind a = clampf(v * 200.0 + 30.0, 40.0, 230.0) / 255.0
+                    g_rect_a(nx, ny, nw, 2.0, sel(i % 2.0 < 0.5, C_MIDI_A, C_MIDI_B), a)
+                }
+            }
+            bind i = i + 1.0
+        }
+        bind rp = rp + 1.0
+    }
+}
+
+# the take being recorded: a growing clip with its waveform drawn live from the input
+fn rec_clip_draw(info, gx, y, h, ax, bw, col) {
+    bind cs = list_get(info, 0)
+    bind cx0 = gx + (cs - ax) * bw
+    bind cw = max(4.0, list_get(info, 1) * bw)
+    bind hdr = 14.0
+    g_rect_a(cx0, y, cw, h, C_RED, 0.16)
+    g_rect_a(cx0, y, cw, hdr, C_RED, 0.8)
+    bind mid = y + hdr + (h - hdr) * 0.5
+    bind amp = (h - hdr) * 0.5 - 1.0
+    bind cols = floor(min(2000.0, max(1.0, cw / 2.0)))
+    bind pk = daw_audio_rec_wave(cols)
+    bind nc = len(pk) / 2.0
+    if nc > 0.5 {
+        bind colw = cw / nc
+        bind i = 0.0
+        while i < nc {
+            bind lo = list_get(pk, i * 2.0)
+            bind hi = list_get(pk, i * 2.0 + 1.0)
+            bind px = cx0 + i * colw
+            if px + colw > gx && px < gx + st_get("a_gw", 4000.0) {
+                bind top_y = mid - min(1.0, hi) * amp
+                bind bot_y = mid - max(0.0 - 1.0, lo) * amp
+                g_rect_a(px, top_y, max(1.0, colw), max(1.0, bot_y - top_y), 16777215.0, 0.9)
+            }
+            bind i = i + 1.0
+        }
+    }
+    g_frame(cx0, y, cw, h, C_RED)
+    g_text(cx0 + 5.0, y + 1.0, 11.0, C_TEXT_STRONG, "REC")
+}
+
+fn clip_waveform(t, c, x, y, w, h, col, bw) {
+    bind secs = daw_clip_get(t, c, "seconds")
+    if secs < 0.001 { return 0.0 }
+    bind off = daw_clip_get(t, c, "offset")
+    bind warp = daw_clip_get(t, c, "warp")
+    # seconds of source per beat: warped clips follow the source tempo, others real time
+    bind spb = sel(warp > 1.0, 60.0 / warp, 60.0 / daw_bpm())
+    bind mid = y + h * 0.5
+    bind amp = h * 0.5 - 1.0
+    bind gain = daw_clip_get(t, c, "gain")
+    # only the part of the clip that is on screen
+    bind gx0 = max(x, st_get("clip_x0", 0.0))
+    bind gx1 = min(x + w, st_get("clip_x1", get_width()))
+    if gx1 <= gx0 { return 0.0 }
+    bind bins = floor(min(700.0, (gx1 - gx0) / 2.0))
+    bind f0 = (off + (gx0 - x) / bw * spb) / secs
+    bind f1 = (off + (gx1 - x) / bw * spb) / secs
+    bind pk = daw_clip_wave(t, c, f0, f1, bins)
+    bind bw2 = (gx1 - gx0) / max(1.0, len(pk))
+    bind i = 0.0
+    while i < len(pk) {
+        bind hgt = list_get(pk, i) * amp * gain
+        if hgt > 0.0 { g_rect_a(gx0 + i * bw2, mid - hgt, max(1.0, bw2), max(1.0, hgt * 2.0), 14474495.0, 0.85) }
+        bind i = i + 1.0
+    }
+}
+
+# ── arranger input handling ─────────────────────────────────────────────────
+fn arranger_input(x, y, w, h, gx, gw, top, vh, ax, ay, bw, row_h, n, tool, hit_t, hit_c, hit_zone) {
+    bind mx = u_mx()
+    bind my = u_my()
+    bind ruler_hot = u_hot(gx, y, gw, 24.0)
+    bind lane_hot = u_hot(gx, top, gw, vh)
+    bind drag = st_get("a_drag", "")
+    bind mb = ax + (mx - gx) / bw
+    bind row = arr_row_at(my - top + ay, n, row_h)
+    bind block = arr_block_at(my - top + ay, n, row_h)
+
+    # ruler: click = playhead, double-click + drag = select a time range, ctrl-drag = loop (see timeline.ling)
+    tl_input(gx, y, gw, 24.0, ax, bw, 0.0, 0.0)
+
+    # dropped file from the sidebar
+    if st_get("drag_live", 0.0) > 0.5 && u_released() && lane_hot {
+        bind p = st_get("drag_path", "")
+        if row >= 0.0 && row < n { st_set("sel_t", row) }
+        import_file_at(p, max(0.0, snap_floor(mb)))
+    }
+
+    if lane_hot && u_pressed() && drag == "" {
+        if hit_t >= 0.0 {
+            st_set("sel_t", hit_t)
+            if tool == 3.0 {
+                # slice (only when the cut is strictly inside the clip)
+                bind cut = snap_to(mb)
+                if cut > daw_clip_get(hit_t, hit_c, "start") + 0.01 && cut < daw_clip_get(hit_t, hit_c, "end") - 0.01 {
+                    daw_undo_push()
+                    daw_clip_split(hit_t, hit_c, cut)
+                }
+            } else {
+                bind was_sel = sel_has(hit_t, hit_c)
+                if !sel_has(hit_t, hit_c) {
+                    if !u_ctrl() && !u_shift() { sel_clear() }
+                    sel_add(hit_t, hit_c)
+                } else if u_ctrl() {
+                    # ctrl-click on a selected clip toggles it out (rebuild list)
+                    sel_remove(hit_t, hit_c)
+                }
+                st_set("sel_c", hit_c)
+                if u_double() && daw_clip_get(hit_t, hit_c, "audio") < 0.5 {
+                    st_set("tab", 2.0)
+                    roll_focus()
+                } else if sel_has(hit_t, hit_c) {
+                    daw_undo_push()
+                    if hit_zone > 2.5 {
+                        st_set("a_drag", "trim")
+                        st_set("a_rs_t", hit_t)
+                        st_set("a_rs_c", hit_c)
+                    } else if hit_zone > 1.5 {
+                        st_set("a_drag", "resize")
+                        st_set("a_rs_t", hit_t)
+                        st_set("a_rs_c", hit_c)
+                    } else if u_shift() && !u_ctrl() {
+                        # Shift+drag copies: nothing happens until the pointer moves; a Shift+click without a drag
+                        # takes an already selected clip out of the selection again
+                        st_set("a_drag", "shiftpend")
+                        st_set("a_sp_was", sel(was_sel, 1.0, 0.0))
+                        st_set("a_sp_t", hit_t)
+                        st_set("a_sp_c", hit_c)
+                    } else {
+                        st_set("a_drag", "move")
+                        if u_ctrl() && was_sel { clip_copy_drag() }
+                    }
+                    st_set("a_grab", mb)
+                    st_set("a_press_x", mx)
+                    st_set("a_moved_px", 0.0)
+                    st_set("a_grab_row", row)
+                    arr_store_origins()
+                }
+            }
+        } else {
+            # empty lane space
+            if row >= 0.0 && row < n {
+                st_set("sel_t", row)
+                sel_clear()
+                st_set("sel_c", 0.0 - 1.0)
+                if u_double() && daw_track_get(row, "audio") < 0.5 {
+                    daw_undo_push()
+                    bind nc = daw_clip_add_midi(row, snap_floor(mb), 4.0)
+                    sel_add(row, nc)
+                    st_set("sel_c", nc)
+                } else if tool == 0.0 && daw_track_get(row, "audio") < 0.5 {
+                    daw_undo_push()
+                    bind st0 = snap_floor(mb)
+                    bind nc = daw_clip_add_midi(row, st0, max(1.0, snap_step()))
+                    sel_add(row, nc)
+                    st_set("sel_c", nc)
+                    st_set("a_drag", "draw")
+                    st_set("a_draw_t", row)
+                    st_set("a_draw_c", nc)
+                    st_set("a_draw_s", st0)
+                } else if tool == 2.0 {
+                    # Move tool: drag empty space to pan the timeline
+                    st_set("a_drag", "pan")
+                    st_set("pan_x", mx)
+                    st_set("pan_ax", ax)
+                } else {
+                    st_set("a_drag", "marquee")
+                    st_set("mq_x", mx)
+                    st_set("mq_y", my)
+                    st_set("mq_mb", mb)
+                    st_set("mq_row", block)
+                }
+            }
+        }
+    }
+    if lane_hot && u_rpressed() && hit_t >= 0.0 {
+        if !sel_has(hit_t, hit_c) {
+            sel_clear()
+            sel_add(hit_t, hit_c)
+        }
+        st_set("sel_t", hit_t)
+        ctx_open("clip", num_str(hit_t) + ":" + num_str(hit_c), mx, my)
+    }
+    if drag == "shiftpend" && u_down() && abs(mx - st_get("a_press_x", mx)) > 4.0 {
+        # the pointer moved: copy the selection (the first undo step is already taken) and drag the copies
+        clip_copy_drag()
+        st_set("a_drag", "move")
+        st_set("a_moved_px", 1.0)
+        st_set("a_grab_row", row)
+        arr_store_origins()
+        st_set("status", "Dragging copies of " + num_str(st_llen("selclips")) + " clip(s)")
+    }
+    if drag == "pan" && u_down() {
+        st_set("ax", max(0.0, st_get("pan_ax", 0.0) - (mx - st_get("pan_x", mx)) / bw))
+    }
+    if drag == "move" && u_down() {
+        # nothing changes until the pointer has really moved (a plain click must not dirty the project)
+        if abs(mx - st_get("a_press_x", mx)) > 3.0 { st_set("a_moved_px", 1.0) }
+        bind d = snap_to(mb - st_get("a_grab", 0.0))
+        if st_get("a_moved_px", 0.0) > 0.5 { arr_apply_move(d) }
+        if st_llen("selclips") == 1 && row >= 0.0 {
+            bind k1 = st_lget("selclips", 0.0)
+            bind t1 = floor(k1 / 10000.0)
+            bind c1 = k1 - t1 * 10000.0
+            if row != t1 {
+                bind nc1 = daw_clip_to_track(t1, c1, row)
+                if nc1 >= 0.0 {
+                    sel_clear()
+                    sel_add(row, nc1)
+                    st_set("sel_t", row)
+                    st_set("sel_c", nc1)
+                }
+            }
+        }
+    }
+    if drag == "trim" && u_down() {
+        daw_clip_trim_left(st_get("a_rs_t", 0.0), st_get("a_rs_c", 0.0), snap_to(mb))
+    }
+    if drag == "resize" && u_down() {
+        bind ct = st_get("a_rs_t", 0.0)
+        bind cc = st_get("a_rs_c", 0.0)
+        bind s0 = daw_clip_get(ct, cc, "start")
+        bind nl = max(0.25, snap_to(mb) - s0)
+        daw_clip_set(ct, cc, "len", nl)
+    }
+    if drag == "draw" && u_down() {
+        bind s0 = st_get("a_draw_s", 0.0)
+        bind nl = max(max(0.25, snap_step()), snap_to(mb) - s0)
+        daw_clip_set(st_get("a_draw_t", 0.0), st_get("a_draw_c", 0.0), "len", nl)
+    }
+    if drag == "marquee" && u_down() {
+        # continuously select clips intersecting the marquee
+        bind ma = min(st_get("mq_mb", 0.0), mb)
+        bind mbb = max(st_get("mq_mb", 0.0), mb)
+        bind r0 = min(st_get("mq_row", 0.0), block)
+        bind r1 = max(st_get("mq_row", 0.0), block)
+        sel_clear()
+        bind t = max(0.0, r0)
+        while t <= min(n - 1.0, r1) {
+            bind nc = daw_clip_count(t)
+            bind c = 0.0
+            while c < nc {
+                bind cs = daw_clip_get(t, c, "start")
+                bind ce = daw_clip_get(t, c, "end")
+                if ce > ma && cs < mbb { sel_add(t, c) }
+                bind c = c + 1.0
+            }
+            bind t = t + 1.0
+        }
+    }
+    if u_released() {
+        bind d2 = st_get("a_drag", "")
+        if d2 == "shiftpend" && st_get("a_sp_was", 0.0) > 0.5 { sel_remove(st_get("a_sp_t", 0.0), st_get("a_sp_c", 0.0)) }
+        if d2 == "move" || d2 == "resize" || d2 == "trim" || d2 == "draw" { st_set("a_moved", 1.0) }
+        st_set("a_drag", "")
+        if st_get("drag_live", 0.0) > 0.5 { st_set("drag_live", 0.0)
+            st_set("drag_path", "") }
+    }
+}
+
+fn sel_remove(t, c) {
+    bind k = ck(t, c)
+    bind n = st_llen("selclips")
+    bind i = 0.0
+    while i < n {
+        if st_lget("selclips", i) == k {
+            st_ldel("selclips", i)
+            return 0.0
+        }
+        bind i = i + 1.0
+    }
+}
+
+# remember original starts of the selected clips for relative moves
+fn arr_store_origins() {
+    st_lclear("orig_start")
+    bind n = st_llen("selclips")
+    bind i = 0.0
+    while i < n {
+        bind k = st_lget("selclips", i)
+        bind t = floor(k / 10000.0)
+        bind c = k - t * 10000.0
+        st_lpush("orig_start", daw_clip_get(t, c, "start"))
+        bind i = i + 1.0
+    }
+}
+fn arr_apply_move(d) {
+    bind n = st_llen("selclips")
+    bind i = 0.0
+    while i < n {
+        bind k = st_lget("selclips", i)
+        bind t = floor(k / 10000.0)
+        bind c = k - t * 10000.0
+        daw_clip_set(t, c, "start", max(0.0, st_lget("orig_start", i) + d))
+        bind i = i + 1.0
+    }
+}
+# ctrl-drag: duplicate the selection and drag the copies
+fn clip_copy_drag() {
+    bind n = st_llen("selclips")
+    st_lclear("newsel")
+    bind i = 0.0
+    while i < n {
+        bind k = st_lget("selclips", i)
+        bind t = floor(k / 10000.0)
+        bind c = k - t * 10000.0
+        bind nc = daw_clip_dup(t, c, daw_clip_get(t, c, "start"))
+        st_lpush("newsel", ck(t, nc))
+        bind i = i + 1.0
+    }
+    sel_clear()
+    bind m = st_llen("newsel")
+    bind j = 0.0
+    while j < m {
+        st_lpush("selclips", st_lget("newsel", j))
+        bind j = j + 1.0
+    }
+}
+
+fn arr_delete_selected() {
+    bind n = st_llen("selclips")
+    if n < 0.5 { return 0.0 }
+    daw_undo_push()
+    # delete from highest key to lowest so indices stay valid
+    bind done = 0.0
+    while st_llen("selclips") > 0.5 {
+        bind best = 0.0
+        bind bk = st_lget("selclips", 0.0)
+        bind i = 1.0
+        while i < st_llen("selclips") {
+            if st_lget("selclips", i) > bk {
+                bind bk = st_lget("selclips", i)
+                bind best = i
+            }
+            bind i = i + 1.0
+        }
+        bind t = floor(bk / 10000.0)
+        daw_clip_remove(t, bk - t * 10000.0)
+        st_ldel("selclips", best)
+    }
+    st_set("sel_c", 0.0 - 1.0)
+}

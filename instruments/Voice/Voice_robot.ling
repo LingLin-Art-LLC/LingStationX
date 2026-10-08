@@ -1,0 +1,4 @@
+# Ling Voice patch - a formant singer; give notes IPA lyrics in the Piano Roll
+name = "robot"
+type = voice
+gender=0.400 bright=0.900 breath=0.000 vib_depth=0.000 attack=0.020 release=0.100 glide=0.000 cons=0.900

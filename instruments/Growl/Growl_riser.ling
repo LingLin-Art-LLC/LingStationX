@@ -1,0 +1,11 @@
+# Ling Growl patch - edit freely; load from the Parameters tab
+name = "riser"
+type = growl
+pos=0.500 detn=0.500 stack=0.250 sub=0.000 nois=0.500 cut=0.200 res=0.500 amp_r=0.300
+glid=0.000 wide=0.500 verb=0.500 l1_len=0.200 l1_int=1.000 l1_loop=1.000 l1_trig=0.000
+l1_p0=0.000 l1_p1=0.500 l1_p2=1.000 l1_p3=0.500 l1_p4=0.000 l1_p5=0.500 l1_p6=1.000
+l1_p7=0.500 l1_p8=0.000 l1_p9=0.500 l1_p10=1.000 l1_p11=0.500 l1_p12=0.000 l1_p13=0.500
+l1_p14=1.000 l1_p15=0.500 l2_len=1.000 l2_int=0.500 l2_loop=0.000 l2_trig=0.000
+l2_p0=0.000 l2_p1=0.067 l2_p2=0.133 l2_p3=0.200 l2_p4=0.267 l2_p5=0.333 l2_p6=0.400
+l2_p7=0.467 l2_p8=0.533 l2_p9=0.600 l2_p10=0.667 l2_p11=0.733 l2_p12=0.800 l2_p13=0.867
+l2_p14=0.933 l2_p15=1.000 m_l1a=0.125 m_l2p=0.875 m_l2c=1.000 m_l2r=1.000

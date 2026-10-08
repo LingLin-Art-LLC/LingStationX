@@ -1,0 +1,769 @@
+# ━━━ nodes.ling — node editor (routing map) ━━━
+# Auto-laid-out graph: track nodes (column 1) -> FX nodes -> master FX -> master.
+# Routes (sends / sidechains) are real engine features (daw_route_*).
+# All state keys are prefixed nd_. World units are zoom-1 pixels; screen = canvas + pan + world*zoom.
+
+# ── palette ─────────────────────────────────────────────────────────────────
+fn nd_k_audio() { return c_rgb(86.0, 187.0, 255.0) }
+fn nd_k_midi() { return c_rgb(92.0, 212.0, 132.0) }
+fn nd_k_aux() { return c_rgb(235.0, 131.0, 255.0) }
+fn nd_k_sc() { return c_rgb(248.0, 208.0, 98.0) }
+fn nd_k_send() { return c_rgb(75.0, 191.0, 255.0) }
+fn nd_k_scr() { return c_rgb(247.0, 197.0, 85.0) }
+fn nd_k_body() { return c_rgb(19.0, 22.0, 28.0) }
+fn nd_k_canvas() { return c_rgb(22.0, 24.0, 28.0) }
+fn nd_tint(kind) {
+    if kind < 0.5 { return c_rgb(79.0, 121.0, 199.0) }
+    if kind < 2.5 { return c_rgb(181.0, 128.0, 58.0) }
+    return c_rgb(74.0, 130.0, 96.0)
+}
+
+# ── small helpers ───────────────────────────────────────────────────────────
+fn nd_z() { return st_get("nd_zoom", 1.0) }
+fn nd_id(kind, a, b) {
+    bind gen = "g" + num_str(st_get("nd_gen", 0.0)) + "_"
+    if kind < 0.5 { return gen + "t" + num_str(a) }
+    if kind < 1.5 { return gen + "f" + num_str(a) + "_" + num_str(b) }
+    if kind < 2.5 { return gen + "g" + num_str(b) }
+    return gen + "m"
+}
+fn nd_bz(p0, p1, p2, p3, t) {
+    bind u = 1.0 - t
+    return u * u * u * p0 + 3.0 * u * u * t * p1 + 3.0 * u * t * t * p2 + t * t * t * p3
+}
+fn nd_handle(x0, x1) {
+    return max(40.0 * nd_z(), abs(x1 - x0) * 0.5)
+}
+fn nd_seg_d2(px, py, ax, ay, bx, by) {
+    bind vx = bx - ax
+    bind vy = by - ay
+    bind l2 = vx * vx + vy * vy
+    bind u = 0.0
+    if l2 > 0.0001 { bind u = clampf(((px - ax) * vx + (py - ay) * vy) / l2, 0.0, 1.0) }
+    bind qx = ax + vx * u - px
+    bind qy = ay + vy * u - py
+    return qx * qx + qy * qy
+}
+
+# per-frame precompute: track count, widest FX chain, compressor flags
+fn nd_prep(cx, cy, cw, ch) {
+    st_set("nd_cx", cx)
+    st_set("nd_cy", cy)
+    st_set("nd_cw", cw)
+    st_set("nd_ch", ch)
+    bind n = daw_track_count()
+    bind maxfx = 0.0
+    bind t = 0.0
+    while t < n {
+        bind nf = daw_fx_count(t)
+        if nf > maxfx { bind maxfx = nf }
+        bind cmp = 0.0
+        bind f = 0.0
+        while f < nf {
+            if daw_fx_name(t, f) == "Compressor" { bind cmp = 1.0 }
+            bind f = f + 1.0
+        }
+        st_set("nd_cmp" + num_str(t), cmp)
+        bind t = t + 1.0
+    }
+    st_set("nd_n", n)
+    st_set("nd_maxfx", maxfx)
+    st_set("nd_nm", daw_fx_count(0.0 - 1.0))
+    bind rc = daw_route_count()
+    if st_get("nd_sel_r", 0.0 - 1.0) >= rc { st_set("nd_sel_r", 0.0 - 1.0) }
+}
+
+# screen rect [x,y,w,h] of a node. kind 0 track(a) · 1 fx(track a, idx b) · 2 master fx(idx b) · 3 master
+fn nd_rect(kind, a, b) {
+    bind z = nd_z()
+    bind n = st_get("nd_n", 0.0)
+    bind midy = 24.0 + (max(n, 1.0) - 1.0) * 50.0 + 40.0
+    bind x1 = 24.0 + 220.0 + st_get("nd_maxfx", 0.0) * 156.0 + 30.0
+    bind wx = 0.0
+    bind wy = 0.0
+    bind ww = 128.0
+    bind wh = 52.0
+    if kind < 0.5 {
+        bind wx = 24.0
+        bind wy = 24.0 + a * 100.0
+        bind ww = 180.0
+        bind wh = 80.0
+    } else if kind < 1.5 {
+        bind wx = 244.0 + b * 156.0
+        bind wy = 24.0 + a * 100.0 + 14.0
+    } else if kind < 2.5 {
+        bind wx = x1 + b * 156.0
+        bind wy = midy - 26.0
+    } else {
+        bind wx = x1 + st_get("nd_nm", 0.0) * 156.0
+        bind wy = midy - 35.0
+        bind ww = 150.0
+        bind wh = 70.0
+    }
+    bind id = nd_id(kind, a, b)
+    bind wx = wx + st_get("nd_o" + id + "x", 0.0)
+    bind wy = wy + st_get("nd_o" + id + "y", 0.0)
+    return [st_get("nd_cx", 0.0) + st_get("nd_px", 0.0) + wx * z, st_get("nd_cy", 0.0) + st_get("nd_py", 0.0) + wy * z, ww * z, wh * z]
+}
+
+# track port position [x,y]: which 0 out · 1 midi in · 2 sidechain in · 3 aux/send in
+fn nd_tp(t, which) {
+    bind r = nd_rect(0.0, t, 0.0)
+    bind z = nd_z()
+    bind x = list_get(r, 0.0)
+    bind y = list_get(r, 1.0)
+    if which < 0.5 { return [x + list_get(r, 2.0), y + 52.0 * z] }
+    if which < 1.5 { return [x, y + 36.0 * z] }
+    if which < 2.5 { return [x, y + 52.0 * z] }
+    return [x, y + 68.0 * z]
+}
+
+# fx / master node ports [x,y]: which 0 out · 1 in
+fn nd_np(kind, a, b, which) {
+    bind r = nd_rect(kind, a, b)
+    bind z = nd_z()
+    bind py = 37.0
+    if kind > 2.5 { bind py = 46.0 }
+    bind x = list_get(r, 0.0)
+    if which < 0.5 { bind x = x + list_get(r, 2.0) }
+    return [x, list_get(r, 1.0) + py * z]
+}
+
+# ── wires ───────────────────────────────────────────────────────────────────
+fn nd_wire(x0, y0, x1, y1, col, alpha, wide) {
+    bind cx = st_get("nd_cx", 0.0)
+    bind cy = st_get("nd_cy", 0.0)
+    bind hd = nd_handle(x0, x1)
+    if max(x0, x1) + hd < cx || min(x0, x1) - hd > cx + st_get("nd_cw", 0.0) { return 0.0 }
+    if max(y0, y1) < cy - 20.0 || min(y0, y1) > cy + st_get("nd_ch", 0.0) + 20.0 { return 0.0 }
+    bind segs = clampf(floor(sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)) / 14.0), 8.0, 28.0)
+    bind px = x0
+    bind py = y0
+    bind i = 1.0
+    while i <= segs {
+        bind t = i / segs
+        bind nx = nd_bz(x0, x0 + hd, x1 - hd, x1, t)
+        bind ny = nd_bz(y0, y0, y1, y1, t)
+        px_line(px, py - 0.5, nx, ny - 0.5, col, alpha)
+        px_line(px, py + 0.5, nx, ny + 0.5, col, alpha)
+        if wide > 0.5 {
+            px_line(px, py - 1.5, nx, ny - 1.5, col, alpha * 0.5)
+            px_line(px, py + 1.5, nx, ny + 1.5, col, alpha * 0.5)
+        }
+        bind px = nx
+        bind py = ny
+        bind i = i + 1.0
+    }
+    return 0.0
+}
+
+# squared distance from (mx,my) to a wire (sampled)
+fn nd_wire_d2(x0, y0, x1, y1, mx, my) {
+    bind hd = nd_handle(x0, x1)
+    bind best = 1000000.0
+    bind px = x0
+    bind py = y0
+    bind i = 1.0
+    while i <= 14.0 {
+        bind t = i / 14.0
+        bind nx = nd_bz(x0, x0 + hd, x1 - hd, x1, t)
+        bind ny = nd_bz(y0, y0, y1, y1, t)
+        bind d = nd_seg_d2(mx, my, px, py, nx, ny)
+        if d < best { bind best = d }
+        bind px = nx
+        bind py = ny
+        bind i = i + 1.0
+    }
+    return best
+}
+
+# endpoints of route i: [x0,y0,x1,y1,kind,amount,from,to]
+fn nd_route_ends(i) {
+    bind fr = daw_route_get(i, "from")
+    bind to = daw_route_get(i, "to")
+    bind kd = daw_route_get(i, "kind")
+    bind p0 = nd_tp(fr, 0.0)
+    bind p1 = nd_tp(to, sel(kd > 0.5, 2.0, 3.0))
+    return [list_get(p0, 0.0), list_get(p0, 1.0), list_get(p1, 0.0), list_get(p1, 1.0), kd, daw_route_get(i, "amount"), fr, to]
+}
+
+fn nd_port_dot(x, y, r, col, hov, tgt) {
+    bind z = nd_z()
+    px_disc(x, y, r + 1.6, c_rgb(10.0, 12.0, 15.0))
+    px_disc(x, y, r, col)
+    if hov { px_ring(x, y, r + 3.0 * z + 1.0, col, 0.95) }
+    if tgt { px_ring(x, y, r + 2.5 * z + 1.0, col, 0.55) }
+}
+
+# ── hover / hit-testing ─────────────────────────────────────────────────────
+fn nd_hov_set(k, hn, a, b, hdr) {
+    st_set("nd_hk", k)
+    st_set("nd_hn", hn)
+    st_set("nd_ha", a)
+    st_set("nd_hb", b)
+    st_set("nd_hh", hdr)
+}
+
+fn nd_in_rect(mx, my, r, pad) {
+    return mx >= list_get(r, 0.0) - pad && my >= list_get(r, 1.0) - pad && mx < list_get(r, 0.0) + list_get(r, 2.0) + pad && my < list_get(r, 1.0) + list_get(r, 3.0) + pad
+}
+
+fn nd_insp_hit(mx, my) {
+    if st_get("nd_sel_r", 0.0 - 1.0) < 0.0 { return false }
+    bind ix = st_get("nd_cx", 0.0) + st_get("nd_cw", 0.0) - 226.0
+    bind iy = st_get("nd_cy", 0.0) + 10.0
+    return mx >= ix && mx < ix + 216.0 && my >= iy && my < iy + 100.0
+}
+
+fn nd_hover() {
+    nd_hov_set("", 0.0, 0.0, 0.0, 0.0)
+    bind mx = u_mx()
+    bind my = u_my()
+    if !u_hot(st_get("nd_cx", 0.0), st_get("nd_cy", 0.0), st_get("nd_cw", 0.0), st_get("nd_ch", 0.0)) { return 0.0 }
+    if nd_insp_hit(mx, my) { return 0.0 }
+    bind z = nd_z()
+    bind n = st_get("nd_n", 0.0)
+    bind linking = st_get("nd_mode", 0.0) > 2.5
+    bind lf = st_get("nd_lf", 0.0 - 1.0)
+    bind pr = max(8.0, 6.0 * z)
+    bind pr2 = pr * pr
+    # ports first
+    bind t = 0.0
+    while t < n {
+        bind r = nd_rect(0.0, t, 0.0)
+        if nd_in_rect(mx, my, r, 14.0) {
+            bind p = nd_tp(t, 0.0)
+            bind dx = mx - list_get(p, 0.0)
+            bind dy = my - list_get(p, 1.0)
+            if !linking && dx * dx + dy * dy < pr2 {
+                nd_hov_set("out", 0.0, t, 0.0, 0.0)
+                u_tip("Audio out - drag to another track's send (magenta) or sidechain (yellow) port")
+                st_set("cursor_hand", 1.0)
+                return 0.0
+            }
+            if t != lf || !linking {
+                bind p = nd_tp(t, 3.0)
+                bind dx = mx - list_get(p, 0.0)
+                bind dy = my - list_get(p, 1.0)
+                if dx * dx + dy * dy < pr2 {
+                    nd_hov_set("aux", 0.0, t, 0.0, 0.0)
+                    u_tip("Send in - incoming sends from other tracks")
+                    st_set("cursor_hand", 1.0)
+                    return 0.0
+                }
+                if st_get("nd_cmp" + num_str(t), 0.0) > 0.5 {
+                    bind p = nd_tp(t, 2.0)
+                    bind dx = mx - list_get(p, 0.0)
+                    bind dy = my - list_get(p, 1.0)
+                    if dx * dx + dy * dy < pr2 {
+                        nd_hov_set("sc", 0.0, t, 0.0, 0.0)
+                        u_tip("Sidechain in - drop a track's output here to duck the compressor")
+                        st_set("cursor_hand", 1.0)
+                        return 0.0
+                    }
+                }
+            }
+        }
+        bind t = t + 1.0
+    }
+    if linking { return 0.0 }
+    # nodes (topmost = last drawn, so test master first, then FX, then tracks)
+    bind nm = st_get("nd_nm", 0.0)
+    bind r = nd_rect(3.0, 0.0, 0.0)
+    if nd_in_rect(mx, my, r, 0.0) {
+        nd_hov_set("node", 3.0, 0.0, 0.0, sel(my < list_get(r, 1.0) + 22.0 * z, 1.0, 0.0))
+        st_set("cursor_hand", 1.0)
+        return 0.0
+    }
+    bind f = 0.0
+    while f < nm {
+        bind r = nd_rect(2.0, 0.0, f)
+        if nd_in_rect(mx, my, r, 0.0) {
+            nd_hov_set("node", 2.0, 0.0, f, sel(my < list_get(r, 1.0) + 22.0 * z, 1.0, 0.0))
+            bind dx = mx - (list_get(r, 0.0) + list_get(r, 2.0) - 12.0 * z)
+            bind dy = my - (list_get(r, 1.0) + 11.0 * z)
+            if dx * dx + dy * dy < (7.0 * z) * (7.0 * z) { st_set("nd_hk", "dot") }
+            st_set("cursor_hand", 1.0)
+            return 0.0
+        }
+        bind f = f + 1.0
+    }
+    bind t = 0.0
+    while t < n {
+        bind nf = daw_fx_count(t)
+        bind f = 0.0
+        while f < nf {
+            bind r = nd_rect(1.0, t, f)
+            if nd_in_rect(mx, my, r, 0.0) {
+                nd_hov_set("node", 1.0, t, f, sel(my < list_get(r, 1.0) + 22.0 * z, 1.0, 0.0))
+                bind dx = mx - (list_get(r, 0.0) + list_get(r, 2.0) - 12.0 * z)
+                bind dy = my - (list_get(r, 1.0) + 11.0 * z)
+                if dx * dx + dy * dy < (7.0 * z) * (7.0 * z) { st_set("nd_hk", "dot") }
+                st_set("cursor_hand", 1.0)
+                return 0.0
+            }
+            bind f = f + 1.0
+        }
+        bind r = nd_rect(0.0, t, 0.0)
+        if nd_in_rect(mx, my, r, 0.0) {
+            nd_hov_set("node", 0.0, t, 0.0, sel(my < list_get(r, 1.0) + 22.0 * z, 1.0, 0.0))
+            st_set("cursor_hand", 1.0)
+            return 0.0
+        }
+        bind t = t + 1.0
+    }
+    # routes
+    bind rc = daw_route_count()
+    bind i = 0.0
+    while i < rc {
+        bind e = nd_route_ends(i)
+        bind d2 = nd_wire_d2(list_get(e, 0.0), list_get(e, 1.0), list_get(e, 2.0), list_get(e, 3.0), mx, my)
+        if d2 < 49.0 {
+            nd_hov_set("route", 0.0, i, 0.0, 0.0)
+            st_set("cursor_hand", 1.0)
+            return 0.0
+        }
+        bind i = i + 1.0
+    }
+    return 0.0
+}
+
+# ── interaction state machine ───────────────────────────────────────────────
+fn nd_reset_view() {
+    st_set("nd_zoom", 1.0)
+    st_set("nd_px", 0.0)
+    st_set("nd_py", 0.0)
+}
+
+fn nd_fx_target(hn, a) {
+    if hn > 1.5 { return 0.0 - 1.0 }
+    return a
+}
+
+fn nd_interact() {
+    bind cx = st_get("nd_cx", 0.0)
+    bind cy = st_get("nd_cy", 0.0)
+    bind cw = st_get("nd_cw", 0.0)
+    bind ch = st_get("nd_ch", 0.0)
+    bind mx = u_mx()
+    bind my = u_my()
+    bind inside = u_hot(cx, cy, cw, ch)
+    bind ins = nd_insp_hit(mx, my)
+    bind mode = st_get("nd_mode", 0.0)
+
+    # zoom around the cursor (ctrl + wheel)
+    if inside && u_ctrl() && u_scroll() != 0.0 && !ins {
+        bind z0 = nd_z()
+        bind z1 = clampf(z0 * pow(1.1, u_scroll()), 0.55, 2.2)
+        bind wxx = (mx - cx - st_get("nd_px", 0.0)) / z0
+        bind wyy = (my - cy - st_get("nd_py", 0.0)) / z0
+        st_set("nd_px", mx - cx - wxx * z1)
+        st_set("nd_py", my - cy - wyy * z1)
+        st_set("nd_zoom", z1)
+    }
+    if inside && key_pressed("0") { nd_reset_view() }
+
+    # middle mouse pan
+    bind midv = 0.0
+    if mouse_down_middle() { bind midv = 1.0 }
+    if midv > 0.5 && st_get("nd_midp", 0.0) < 0.5 && inside && mode < 0.5 {
+        bind mode = 1.0
+        st_set("nd_pbtn", 1.0)
+        st_set("nd_pmx", mx)
+        st_set("nd_pmy", my)
+        st_set("nd_ppx", st_get("nd_px", 0.0))
+        st_set("nd_ppy", st_get("nd_py", 0.0))
+    }
+    st_set("nd_midp", midv)
+
+    if mode > 0.5 && mode < 1.5 {
+        bind held = sel(st_get("nd_pbtn", 0.0) > 0.5, midv > 0.5, u_down())
+        if held {
+            st_set("nd_px", st_get("nd_ppx", 0.0) + mx - st_get("nd_pmx", 0.0))
+            st_set("nd_py", st_get("nd_ppy", 0.0) + my - st_get("nd_pmy", 0.0))
+        } else { bind mode = 0.0 }
+    }
+    if mode > 1.5 && mode < 2.5 {
+        if u_down() {
+            bind z = nd_z()
+            bind id = st_get("nd_did", "")
+            st_set("nd_o" + id + "x", st_get("nd_dox", 0.0) + (mx - st_get("nd_dmx", 0.0)) / z)
+            st_set("nd_o" + id + "y", st_get("nd_doy", 0.0) + (my - st_get("nd_dmy", 0.0)) / z)
+            st_set("cursor_hand", 1.0)
+        } else { bind mode = 0.0 }
+    }
+
+    nd_hover()
+    bind hk = st_get("nd_hk", "")
+    bind hn = st_get("nd_hn", 0.0)
+    bind ha = st_get("nd_ha", 0.0)
+    bind hb = st_get("nd_hb", 0.0)
+
+    if mode > 2.5 {
+        st_set("cursor_hand", 1.0)
+        if u_released() || !u_down() {
+            bind lf = st_get("nd_lf", 0.0 - 1.0)
+            bind kd = 0.0 - 1.0
+            if hk == "aux" { bind kd = 0.0 }
+            if hk == "sc" { bind kd = 1.0 }
+            if kd >= 0.0 && ha != lf && lf >= 0.0 {
+                daw_undo_push()
+                bind rr = daw_route_add(kd, lf, ha)
+                if rr < 0.0 {
+                    st_set("status", "Route would create a feedback loop")
+                } else {
+                    st_set("nd_sel_r", rr)
+                    st_set("status", sel(kd > 0.5, "Sidechain route created", "Send route created"))
+                }
+            }
+            bind mode = 0.0
+        }
+    } else if mode < 0.5 && inside && !ins {
+        if u_rpressed() && hk == "route" {
+            daw_undo_push()
+            daw_route_remove(ha)
+            bind s = st_get("nd_sel_r", 0.0 - 1.0)
+            if s == ha { st_set("nd_sel_r", 0.0 - 1.0) } else if s > ha { st_set("nd_sel_r", s - 1.0) }
+        }
+        if u_pressed() {
+            if hk == "out" {
+                bind mode = 3.0
+                st_set("nd_lf", ha)
+            } else if hk == "dot" {
+                bind tg = nd_fx_target(hn, ha)
+                daw_undo_push()
+                daw_fx_bypass(tg, hb, sel(daw_fx_bypassed(tg, hb) > 0.5, 0.0, 1.0))
+            } else if hk == "node" {
+                if u_double() && hn > 0.5 && hn < 1.5 {
+                    st_set("fx_view_t", ha)
+                    st_set("fx_view_i", hb)
+                    modal_open("fxview")
+                } else {
+                    if hn < 0.5 && st_get("nd_hh", 0.0) > 0.5 {
+                        st_set("sel_t", ha)
+                        st_set("sel_c", 0.0 - 1.0)
+                    }
+                    bind id = nd_id(hn, ha, hb)
+                    bind mode = 2.0
+                    st_set("nd_did", id)
+                    st_set("nd_dox", st_get("nd_o" + id + "x", 0.0))
+                    st_set("nd_doy", st_get("nd_o" + id + "y", 0.0))
+                    st_set("nd_dmx", mx)
+                    st_set("nd_dmy", my)
+                }
+            } else if hk == "route" {
+                st_set("nd_sel_r", ha)
+            } else {
+                st_set("nd_sel_r", 0.0 - 1.0)
+                bind mode = 1.0
+                st_set("nd_pbtn", 0.0)
+                st_set("nd_pmx", mx)
+                st_set("nd_pmy", my)
+                st_set("nd_ppx", st_get("nd_px", 0.0))
+                st_set("nd_ppy", st_get("nd_py", 0.0))
+            }
+        }
+    }
+    st_set("nd_mode", mode)
+}
+
+# ── node drawing ────────────────────────────────────────────────────────────
+fn nd_meter(x, y, w, h, level) {
+    px_rrect(x, y, w, h, h * 0.5, c_rgb(14.0, 17.0, 21.0))
+    bind f = clampf(level, 0.0, 1.0)
+    if f > 0.004 {
+        bind col = C_METER_G
+        if f > 0.9 { bind col = C_METER_R } else if f > 0.7 { bind col = C_METER_Y }
+        px_rrect(x, y, max(h, w * f), h, h * 0.5, col)
+    }
+}
+
+fn nd_node_draw(kind, a, b) {
+    bind r = nd_rect(kind, a, b)
+    bind x = list_get(r, 0.0)
+    bind y = list_get(r, 1.0)
+    bind w = list_get(r, 2.0)
+    bind h = list_get(r, 3.0)
+    bind cx = st_get("nd_cx", 0.0)
+    bind cy = st_get("nd_cy", 0.0)
+    if x > cx + st_get("nd_cw", 0.0) + 20.0 || x + w < cx - 20.0 || y > cy + st_get("nd_ch", 0.0) + 20.0 || y + h < cy - 20.0 { return 0.0 }
+    bind z = nd_z()
+    bind mode = st_get("nd_mode", 0.0)
+    bind hk = st_get("nd_hk", "")
+    bind hov = (hk == "node" || hk == "dot") && st_get("nd_hn", 0.0) == kind && st_get("nd_ha", 0.0) == a && st_get("nd_hb", 0.0) == b && (mode < 0.5 || (mode > 1.5 && mode < 2.5 && st_get("nd_did", "") == nd_id(kind, a, b)))
+    bind tint = nd_tint(kind)
+    bind fxk = kind > 0.5 && kind < 2.5
+    bind tg = nd_fx_target(kind, a)
+    bind byp = false
+    if fxk { bind byp = daw_fx_bypassed(tg, b) > 0.5 }
+    bind body = nd_k_body()
+    bind rad = 8.0 * z
+    bind hh = 22.0 * z
+    bind hcol = c_mix(body, tint, 0.45)
+    bind scol = c_tint(tint, 0.9)
+    if hov { bind hcol = c_mix(body, tint, 0.6)
+        bind scol = c_tint(tint, 1.3) }
+    if byp {
+        bind body = c_mix(body, nd_k_canvas(), 0.45)
+        bind hcol = c_mix(hcol, nd_k_canvas(), 0.55)
+        bind scol = c_mix(scol, nd_k_canvas(), 0.55)
+    }
+    px_rrect(x + 2.0 * z, y + 3.0 * z, w, h, rad, 0, 0.28)
+    px_rrect(x, y, w, h, rad, body)
+    px_rrect(x + 1.0, y + 1.0, w - 2.0, hh, rad - 1.0, hcol)
+    px_rect(x + 1.0, y + rad, w - 2.0, hh - rad, hcol)
+    if kind < 0.5 && st_get("sel_t", 0.0) == a {
+        px_rrect_outline(x - 2.0, y - 2.0, w + 4.0, h + 4.0, rad + 2.0, c_rgb(90.0, 170.0, 255.0), 0.9)
+    }
+    px_rrect_outline(x, y, w, h, rad, scol)
+
+    bind tsz = 12.0 * z
+    bind ty = y + (hh - tsz) * 0.5 - 1.0
+    bind tcol = sel(byp, C_TEXT_DIM, C_TEXT_STRONG)
+    bind small = z >= 0.72
+    if kind < 0.5 {
+        px_rrect(x + 8.0 * z, y + 6.0 * z, 10.0 * z, 10.0 * z, 3.0 * z, c_track(a))
+        g_text_fit(x + 24.0 * z, ty, w - 32.0 * z, tsz, tcol, daw_track_name(a))
+        bind nmid = st_get("nd_did", "")
+        if small {
+            g_text_fit(x + 60.0 * z, y + 27.0 * z, 112.0 * z, 10.0 * z, C_TEXT_DIM, daw_track_inst(a))
+            g_text(x + 60.0 * z, y + 65.0 * z, 9.0 * z, C_TEXT_DIM, "vol " + fmt2(daw_track_get(a, "vol")))
+        }
+        bind mxx = x + w - 62.0 * z
+        nd_meter(mxx, y + 44.0 * z, 46.0 * z, 4.0 * z, m_level(daw_track_get(a, "meter_l")))
+        nd_meter(mxx, y + 51.0 * z, 46.0 * z, 4.0 * z, m_level(daw_track_get(a, "meter_r")))
+        # ports
+        bind linking = mode > 2.5
+        bind lf = st_get("nd_lf", 0.0 - 1.0)
+        bind pr = 3.4 * z
+        bind p = nd_tp(a, 0.0)
+        nd_port_dot(list_get(p, 0.0), list_get(p, 1.0), pr, nd_k_audio(), hk == "out" && st_get("nd_ha", 0.0) == a, linking && lf == a)
+        if daw_track_get(a, "audio") < 0.5 {
+            bind p = nd_tp(a, 1.0)
+            nd_port_dot(list_get(p, 0.0), list_get(p, 1.0), pr, nd_k_midi(), false, false)
+            if small { g_text(x + 9.0 * z, y + 31.0 * z, 8.0 * z, C_TEXT_DIM, "MIDI") }
+        }
+        bind tgt = linking && lf != a
+        if st_get("nd_cmp" + num_str(a), 0.0) > 0.5 {
+            bind p = nd_tp(a, 2.0)
+            nd_port_dot(list_get(p, 0.0), list_get(p, 1.0), pr, nd_k_sc(), hk == "sc" && st_get("nd_ha", 0.0) == a, tgt)
+            if small { g_text(x + 9.0 * z, y + 47.0 * z, 8.0 * z, C_TEXT_DIM, "SC") }
+        }
+        bind p = nd_tp(a, 3.0)
+        nd_port_dot(list_get(p, 0.0), list_get(p, 1.0), pr, nd_k_aux(), hk == "aux" && st_get("nd_ha", 0.0) == a, tgt)
+        if small { g_text(x + 9.0 * z, y + 63.0 * z, 8.0 * z, C_TEXT_DIM, "SEND") }
+    } else if kind < 2.5 {
+        bind nm = daw_fx_name(tg, b)
+        g_text_fit(x + 9.0 * z, ty, w - 30.0 * z, tsz, tcol, nm)
+        # bypass dot
+        bind dx = x + w - 12.0 * z
+        bind dy = y + 11.0 * z
+        bind dhot = hov && hk == "dot"
+        if byp {
+            px_disc(dx, dy, 4.0 * z, c_rgb(28.0, 30.0, 36.0))
+            px_ring(dx, dy, 4.0 * z, sel(dhot, C_TEXT, C_TEXT_DIM), 0.9)
+        } else {
+            px_disc(dx, dy, 4.0 * z, nd_k_midi())
+            if dhot { px_ring(dx, dy, 6.0 * z, nd_k_midi(), 0.9) }
+        }
+        if dhot { u_tip(sel(byp, "Bypassed - click to enable", "Active - click to bypass")) }
+        if small {
+            bind lab = "FX " + num_str(b + 1.0)
+            if byp { bind lab = "BYPASSED" }
+            g_text_c(x + w * 0.5, y + 32.0 * z, 10.0 * z, C_TEXT_DIM, lab)
+        }
+        bind pr = 3.4 * z
+        bind pi = nd_np(kind, a, b, 1.0)
+        bind po = nd_np(kind, a, b, 0.0)
+        nd_port_dot(list_get(pi, 0.0), list_get(pi, 1.0), pr, nd_k_audio(), false, false)
+        nd_port_dot(list_get(po, 0.0), list_get(po, 1.0), pr, nd_k_audio(), false, false)
+    } else {
+        g_text_fit(x + 9.0 * z, ty, w - 18.0 * z, tsz, tcol, "Master")
+        nd_meter(x + 14.0 * z, y + 34.0 * z, w - 28.0 * z, 5.0 * z, m_level(daw_master_get("meter_l")))
+        nd_meter(x + 14.0 * z, y + 42.0 * z, w - 28.0 * z, 5.0 * z, m_level(daw_master_get("meter_r")))
+        if small { g_text(x + 14.0 * z, y + 52.0 * z, 9.0 * z, C_TEXT_DIM, "vol " + fmt2(daw_master_get("vol"))) }
+        bind pr = 3.4 * z
+        bind pi = nd_np(3.0, 0.0, 0.0, 1.0)
+        bind po = nd_np(3.0, 0.0, 0.0, 0.0)
+        nd_port_dot(list_get(pi, 0.0), list_get(pi, 1.0), pr, nd_k_audio(), false, false)
+        nd_port_dot(list_get(po, 0.0), list_get(po, 1.0), pr, nd_k_audio(), false, false)
+    }
+    return 0.0
+}
+
+# ── base signal wires: track -> fx... -> master fx... -> master ─────────────
+fn nd_base_wires() {
+    bind n = st_get("nd_n", 0.0)
+    bind nm = st_get("nd_nm", 0.0)
+    bind base = c_rgb(180.0, 180.0, 180.0)
+    # entry point of the master chain
+    bind ep = nd_np(sel(nm > 0.5, 2.0, 3.0), 0.0, 0.0, 1.0)
+    bind t = 0.0
+    while t < n {
+        bind lv = m_level(max(daw_track_get(t, "meter_l"), daw_track_get(t, "meter_r")))
+        bind col = c_tint(base, 0.65 + lv * 0.7)
+        bind p = nd_tp(t, 0.0)
+        bind nf = daw_fx_count(t)
+        bind f = 0.0
+        while f < nf {
+            bind q = nd_np(1.0, t, f, 1.0)
+            nd_wire(list_get(p, 0.0), list_get(p, 1.0), list_get(q, 0.0), list_get(q, 1.0), col, 0.95, 0.0)
+            bind p = nd_np(1.0, t, f, 0.0)
+            bind f = f + 1.0
+        }
+        nd_wire(list_get(p, 0.0), list_get(p, 1.0), list_get(ep, 0.0), list_get(ep, 1.0), col, 0.9, 0.0)
+        bind t = t + 1.0
+    }
+    bind lv = m_level(max(daw_master_get("meter_l"), daw_master_get("meter_r")))
+    bind col = c_tint(base, 0.65 + lv * 0.7)
+    bind f = 0.0
+    while f < nm {
+        bind p = nd_np(2.0, 0.0, f, 0.0)
+        bind q = nd_np(sel(f + 1.0 < nm, 2.0, 3.0), 0.0, f + 1.0, 1.0)
+        nd_wire(list_get(p, 0.0), list_get(p, 1.0), list_get(q, 0.0), list_get(q, 1.0), col, 0.95, 0.0)
+        bind f = f + 1.0
+    }
+}
+
+fn nd_routes_draw() {
+    bind rc = daw_route_count()
+    bind sr = st_get("nd_sel_r", 0.0 - 1.0)
+    bind hk = st_get("nd_hk", "")
+    bind i = 0.0
+    while i < rc {
+        bind e = nd_route_ends(i)
+        bind kd = list_get(e, 4.0)
+        bind col = sel(kd > 0.5, nd_k_scr(), nd_k_send())
+        bind hov = hk == "route" && st_get("nd_ha", 0.0) == i
+        bind on = sr == i
+        nd_wire(list_get(e, 0.0), list_get(e, 1.0), list_get(e, 2.0), list_get(e, 3.0), sel(on || hov, c_tint(col, 1.2), col), sel(on || hov, 1.0, 0.85), sel(on, 1.0, 0.0))
+        bind mx = (list_get(e, 0.0) + list_get(e, 2.0)) * 0.5
+        bind my = (list_get(e, 1.0) + list_get(e, 3.0)) * 0.5
+        bind z = nd_z()
+        if z >= 0.6 {
+            bind lab = "SIDECHAIN"
+            if kd < 0.5 { bind lab = "SEND " + num_str(round(list_get(e, 5.0) * 100.0)) + "%" }
+            bind tw = g_text_w(9.0 * z, lab)
+            px_rrect(mx - tw * 0.5 - 5.0 * z, my - 7.0 * z, tw + 10.0 * z, 14.0 * z, 7.0 * z, nd_k_canvas(), 0.92)
+            px_rrect_outline(mx - tw * 0.5 - 5.0 * z, my - 7.0 * z, tw + 10.0 * z, 14.0 * z, 7.0 * z, col, sel(on || hov, 1.0, 0.6))
+            g_text_c(mx, my - 5.0 * z, 9.0 * z, col, lab)
+        }
+        bind i = i + 1.0
+    }
+}
+
+fn nd_inspector() {
+    bind sr = st_get("nd_sel_r", 0.0 - 1.0)
+    if sr < 0.0 || sr >= daw_route_count() { return 0.0 }
+    bind ix = st_get("nd_cx", 0.0) + st_get("nd_cw", 0.0) - 226.0
+    bind iy = st_get("nd_cy", 0.0) + 10.0
+    bind kd = daw_route_get(sr, "kind")
+    bind col = sel(kd > 0.5, nd_k_scr(), nd_k_send())
+    px_rrect(ix, iy, 216.0, 100.0, 8.0, c_rgb(28.0, 31.0, 38.0), 0.97)
+    px_rrect_outline(ix, iy, 216.0, 100.0, 8.0, col, 0.7)
+    g_disc(ix + 16.0, iy + 17.0, 4.0, col)
+    g_text(ix + 26.0, iy + 9.0, 12.0, C_TEXT_STRONG, sel(kd > 0.5, "Sidechain Route", "Send Route"))
+    bind fr = daw_route_get(sr, "from")
+    bind to = daw_route_get(sr, "to")
+    g_text_fit(ix + 12.0, iy + 29.0, 192.0, 11.0, C_TEXT_DIM, daw_track_name(fr) + "  ->  " + daw_track_name(to))
+    bind hi = sel(kd > 0.5, 4.0, 1.5)
+    bind amt = daw_route_get(sr, "amount")
+    g_text(ix + 12.0, iy + 50.0, 11.0, C_TEXT_DIM, "Amount")
+    bind nv = u_hslider("nd_amt", ix + 58.0, iy + 46.0, 96.0, 18.0, amt, 0.0, hi, col)
+    if u_has(nv) {
+        if u_pressed() { daw_undo_push() }
+        daw_route_set(sr, "amount", nv)
+        bind amt = nv
+    }
+    g_text_r(ix + 204.0, iy + 50.0, 11.0, C_TEXT, sel(kd > 0.5, fmt2(amt), num_str(round(amt * 100.0)) + "%"))
+    if u_button("nd_del", ix + 12.0, iy + 72.0, 70.0, 20.0, "Delete", c_rgb(150.0, 52.0, 48.0)) {
+        daw_undo_push()
+        daw_route_remove(sr)
+        st_set("nd_sel_r", 0.0 - 1.0)
+    }
+    return 0.0
+}
+
+fn nd_grid(cx, cy, cw, ch) {
+    bind z = nd_z()
+    bind g = 40.0 * z
+    bind gc = c_rgb(56.0, 62.0, 72.0)
+    bind ox = ((st_get("nd_px", 0.0) % g) + g) % g
+    bind oy = ((st_get("nd_py", 0.0) % g) + g) % g
+    bind gx = cx + ox
+    while gx < cx + cw {
+        px_vline(gx, cy, ch, gc, 0.31)
+        bind gx = gx + g
+    }
+    bind gy = cy + oy
+    while gy < cy + ch {
+        px_hline(cx, gy, cw, gc, 0.31)
+        bind gy = gy + g
+    }
+}
+
+# ── entry point ─────────────────────────────────────────────────────────────
+fn nodes_view(x, y, w, h) {
+    g_rect(x, y, w, h, C_ARR_BG)
+    g_text(x + 12.0, y + 9.0, 14.0, C_TEXT_STRONG, "Node Editor")
+    bind mh = st_get("nd_maph", 700.0)
+    g_text(x + 138.0, y + 12.0, 11.0, C_TEXT_DIM, "Map Height")
+    bind nv = u_hslider("nd_mh", x + 208.0, y + 9.0, 150.0, 18.0, mh, 260.0, 1400.0, c_rgb(79.0, 121.0, 199.0))
+    if u_has(nv) { bind mh = round(nv)
+        st_set("nd_maph", mh) }
+    g_text(x + 366.0, y + 12.0, 11.0, C_TEXT_DIM, num_str(round(mh)))
+    if u_button("nd_reset", x + 410.0, y + 8.0, 84.0, 20.0, "Reset View", 0.0) { nd_reset_view() }
+
+    bind cx = x + 12.0
+    bind cy = y + 38.0
+    bind cw = w - 24.0
+    bind ch = min(mh, h - 38.0 - 26.0)
+    if ch < 120.0 { bind ch = 120.0 }
+    nd_prep(cx, cy, cw, ch)
+    nd_interact()
+
+    px_rrect(cx, cy, cw, ch, 8.0, nd_k_canvas())
+    u_clip(cx + 1.0, cy + 1.0, cw - 2.0, ch - 2.0)
+    nd_grid(cx, cy, cw, ch)
+    bind n = st_get("nd_n", 0.0)
+    if n > 0.5 {
+        nd_base_wires()
+        bind nm = st_get("nd_nm", 0.0)
+        bind f = 0.0
+        while f < nm {
+            nd_node_draw(2.0, 0.0, f)
+            bind f = f + 1.0
+        }
+        nd_node_draw(3.0, 0.0, 0.0)
+        bind t = 0.0
+        while t < n {
+            bind nf = daw_fx_count(t)
+            bind f = 0.0
+            while f < nf {
+                nd_node_draw(1.0, t, f)
+                bind f = f + 1.0
+            }
+            nd_node_draw(0.0, t, 0.0)
+            bind t = t + 1.0
+        }
+        nd_routes_draw()
+        # rubber band while linking
+        if st_get("nd_mode", 0.0) > 2.5 {
+            bind lf = st_get("nd_lf", 0.0 - 1.0)
+            bind p = nd_tp(lf, 0.0)
+            bind hk = st_get("nd_hk", "")
+            bind col = nd_k_audio()
+            if hk == "aux" { bind col = nd_k_send() }
+            if hk == "sc" { bind col = nd_k_scr() }
+            nd_wire(list_get(p, 0.0), list_get(p, 1.0), u_mx(), u_my(), col, 0.95, 1.0)
+        }
+        nd_inspector()
+    } else {
+        g_text_c(cx + cw * 0.5, cy + ch * 0.5 - 22.0, 14.0, C_TEXT, "No tracks yet")
+        g_text_c(cx + cw * 0.5, cy + ch * 0.5 + 2.0, 12.0, C_TEXT_DIM, "Add a track from the Mixer and its signal routing appears here.")
+        g_text_c(cx + cw * 0.5, cy + ch * 0.5 + 20.0, 12.0, C_TEXT_DIM, "Drag from an output port to another track to create sends and sidechains.")
+    }
+    u_unclip()
+    px_rrect_outline(cx, cy, cw, ch, 8.0, c_rgb(48.0, 52.0, 60.0))
+    g_text(cx + 2.0, cy + ch + 8.0, 11.0, C_TEXT_DIM, "Drag from a node's output port to another track's input port to create a send; drop on the yellow port for a sidechain. Middle-drag pans, Ctrl+wheel zooms.")
+}

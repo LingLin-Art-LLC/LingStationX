@@ -1,0 +1,266 @@
+# ━━━ automation.ling — automation lanes under each track in the arranger ━━━
+
+fn auto_lane_h() { return 64.0 }
+
+# extra pixels an expanded track adds under its main row
+fn arr_extra(t) {
+    if st_get("auto_open:" + num_str(t), 0.0) < 0.5 { return 0.0 }
+    return (len(daw_auto_lanes(t)) + 1.0) * 64.0
+}
+
+# cumulative y offsets of every track's main row
+fn arr_build_rows(n, row_h) {
+    st_lclear("rowy")
+    bind y = 0.0
+    bind t = 0.0
+    while t < n {
+        st_lpush("rowy", y)
+        bind y = y + row_h + arr_extra(t)
+        bind t = t + 1.0
+    }
+    st_set("rowy_total", y)
+    return y
+}
+
+# main row containing y (relative to the top of the scrolled content), or -1
+fn arr_row_at(yrel, n, row_h) {
+    bind t = 0.0
+    while t < n {
+        bind ry = st_lget("rowy", t)
+        if yrel >= ry && yrel < ry + row_h { return t }
+        bind t = t + 1.0
+    }
+    return 0.0 - 1.0
+}
+# track whose block (row + lanes) contains y
+fn arr_block_at(yrel, n, row_h) {
+    bind t = n - 1.0
+    while t >= 0.0 {
+        if yrel >= st_lget("rowy", t) { return t }
+        bind t = t - 1.0
+    }
+    return 0.0
+}
+
+# ── value <-> 0..1 lane position ─────────────────────────────────────────────
+fn auto_norm(param, v) {
+    if param == "vol" { return clampf(v / 1.5, 0.0, 1.0) }
+    if param == "pan" { return clampf((v + 1.0) * 0.5, 0.0, 1.0) }
+    return clampf(v, 0.0, 1.0)
+}
+fn auto_denorm(param, x) {
+    if param == "vol" { return x * 1.5 }
+    if param == "pan" { return x * 2.0 - 1.0 }
+    return x
+}
+fn auto_label(t, param) {
+    if param == "vol" { return "Level" }
+    if param == "pan" { return "Pan" }
+    if str_starts_with(param, "fx") {
+        bind parts = str_split(str_slice(param, 2.0, str_len(param)), ".")
+        if len(parts) > 1.5 {
+            bind fi = to_number(list_get(parts, 0))
+            bind pi = to_number(list_get(parts, 1))
+            bind fps = daw_fx_params(t, fi)
+            if pi * 2.0 < len(fps) { return daw_fx_name(t, fi) + " " + list_get(fps, pi * 2.0) }
+        }
+        return "FX " + str_slice(param, 2.0, str_len(param))
+    }
+    return param
+}
+
+# chevron in the track tile toggles the lanes
+fn auto_toggle(t) {
+    bind k = "auto_open:" + num_str(t)
+    st_set(k, 1.0 - st_get(k, 0.0))
+}
+
+# popup items to add a lane for the track in ctx_arg
+fn autoparam_items(t) {
+    bind items = ["Level|ap:vol||", "Pan|ap:pan||", "-"]
+    bind ps = daw_inst_params(t)
+    bind i = 0.0
+    while i < len(ps) {
+        bind nm = list_get(ps, i)
+        bind items = list_push(items, nm + "|ap:" + nm + "||")
+        bind i = i + 2.0
+    }
+    bind nfx = daw_fx_count(t)
+    if nfx > 0.5 { bind items = list_push(items, "-") }
+    bind f = 0.0
+    while f < nfx {
+        bind fps = daw_fx_params(t, f)
+        bind p = 0.0
+        while p < len(fps) / 2.0 {
+            bind items = list_push(items, daw_fx_name(t, f) + " " + list_get(fps, p * 2.0) + "|ap:fx" + num_str(f) + "." + num_str(p) + "||")
+            bind p = p + 1.0
+        }
+        bind f = f + 1.0
+    }
+    return items
+}
+
+# ── drawing + editing one lane inside the canvas ─────────────────────────────
+# (gx, gw) = canvas x-range, y0 = lane top, h = lane height
+fn auto_lane_draw(t, li, param, gx, gw, y0, h, ax, bw, col) {
+    bind alt = li % 2.0 > 0.5
+    g_rect(gx, y0, gw, h - 1.0, sel(alt, 395270.0, 526603.0))
+    g_rect(gx, y0 + h - 1.0, gw, 1.0, C_HDR_LINE)
+    # horizontal guide lines at 25/50/75 %
+    bind q = 1.0
+    while q < 4.0 {
+        g_rect_a(gx, y0 + 4.0 + (h - 12.0) * q / 4.0, gw, 1.0, C_GRID_MIN, 0.9)
+        bind q = q + 1.0
+    }
+    # beat grid
+    bind step = grid_step(bw)
+    bind b = floor(ax / step) * step
+    bind lim = ax + gw / bw + step
+    while b < lim {
+        bind lx = gx + (b - ax) * bw
+        if lx >= gx { g_rect_a(lx, y0, 1.0, h - 1.0, sel(b % 4.0 < 0.001, C_GRID_MAJ, C_GRID_MIN), 0.8) }
+        bind b = b + step
+    }
+    bind pts = daw_auto_points(t, li)
+    bind np = len(pts) / 2.0
+    bind top = y0 + 4.0
+    bind ph = h - 12.0
+    bind lc = c_mix(col, 16777215.0, 0.45)
+    # envelope polyline (extends flat to both edges)
+    bind prevx = gx
+    bind prevy = 0.0
+    if np > 0.5 {
+        bind prevy = top + ph * (1.0 - auto_norm(param, list_get(pts, 1.0)))
+        bind first_x = gx + (list_get(pts, 0.0) - ax) * bw
+        if first_x > gx { g_line(gx, prevy, first_x, prevy, lc) }
+        bind prevx = first_x
+        bind i = 1.0
+        while i < np {
+            bind px = gx + (list_get(pts, i * 2.0) - ax) * bw
+            bind py = top + ph * (1.0 - auto_norm(param, list_get(pts, i * 2.0 + 1.0)))
+            g_line(prevx, prevy, px, py, lc)
+            bind prevx = px
+            bind prevy = py
+            bind i = i + 1.0
+        }
+        if prevx < gx + gw { g_line(prevx, prevy, gx + gw, prevy, lc) }
+    } else {
+        g_text(gx + 10.0, y0 + h * 0.5 - 6.0, 11.0, C_TEXT_DIM, "Click to add automation points for " + auto_label(t, param))
+    }
+    # points + hover
+    bind mx = u_mx()
+    bind my = u_my()
+    bind near = 0.0 - 1.0
+    bind i = 0.0
+    while i < np {
+        bind px = gx + (list_get(pts, i * 2.0) - ax) * bw
+        bind py = top + ph * (1.0 - auto_norm(param, list_get(pts, i * 2.0 + 1.0)))
+        if px > gx - 6.0 && px < gx + gw + 6.0 {
+            bind isnear = abs(mx - px) < 7.0 && abs(my - py) < 7.0 && u_hot(gx, y0, gw, h)
+            if isnear { bind near = i }
+            g_rect(px - 3.0, py - 3.0, 7.0, 7.0, sel(isnear || st_get("auto_drag_i", 0.0 - 1.0) == i && u_active() == "autolane", 16777215.0, lc))
+        }
+        bind i = i + 1.0
+    }
+    bind hot = u_hot(gx, y0, gw, h - 1.0)
+    bind key = "autolane" + num_str(t) + "_" + num_str(li)
+    # right-click deletes the nearest point
+    if hot && u_rpressed() && near >= 0.0 {
+        daw_undo_push()
+        daw_auto_set_points(t, li, auto_without(pts, near))
+    }
+    if hot && u_pressed() && u_active() == "" {
+        daw_undo_push()
+        u_set_active("autolane")
+        st_set("auto_key", key)
+        if near >= 0.0 {
+            st_set("auto_drag_i", near)
+        } else {
+            bind nb = max(0.0, snap_to(ax + (mx - gx) / bw))
+            bind nv = auto_denorm(param, clampf(1.0 - (my - top) / ph, 0.0, 1.0))
+            bind pts2 = auto_with(pts, nb, nv)
+            daw_auto_set_points(t, li, pts2)
+            st_set("auto_drag_i", auto_index_of(pts2, nb))
+        }
+    }
+    if u_active() == "autolane" && st_get("auto_key", "") == key && u_down() {
+        bind di = st_get("auto_drag_i", 0.0 - 1.0)
+        if di >= 0.0 {
+            bind nb = max(0.0, snap_to(ax + (mx - gx) / bw))
+            bind nv = auto_denorm(param, clampf(1.0 - (my - top) / ph, 0.0, 1.0))
+            bind pts3 = auto_without(daw_auto_points(t, li), di)
+            bind pts3 = auto_with(pts3, nb, nv)
+            daw_auto_set_points(t, li, pts3)
+            st_set("auto_drag_i", auto_index_of(pts3, nb))
+            g_text(min(mx + 12.0, gx + gw - 90.0), max(y0 + 2.0, my - 16.0), 11.0, C_TEXT_STRONG, fmt2(nv) + " @ " + fmt2(nb + 1.0))
+        }
+    }
+    if u_released() { st_set("auto_drag_i", 0.0 - 1.0) }
+    # playhead
+    bind phx = gx + (daw_position() - ax) * bw
+    if phx >= gx && phx < gx + gw { g_rect(phx, y0, 2.0, h - 1.0, C_PLAYHEAD) }
+}
+
+fn auto_without(pts, idx) {
+    bind out = []
+    bind n = len(pts) / 2.0
+    bind i = 0.0
+    while i < n {
+        if i != idx {
+            bind out = list_push(out, list_get(pts, i * 2.0))
+            bind out = list_push(out, list_get(pts, i * 2.0 + 1.0))
+        }
+        bind i = i + 1.0
+    }
+    return out
+}
+fn auto_with(pts, beat, val) {
+    bind out = []
+    bind n = len(pts) / 2.0
+    bind placed = false
+    bind i = 0.0
+    while i < n {
+        bind b = list_get(pts, i * 2.0)
+        if !placed && b > beat {
+            bind out = list_push(out, beat)
+            bind out = list_push(out, val)
+            bind placed = true
+        }
+        bind out = list_push(out, b)
+        bind out = list_push(out, list_get(pts, i * 2.0 + 1.0))
+        bind i = i + 1.0
+    }
+    if !placed {
+        bind out = list_push(out, beat)
+        bind out = list_push(out, val)
+    }
+    return out
+}
+fn auto_index_of(pts, beat) {
+    bind n = len(pts) / 2.0
+    bind i = 0.0
+    while i < n {
+        if abs(list_get(pts, i * 2.0) - beat) < 0.0001 { return i }
+        bind i = i + 1.0
+    }
+    return 0.0 - 1.0
+}
+
+# lane header (left shelf) for lane li
+fn auto_header(t, li, param, x, y, w, h, col) {
+    g_rect(x, y, w, h - 1.0, sel(li % 2.0 > 0.5, 395270.0, 526603.0))
+    g_rect(x, y + h - 1.0, w, 1.0, C_HDR_LINE)
+    g_rect(x + 8.0, y + 4.0, 3.0, h - 10.0, col)
+    g_text_fit(x + 16.0, y + 6.0, w - 42.0, 11.0, C_TEXT, auto_label(t, param))
+    g_text(x + 16.0, y + 22.0, 9.0, C_TEXT_DIM, "automation")
+    if u_icon_button("adel" + num_str(t) + "_" + num_str(li), x + w - 24.0, y + 4.0, 18.0, 18.0, "x", 8.0, C_TEXT_DIM, false) {
+        daw_undo_push()
+        daw_auto_lane_remove(t, li)
+    }
+}
+fn auto_add_header(t, x, y, w, h, col) {
+    g_rect(x, y, w, h - 1.0, 526603.0)
+    if u_chip("aadd" + num_str(t), x + 12.0, y + 18.0, w - 32.0, 22.0, "+ Automation lane", false, col) {
+        ctx_open("autoparam", num_str(t), x + 20.0, y + 30.0)
+    }
+}

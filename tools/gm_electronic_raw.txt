@@ -1,0 +1,1108 @@
+[0]
+name = "EDM Grand"
+type = synth
+wave=0.67 detune=0.12 sub=0.15 cutoff=0.8772 filt_env=0 fenv_attack=0.02236
+fenv_decay=0.2582 fenv_sustain=0 attack=0.03162 decay=0.8165 sustain=0 release=0.1936
+key_track=0.5 vel_cut=0.5 add=0.8 partials=0.7333 rolloff=0.3 click=0.3
+fx Reverb mix=0.2 size=0.6 damp=0.4
+fx Chorus mix=0.2 rate=0.2 depth=0.5
+
+[1]
+name = "House Piano"
+type = synth
+wave=0.67 detune=0.2 sub=0.9 cutoff=0.8385 filt_env=0.5 fenv_attack=0.02236
+fenv_decay=0.3873 fenv_sustain=0.2 attack=0.04472 decay=0.3873 sustain=0.1 release=0.1732
+key_track=0.4 add=0.3 partials=0.3333 click=0.3
+fx Reverb mix=0.2 size=0.6 damp=0.4
+fx Delay time=0.375 feedback=0.25 mix=0.15
+
+[2]
+name = "Deep Rhodes"
+type = synth
+fm=1 fm_ratio=0.1429 fm_index=0.2 fm_env=0.85 wave=0 add=0
+sub=0.1 click=0.12 cutoff=0.8934 attack=0.03873 decay=0.8944 sustain=0.02
+release=0.2739 key_track=0.4 vel_cut=0.5 lfo_amp=0.3 lfo_rate=0.325
+fx Chorus mix=0.5 rate=0.15 depth=0.5
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[3]
+name = "Dub Keys"
+type = synth
+wave=1 detune=0.2 sub=0.9 cutoff=0.6802 filt_env=0.5 fenv_attack=0.02236
+fenv_decay=0.2236 fenv_sustain=0 attack=0.03162 decay=0.3416 sustain=0 release=0.1936
+key_track=0.5 vel_cut=0.5
+fx Delay time=0.375 feedback=0.5 mix=0.35
+fx Reverb mix=0.25 size=0.6 damp=0.4
+
+[4]
+name = "DX E-Piano"
+type = synth
+fm=1 fm_ratio=0.1429 fm_index=0.3 fm_env=0.85 wave=0 add=0
+sub=0.1 click=0.12 cutoff=0.8934 attack=0.03873 decay=0.8563 sustain=0.02
+release=0.2739 key_track=0.4 vel_cut=0.5 lfo_amp=0.2 lfo_rate=0.3667
+fx Chorus mix=0.45 rate=0.15 depth=0.5
+fx Reverb mix=0.15 size=0.6 damp=0.4
+
+[5]
+name = "Glass E-Piano"
+type = synth
+fm=1 fm_ratio=0.7143 fm_index=0.42 fm_env=0.85 wave=0 add=0.3
+sub=0.1 click=0.12 cutoff=0.8934 attack=0.03873 decay=0.8165 sustain=0.02
+release=0.2739 key_track=0.4 vel_cut=0.5 partials=0.2
+fx Chorus mix=0.5 rate=0.2 depth=0.5
+fx Reverb mix=0.25 size=0.7 damp=0.4
+
+[6]
+name = "Pluck Harp"
+type = synth
+wave=0.67 detune=0.1 sub=0.9 cutoff=0.8772 filt_env=0.3 fenv_attack=0.02236
+fenv_decay=0.3162 fenv_sustain=0 attack=0.03162 decay=0.483 sustain=0 release=0.1936
+key_track=0.5 vel_cut=0.5 string=0.4 str_decay=0.3963 str_bright=0.9
+fx Delay time=0.375 feedback=0.35 mix=0.2
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[7]
+name = "Funk Clav"
+type = synth
+string=0.9 str_decay=0.2515 str_bright=1 str_pos=0.15 click=0.5 sub=0.3
+wave=0.85 pulse=0.25 cutoff=0.6297 filt_env=0.5 fenv_attack=0.02236 fenv_decay=0.216
+fenv_sustain=0 key_track=0.4 vel_cut=0.7 attack=0.02236 decay=0.5774 sustain=1
+release=0.1118
+fx Drive amount=0.2 mix=0.5
+
+[8]
+name = "Crystal Bell"
+type = synth
+fm=0.8 fm_ratio=1 fm_index=0.18 fm_env=1 add=0.6 partials=0.2
+inharm=0.6 sub=0 click=0.12 cutoff=0.9657 attack=0.02236 decay=0.7746
+sustain=0 release=0.3873
+fx Delay time=0.25 feedback=0.4 mix=0.25
+fx Reverb mix=0.3 size=0.7 damp=0.4
+
+[9]
+name = "Ice Glock"
+type = synth
+add=1 partials=0.2 rolloff=0.3 inharm=0.95 damp=0.5 click=0.12
+cutoff=0.9838 attack=0.02236 decay=0.6583 sustain=0 release=0.3536
+fx Delay time=0.25 feedback=0.4 mix=0.3
+fx Reverb mix=0.3 size=0.7 damp=0.4
+
+[10]
+name = "Lo-Fi Box"
+type = synth
+add=1 partials=0.1333 rolloff=0.3 inharm=0.7 damp=0.4 click=0.1
+cutoff=0.7868 attack=0.02236 decay=0.5774 sustain=0 release=0.3162
+fx Drive amount=0.15 mix=0.4
+fx Reverb mix=0.25 size=0.6 damp=0.4
+
+[11]
+name = "Dub Vibes"
+type = synth
+fm=0.8 fm_ratio=0.4286 fm_index=0.12 fm_env=1 add=0.6 partials=0.2
+inharm=0.6 sub=0 click=0.12 cutoff=0.9657 attack=0.02236 decay=1
+sustain=0 release=0.3873 lfo_amp=0.55 lfo_rate=0.325
+fx Delay time=0.375 feedback=0.55 mix=0.35
+fx Reverb mix=0.3 size=0.7 damp=0.4
+
+[12]
+name = "Synth Marimba"
+type = synth
+wave=0 detune=0.1 sub=0.9 cutoff=0.6605 filt_env=0.6 fenv_attack=0.02236
+fenv_decay=0.2 fenv_sustain=0 attack=0.03162 decay=0.4082 sustain=0 release=0.1936
+key_track=0.5 vel_cut=0.5
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[13]
+name = "Tech Xylo"
+type = synth
+wave=0.33 detune=0 sub=0.9 cutoff=0.8772 filt_env=0.4 fenv_attack=0.02236
+fenv_decay=0.1633 fenv_sustain=0 attack=0.03162 decay=0.2708 sustain=0 release=0.1936
+key_track=0.5 vel_cut=0.5
+fx Delay time=0.25 feedback=0.3 mix=0.15
+fx Reverb mix=0.15 size=0.6 damp=0.4
+
+[14]
+name = "Industrial Bell"
+type = synth
+fm=0.8 fm_ratio=0.8571 fm_index=0.5 fm_env=1 add=0.6 partials=0.2
+inharm=0.9 sub=0 click=0.12 cutoff=0.9657 attack=0.02236 decay=1
+sustain=0 release=0.3873
+fx Drive amount=0.2 mix=0.4
+fx Delay time=0.5 feedback=0.45 mix=0.3
+fx Reverb mix=0.4 size=0.8 damp=0.4
+
+[15]
+name = "Electro Dulcimer"
+type = synth
+wave=0.67 detune=0.7 sub=0.9 cutoff=0.8385 filt_env=0.3 fenv_attack=0.02236
+fenv_decay=0.2582 fenv_sustain=0 attack=0.03162 decay=0.5774 sustain=0 release=0.1936
+key_track=0.5 vel_cut=0.5 string=0.6 str_decay=0.3963
+fx Chorus mix=0.4 rate=0.2 depth=0.5
+fx Delay time=0.375 feedback=0.4 mix=0.25
+fx Reverb mix=0.25 size=0.6 damp=0.4
+
+[16]
+name = "M1 House Organ"
+type = synth
+add=1 partials=0.5333 rolloff=0.15 sub=0 cutoff=0.9451 click=0.35
+attack=0.03162 decay=0.3162 sustain=0.6 release=0.1118
+fx Chorus mix=0.4 rate=0.2 depth=0.5
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[17]
+name = "Italo Organ"
+type = synth
+add=1 partials=0.3333 rolloff=0.15 sub=0.25 cutoff=0.7082 click=0.45
+attack=0.04472 decay=0.1826 sustain=1 release=0.1118 wave=0 filt_env=0.6
+fenv_attack=0.02236 fenv_decay=0.2708 fenv_sustain=0.35
+fx Chorus mix=0.45 rate=0.2 depth=0.5
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[18]
+name = "Grind Organ"
+type = synth
+add=1 partials=1 rolloff=0.05 sub=0 cutoff=0.9451 click=0.2
+attack=0.04472 decay=0.1826 sustain=1 release=0.1118
+fx Drive amount=0.5 mix=0.7
+fx Chorus mix=0.4 rate=0.25 depth=0.5
+
+[19]
+name = "Trance Choir Organ"
+type = synth
+add=1 partials=1 rolloff=0.2 sub=0 cutoff=0.9451 click=0.05
+attack=0.2 decay=0.1826 sustain=1 release=0.3536
+fx Chorus mix=0.5 rate=0.2 depth=0.5
+fx Reverb mix=0.5 size=0.85 damp=0.5
+
+[20]
+name = "Reed Synth"
+type = synth
+sub=0.5 wave=0.95 pulse=0.3 detune=0.4 cutoff=0.76 attack=0.1225
+sustain=1 release=0.1581 breath=0.04 lfo_pitch=0.1 vib_delay=0.5164 lfo_rate=0.45
+fx Chorus mix=0.3 rate=0.2 depth=0.5
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[21]
+name = "Detuned Reed"
+type = synth
+sub=0.5 wave=0.9 pulse=0.3 detune=0.85 cutoff=0.7319 attack=0.1225
+sustain=1 release=0.1581 breath=0.04 lfo_pitch=0.1 vib_delay=0.5164 lfo_rate=0.45
+fx Chorus mix=0.55 rate=0.3 depth=0.5
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[22]
+name = "Sync Reed"
+type = synth
+sub=0.5 wave=0.8 pulse=0.3 detune=0.3 cutoff=0.7082 attack=0.1225
+sustain=1 release=0.1581 breath=0.1 lfo_pitch=0.1 vib_delay=0.5164 lfo_rate=0.45
+formant=0.3 vowel=0.3
+fx Chorus mix=0.3 rate=0.2 depth=0.5
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[23]
+name = "Lo-Fi Accordion"
+type = synth
+sub=0.5 wave=0.95 pulse=0.3 detune=0.7 cutoff=0.7446 attack=0.1225
+sustain=1 release=0.1581 breath=0.04 lfo_pitch=0.1 vib_delay=0.5164 lfo_rate=0.45
+fx Drive amount=0.15 mix=0.4
+fx Chorus mix=0.5 rate=0.2 depth=0.5
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[24]
+name = "Pluck Nylon"
+type = synth
+wave=0.5 detune=0.1 sub=0.9 cutoff=0.7706 filt_env=0.4 fenv_attack=0.02236
+fenv_decay=0.2582 fenv_sustain=0 attack=0.03162 decay=0.5164 sustain=0 release=0.1936
+key_track=0.5 vel_cut=0.5 string=0.5 str_decay=0.3497
+fx Reverb mix=0.25 size=0.6 damp=0.4
+fx Chorus mix=0.2 rate=0.2 depth=0.5
+
+[25]
+name = "Electro Steel"
+type = synth
+wave=0.67 detune=0.2 sub=0.9 cutoff=0.8385 filt_env=0.4 fenv_attack=0.02236
+fenv_decay=0.2582 fenv_sustain=0 attack=0.03162 decay=0.5477 sustain=0 release=0.1936
+key_track=0.5 vel_cut=0.5 string=0.7 str_decay=0.3963 str_bright=0.9
+fx Chorus mix=0.3 rate=0.2 depth=0.5
+fx Delay time=0.375 feedback=0.3 mix=0.2
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[26]
+name = "Funk Pluck"
+type = synth
+wave=0.85 detune=0.15 sub=0.9 cutoff=0.6739 filt_env=0.7 fenv_attack=0.02236
+fenv_decay=0.2 fenv_sustain=0 attack=0.03162 decay=0.3416 sustain=0 release=0.1936
+key_track=0.5 vel_cut=0.5
+fx Delay time=0.25 feedback=0.3 mix=0.15
+fx Reverb mix=0.12 size=0.6 damp=0.4
+
+[27]
+name = "Chorus Pluck"
+type = synth
+wave=0.67 detune=0.5 sub=0.9 cutoff=0.7868 filt_env=0.4 fenv_attack=0.02236
+fenv_decay=0.2582 fenv_sustain=0 attack=0.03162 decay=0.483 sustain=0 release=0.1936
+key_track=0.5 vel_cut=0.5
+fx Chorus mix=0.6 rate=0.25 depth=0.6
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[28]
+name = "Muted Pluck"
+type = synth
+wave=0.67 detune=0.2 sub=0.9 cutoff=0.6016 filt_env=0.6 fenv_attack=0.02236
+fenv_decay=0.1528 fenv_sustain=0 attack=0.03162 decay=0.2309 sustain=0 release=0.1936
+key_track=0.5 vel_cut=0.5
+fx Reverb mix=0.1 size=0.6 damp=0.4
+
+[29]
+name = "Overdrive Pluck"
+type = synth
+wave=0.85 detune=0.3 sub=0.9 cutoff=0.7319 filt_env=0.5 fenv_attack=0.02236
+fenv_decay=0.2582 fenv_sustain=0 attack=0.03162 decay=0.4472 sustain=0 release=0.1936
+key_track=0.5 vel_cut=0.5
+fx Drive amount=0.6 mix=0.8
+fx Reverb mix=0.15 size=0.6 damp=0.4
+
+[30]
+name = "Distortion Saw"
+type = synth
+wave=0.67 detune=0.3 sub=0.9 cutoff=0.7446 attack=0.07071 decay=0.2582
+sustain=1 release=0.1936 lfo_pitch=0.12 vib_delay=0.5164 lfo_rate=0.45 key_track=0.5
+fx Drive amount=0.9 mix=0.9
+fx Delay time=0.3 feedback=0.3 mix=0.2
+
+[31]
+name = "Harmonic Bell"
+type = synth
+fm=0.8 fm_ratio=1 fm_index=0.2 fm_env=1 add=0.6 partials=0.2
+inharm=0.6 sub=0 click=0.12 cutoff=0.9657 attack=0.02236 decay=0.7071
+sustain=0 release=0.3873
+fx Chorus mix=0.3 rate=0.2 depth=0.5
+fx Reverb mix=0.35 size=0.7 damp=0.4
+
+[32]
+name = "Deep Sub"
+type = synth
+sub=1 wave=0 cutoff=0.5673 attack=0.04472 decay=0.3162 sustain=1
+release=0.1581 key_track=0
+fx Drive amount=0.1 mix=0.3
+
+[33]
+# Ling Growl patch - edit freely; load from the Parameters tab
+name = "Wobble Bass"
+type = growl
+pos=0.150 detn=0.300 sub=0.600 cut=0.200 res=0.450 drv=0.450 l1_len=0.200 l1_int=1.000
+l1_loop=1.000 l1_trig=0.000 l1_p0=0.000 l1_p1=0.125 l1_p2=0.500 l1_p3=0.875 l1_p4=1.000
+l1_p5=0.875 l1_p6=0.500 l1_p7=0.125 l1_p8=0.000 l1_p9=0.125 l1_p10=0.500 l1_p11=0.875
+l1_p12=1.000 l1_p13=0.875 l1_p14=0.500 l1_p15=0.125 l3_len=0.600 l3_int=0.000
+l3_loop=1.000 l3_trig=0.000 l3_p0=0.000 l3_p1=0.000 l3_p2=0.000 l3_p3=0.000 l3_p4=0.500
+l3_p5=0.500 l3_p6=0.000 l3_p7=0.000 l3_p8=0.000 l3_p9=0.000 l3_p10=1.000 l3_p11=1.000
+l3_p12=0.500 l3_p13=0.500 l3_p14=0.500 l3_p15=0.500 m_l1c=1.000 m_l3r=1.000 m_whlc=0.750
+
+[34]
+name = "Techno Pluck Bass"
+type = synth
+sub=0.6 wave=0.67 cutoff=0.5231 reso=0.35 filt_env=0.6 fenv_attack=0.02236
+fenv_decay=0.2236 fenv_sustain=0.1 attack=0.03162 decay=0.2887 sustain=0.3 release=0.1414
+fx Drive amount=0.3 mix=0.6
+
+[35]
+# Ling Growl patch - edit freely; load from the Parameters tab
+name = "Reese Bass"
+type = growl
+detn=0.650 cut=0.320 res=0.250 drv=0.250 glid=0.350 wide=0.500 l1_len=1.000 l1_int=1.000
+l1_loop=1.000 l1_trig=0.000 l1_p0=0.000 l1_p1=0.062 l1_p2=0.125 l1_p3=0.312 l1_p4=0.500
+l1_p5=0.688 l1_p6=0.875 l1_p7=0.938 l1_p8=1.000 l1_p9=0.938 l1_p10=0.875 l1_p11=0.688
+l1_p12=0.500 l1_p13=0.312 l1_p14=0.125 l1_p15=0.062 l2_len=0.800 l2_int=1.000
+l2_loop=1.000 l2_trig=0.000 l2_p0=0.000 l2_p1=0.062 l2_p2=0.125 l2_p3=0.312 l2_p4=0.500
+l2_p5=0.688 l2_p6=0.875 l2_p7=0.938 l2_p8=1.000 l2_p9=0.938 l2_p10=0.875 l2_p11=0.688
+l2_p12=0.500 l2_p13=0.312 l2_p14=0.125 l2_p15=0.062 m_l1c=0.750 m_l2n=0.750 m_l2w=0.625
+m_whlc=0.875
+
+[36]
+# Ling Growl patch - edit freely; load from the Parameters tab
+name = "Neuro Bass"
+type = growl
+table=1.000 pos=0.500 b_wave=0.667 b_rat=0.429 b_fm=0.450 sub=0.600 ftype=0.250
+cut=0.450 res=0.550 shaper=0.500 drv=0.500 l1_len=0.600 l1_int=0.000 l1_loop=1.000
+l1_trig=0.000 l1_p0=0.250 l1_p1=0.875 l1_p2=0.125 l1_p3=0.625 l1_p4=1.000 l1_p5=0.375
+l1_p6=0.750 l1_p7=0.000 l1_p8=0.500 l1_p9=1.000 l1_p10=0.250 l1_p11=0.750 l1_p12=0.125
+l1_p13=0.875 l1_p14=0.500 l1_p15=0.375 l2_len=0.400 l2_int=0.500 l2_loop=1.000
+l2_trig=0.000 l2_p0=1.000 l2_p1=0.750 l2_p2=0.500 l2_p3=0.250 l2_p4=1.000 l2_p5=0.750
+l2_p6=0.500 l2_p7=0.250 l2_p8=1.000 l2_p9=0.750 l2_p10=0.500 l2_p11=0.250 l2_p12=1.000
+l2_p13=0.750 l2_p14=0.500 l2_p15=0.250 l3_len=0.600 l3_int=0.000 l3_loop=1.000
+l3_trig=0.000 l3_p0=1.000 l3_p1=1.000 l3_p2=1.000 l3_p3=1.000 l3_p4=0.000 l3_p5=0.000
+l3_p6=0.000 l3_p7=0.000 l3_p8=1.000 l3_p9=1.000 l3_p10=1.000 l3_p11=1.000 l3_p12=0.000
+l3_p13=0.000 l3_p14=0.000 l3_p15=0.000 m_l1c=0.875 m_l1w=0.875 m_l2f=0.875 m_l3q=0.750
+m_whld=0.750
+
+[37]
+# Ling Growl patch - edit freely; load from the Parameters tab
+name = "Growl Bass"
+type = growl
+table=0.333 pos=0.300 detn=0.150 b_fm=0.300 sub=0.550 ftype=0.250 cut=0.500 res=0.400
+shaper=0.500 drv=0.350 l1_len=0.400 l1_int=0.500 l1_loop=1.000 l1_trig=0.000 l1_p0=0.000
+l1_p1=0.250 l1_p2=0.500 l1_p3=0.750 l1_p4=0.000 l1_p5=0.250 l1_p6=0.500 l1_p7=0.750
+l1_p8=0.000 l1_p9=0.250 l1_p10=0.500 l1_p11=0.750 l1_p12=0.000 l1_p13=0.250 l1_p14=0.500
+l1_p15=0.750 l2_len=0.600 l2_int=1.000 l2_loop=1.000 l2_trig=0.000 l2_p0=0.000
+l2_p1=0.062 l2_p2=0.125 l2_p3=0.312 l2_p4=0.500 l2_p5=0.688 l2_p6=0.875 l2_p7=0.938
+l2_p8=1.000 l2_p9=0.938 l2_p10=0.875 l2_p11=0.688 l2_p12=0.500 l2_p13=0.312 l2_p14=0.125
+l2_p15=0.062 m_l1w=1.000 m_l1f=0.875 m_l2c=0.875 m_whld=0.750
+
+[38]
+name = "Acid Bass"
+type = synth
+sub=0.2 wave=0.67 cutoff=0.4844 reso=0.8 filt_env=0.85 fenv_attack=0.02236
+fenv_decay=0.2582 fenv_sustain=0 attack=0.03162 decay=0.3416 sustain=0.4 release=0.1414
+key_track=0.3
+fx Drive amount=0.4 mix=0.5
+fx Delay time=0.375 feedback=0.35 mix=0.2
+
+[39]
+# Ling Growl patch - edit freely; load from the Parameters tab
+name = "Dub Stab Bass"
+type = growl
+pos=0.100 detn=0.350 stack=0.750 sub=0.200 cut=0.300 res=0.300 drv=0.200 amp_a=0.000
+amp_d=0.320 amp_s=0.150 amp_r=0.250 env_d=0.300 glid=0.000 wide=0.700 dely=0.350
+verb=0.300 m_envc=0.875 m_velc=0.750 m_whlc=0.750
+
+[40]
+name = "Electro Violin"
+type = synth
+wave=0.67 detune=0.3 sub=0.9 cutoff=0.7928 attack=0.1732 decay=0.2582
+sustain=1 release=0.1936 lfo_pitch=0.3 vib_delay=0.5164 lfo_rate=0.45 key_track=0.5
+fx Chorus mix=0.4 rate=0.2 depth=0.5
+fx Reverb mix=0.3 size=0.6 damp=0.4
+
+[41]
+name = "Synth Viola"
+type = synth
+wave=0.67 detune=0.4 sub=0.9 cutoff=0.7446 attack=0.1871 decay=0.2582
+sustain=1 release=0.1936 lfo_pitch=0.25 vib_delay=0.5164 lfo_rate=0.45 key_track=0.5
+fx Chorus mix=0.4 rate=0.2 depth=0.5
+fx Reverb mix=0.3 size=0.6 damp=0.4
+
+[42]
+name = "Warm Cello Pad"
+type = synth
+wave=0.67 detune=0.5 sub=0.9 cutoff=0.6976 attack=0.2739 decay=0.4082
+sustain=1 release=0.3536 lfo_rate=0.01667 lfo_cut=0.15 key_track=0.4
+fx Chorus mix=0.4 rate=0.2 depth=0.5
+fx Reverb mix=0.3 size=0.7 damp=0.4
+
+[43]
+name = "Sub Strings"
+type = synth
+wave=0.5 detune=0.4 sub=0.6 cutoff=0.6116 attack=0.3162 decay=0.4082
+sustain=1 release=0.3162 lfo_rate=0.01667 lfo_cut=0.15 key_track=0.4
+fx Reverb mix=0.25 size=0.6 damp=0.4
+
+[44]
+name = "Pulse Tremolo"
+type = synth
+wave=0.95 detune=0.6 sub=0.9 cutoff=0.7706 attack=0.3162 decay=0.4082
+sustain=1 release=0.3162 lfo_rate=0.6583 lfo_cut=0.15 key_track=0.4 lfo_amp=0.7
+fx Chorus mix=0.4 rate=0.2 depth=0.5
+fx Reverb mix=0.3 size=0.6 damp=0.4
+
+[45]
+name = "Pizz Pluck"
+type = synth
+wave=0.33 detune=0.2 sub=0.9 cutoff=0.7319 filt_env=0.5 fenv_attack=0.02236
+fenv_decay=0.1826 fenv_sustain=0 attack=0.03162 decay=0.2887 sustain=0 release=0.1936
+key_track=0.5 vel_cut=0.5
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[46]
+name = "Digital Harp"
+type = synth
+wave=0.5 detune=0.1 sub=0.9 cutoff=0.8591 filt_env=0.3 fenv_attack=0.02236
+fenv_decay=0.4082 fenv_sustain=0 attack=0.03162 decay=0.6325 sustain=0 release=0.1936
+key_track=0.5 vel_cut=0.5 string=0.6 str_decay=0.4343
+fx Delay time=0.375 feedback=0.4 mix=0.2
+fx Reverb mix=0.3 size=0.7 damp=0.4
+
+[47]
+name = "808 Tom"
+type = synth
+sub=1 wave=0 pitch_env=0.75 pitch_time=0.3317 cutoff=0.6016 attack=0.02236
+decay=0.4082 sustain=0 release=0.2236
+fx Reverb mix=0.1 size=0.6 damp=0.4
+
+[48]
+name = "Supersaw Ensemble"
+type = synth
+wave=0.67 detune=1 sub=0.9 cutoff=0.8271 attack=0.3536 decay=0.4082
+sustain=1 release=0.4472 lfo_rate=0.01667 lfo_cut=0.15 key_track=0.4
+fx Chorus mix=0.6 rate=0.25 depth=0.7
+fx Reverb mix=0.3 size=0.7 damp=0.4
+
+[49]
+name = "Slow Strings Pad"
+type = synth
+wave=0.67 detune=0.6 sub=0.9 cutoff=0.7319 attack=0.7071 decay=0.4082
+sustain=1 release=0.6124 lfo_rate=0.01667 lfo_cut=0.15 key_track=0.4
+fx Chorus mix=0.5 rate=0.2 depth=0.5
+fx Reverb mix=0.35 size=0.75 damp=0.4
+
+[50]
+name = "Analog Strings"
+type = synth
+wave=0.67 detune=0.7 sub=0.9 cutoff=0.7706 attack=0.3873 decay=0.4082
+sustain=1 release=0.4743 lfo_rate=0.01667 lfo_cut=0.15 key_track=0.4
+fx Chorus mix=0.7 rate=0.2 depth=0.7
+fx Reverb mix=0.25 size=0.6 damp=0.4
+
+[51]
+name = "Poly Pad Strings"
+type = synth
+wave=0.9 detune=0.9 sub=0.9 cutoff=0.7446 attack=0.5 decay=0.4082
+sustain=1 release=0.5477 lfo_rate=0.01667 lfo_cut=0.15 key_track=0.4 pulse=0.4
+fx Chorus mix=0.5 rate=0.2 depth=0.5
+fx Reverb mix=0.35 size=0.75 damp=0.4
+
+[52]
+name = "Vocoder Aah"
+type = synth
+wave=0.95 detune=0.5 sub=0.9 cutoff=0.7525 attack=0.3536 decay=0.4082
+sustain=1 release=0.4183 lfo_rate=0.01667 lfo_cut=0.15 key_track=0.4 formant=0.8
+vowel=0.15 breath=0.05
+fx Chorus mix=0.4 rate=0.2 depth=0.5
+fx Reverb mix=0.35 size=0.7 damp=0.4
+
+[53]
+name = "Ooh Pad"
+type = synth
+wave=0.5 detune=0.4 sub=0.9 cutoff=0.6862 attack=0.4183 decay=0.4082
+sustain=1 release=0.4472 lfo_rate=0.01667 lfo_cut=0.15 key_track=0.4 formant=0.7
+vowel=0.5
+fx Chorus mix=0.4 rate=0.2 depth=0.5
+fx Reverb mix=0.4 size=0.75 damp=0.4
+
+[54]
+# Ling Growl patch - edit freely; load from the Parameters tab
+name = "Vowel Voice"
+type = growl
+pos=0.600 ftype=1.000 cut=0.500 res=0.500 vow=0.080 drv=0.500 glid=0.200 l1_len=0.400
+l1_int=1.000 l1_loop=1.000 l1_trig=1.000 l1_p0=0.000 l1_p1=0.150 l1_p2=0.400 l1_p3=0.750
+l1_p4=1.000 l1_p5=1.000 l1_p6=0.900 l1_p7=0.700 l1_p8=0.450 l1_p9=0.250 l1_p10=0.100
+l1_p11=0.000 l1_p12=0.000 l1_p13=0.000 l1_p14=0.000 l1_p15=0.000 m_l1v=1.000 m_l1c=0.625
+m_envd=0.750 m_whlv=0.875
+
+[55]
+name = "EDM Hit"
+type = synth
+sub=0.5 wave=0.67 detune=1 noise=0.3 cutoff=0.8015 filt_env=0.5
+fenv_attack=0.02236 fenv_decay=0.3162 fenv_sustain=0.1 attack=0.02236 decay=0.3416 sustain=0
+release=0.2236
+fx Drive amount=0.3 mix=0.5
+fx Reverb mix=0.35 size=0.7 damp=0.4
+
+[56]
+name = "EDM Brass Stab"
+type = synth
+wave=0.67 detune=0.7 sub=0.9 cutoff=0.7706 filt_env=0.5 fenv_attack=0.02236
+fenv_decay=0.2887 fenv_sustain=0.2 attack=0.04472 decay=0.2887 sustain=0.1 release=0.1732
+key_track=0.4
+fx Delay time=0.375 feedback=0.3 mix=0.2
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[57]
+name = "Fat Brass"
+type = synth
+wave=0.67 detune=0.6 sub=0.9 cutoff=0.7082 filt_env=0.5 fenv_attack=0.02236
+fenv_decay=0.3162 fenv_sustain=0.2 attack=0.1225 decay=0.4082 sustain=0.7 release=0.1732
+key_track=0.4
+fx Delay time=0.375 feedback=0.3 mix=0.2
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[58]
+name = "Sub Brass"
+type = synth
+wave=0.67 detune=0.4 sub=0.7 cutoff=0.6297 filt_env=0.5 fenv_attack=0.02236
+fenv_decay=0.4082 fenv_sustain=0.2 attack=0.1225 decay=0.4082 sustain=0.8 release=0.1732
+key_track=0.4
+fx Delay time=0.375 feedback=0.3 mix=0.2
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[59]
+name = "Pluck Brass"
+type = synth
+wave=0.85 detune=0.4 sub=0.9 cutoff=0.7319 filt_env=0.5 fenv_attack=0.02236
+fenv_decay=0.2449 fenv_sustain=0.2 attack=0.04472 decay=0.2449 sustain=0.1 release=0.1732
+key_track=0.4
+fx Delay time=0.375 feedback=0.3 mix=0.2
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[60]
+name = "Warm Brass Pad"
+type = synth
+wave=0.67 detune=0.5 sub=0.9 cutoff=0.6976 attack=0.2449 decay=0.4082
+sustain=1 release=0.3162 lfo_rate=0.01667 lfo_cut=0.15 key_track=0.4 filt_env=0.3
+fenv_attack=0.2236 fenv_decay=0.3162 fenv_sustain=0.7
+fx Chorus mix=0.3 rate=0.2 depth=0.5
+fx Reverb mix=0.25 size=0.6 damp=0.4
+
+[61]
+name = "Supersaw Brass"
+type = synth
+wave=0.67 detune=1 sub=0.9 cutoff=0.8015 filt_env=0.5 fenv_attack=0.02236
+fenv_decay=0.3651 fenv_sustain=0.2 attack=0.07071 decay=0.3416 sustain=0.4 release=0.1732
+key_track=0.4
+fx Delay time=0.375 feedback=0.3 mix=0.2
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[62]
+name = "Jump Brass"
+type = synth
+wave=0.9 detune=0.6 sub=0.9 cutoff=0.76 filt_env=0.5 fenv_attack=0.02236
+fenv_decay=0.2708 fenv_sustain=0.2 attack=0.04472 decay=0.2708 sustain=0.1 release=0.1732
+key_track=0.4 pulse=0.4
+fx Delay time=0.375 feedback=0.3 mix=0.2
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[63]
+name = "Analog Brass"
+type = synth
+wave=0.67 detune=0.4 sub=0.9 cutoff=0.7182 filt_env=0.5 fenv_attack=0.02236
+fenv_decay=0.3416 fenv_sustain=0.2 attack=0.1414 decay=0.4472 sustain=0.6 release=0.1732
+key_track=0.4
+fx Delay time=0.375 feedback=0.3 mix=0.2
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[64]
+name = "Sync Lead Soprano"
+type = synth
+wave=0.8 detune=0.2 sub=0.9 cutoff=0.8385 attack=0.07071 decay=0.2582
+sustain=1 release=0.1936 lfo_pitch=0.3 vib_delay=0.5164 lfo_rate=0.45 key_track=0.5
+fx Delay time=0.375 feedback=0.3 mix=0.2
+fx Reverb mix=0.15 size=0.6 damp=0.4
+
+[65]
+name = "Reed Lead Alto"
+type = synth
+sub=0.5 wave=0.95 pulse=0.3 detune=0.3 cutoff=0.7446 attack=0.1225
+sustain=1 release=0.1581 breath=0.04 lfo_pitch=0.1 vib_delay=0.5164 lfo_rate=0.45
+formant=0.2 vowel=0.4
+fx Chorus mix=0.3 rate=0.2 depth=0.5
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[66]
+name = "Reed Lead Tenor"
+type = synth
+sub=0.5 wave=0.95 pulse=0.3 detune=0.3 cutoff=0.7082 attack=0.1225
+sustain=1 release=0.1581 breath=0.04 lfo_pitch=0.1 vib_delay=0.5164 lfo_rate=0.45
+formant=0.2 vowel=0.3
+fx Chorus mix=0.3 rate=0.2 depth=0.5
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[67]
+name = "Reed Bass Bari"
+type = synth
+sub=0.8 wave=0.95 pulse=0.3 detune=0.3 cutoff=0.6297 attack=0.1225
+sustain=1 release=0.1581 breath=0.04 lfo_pitch=0.1 vib_delay=0.5164 lfo_rate=0.45
+fx Chorus mix=0.3 rate=0.2 depth=0.5
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[68]
+name = "Nasal Synth"
+type = synth
+sub=0.5 wave=0.8 pulse=0.3 detune=0.2 cutoff=0.7706 attack=0.1225
+sustain=1 release=0.1581 breath=0.04 lfo_pitch=0.1 vib_delay=0.5164 lfo_rate=0.45
+formant=0.5 vowel=0.6
+fx Chorus mix=0.3 rate=0.2 depth=0.5
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[69]
+name = "Formant Lead"
+type = synth
+wave=0.67 detune=0.2 sub=0.9 cutoff=0.7706 attack=0.07071 decay=0.2582
+sustain=1 release=0.1936 lfo_pitch=0.12 vib_delay=0.5164 lfo_rate=0.45 key_track=0.5
+formant=0.6 vowel=0.45
+fx Delay time=0.3 feedback=0.35 mix=0.25
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[70]
+name = "Hollow Bass"
+type = synth
+sub=0.8 wave=1 pulse=0.3 detune=0.1 cutoff=0.6016 attack=0.1225
+sustain=1 release=0.1581 breath=0.04 lfo_pitch=0.1 vib_delay=0.5164 lfo_rate=0.45
+fx Chorus mix=0.3 rate=0.2 depth=0.5
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[71]
+name = "Square Reed"
+type = synth
+sub=0.5 wave=1 pulse=0.3 detune=0.2 cutoff=0.7182 attack=0.1225
+sustain=1 release=0.1581 breath=0.04 lfo_pitch=0.1 vib_delay=0.5164 lfo_rate=0.45
+fx Chorus mix=0.3 rate=0.2 depth=0.5
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[72]
+name = "Piccolo Pluck"
+type = synth
+wave=0.33 detune=0.05 sub=0.9 cutoff=0.9214 filt_env=0.2 fenv_attack=0.02236
+fenv_decay=0.2582 fenv_sustain=0 attack=0.03162 decay=0.3162 sustain=0 release=0.1936
+key_track=0.5 vel_cut=0.5
+fx Delay time=0.25 feedback=0.3 mix=0.2
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[73]
+name = "Pure Sine Lead"
+type = synth
+sub=1 wave=0 cutoff=0.9214 attack=0.1225 decay=0.2582 sustain=1
+release=0.2236 lfo_pitch=0.15 vib_delay=0.5164 lfo_rate=0.45
+fx Delay time=0.375 feedback=0.3 mix=0.2
+fx Reverb mix=0.25 size=0.6 damp=0.4
+
+[74]
+name = "Triangle Whistle"
+type = synth
+sub=0.9 wave=0.33 cutoff=0.8772 attack=0.1581 decay=0.2582 sustain=1
+release=0.2236 breath=0.1 lfo_pitch=0.15 vib_delay=0.5164 lfo_rate=0.45
+fx Reverb mix=0.25 size=0.6 damp=0.4
+
+[75]
+name = "Breath Synth"
+type = synth
+sub=0.4 wave=0 breath=0.5 cutoff=0.8148 attack=0.2 sustain=1
+release=0.2739 lfo_pitch=0.1 vib_delay=0.5774
+fx Reverb mix=0.3 size=0.7 damp=0.4
+
+[76]
+name = "Air Tone"
+type = synth
+sub=0.8 wave=0 noise=0.2 cutoff=0.7868 attack=0.2236 sustain=1
+release=0.2739 breath=0.3
+fx Reverb mix=0.3 size=0.6 damp=0.4
+
+[77]
+name = "Breath Lead"
+type = synth
+sub=0.5 wave=0.33 breath=0.4 cutoff=0.7868 attack=0.1732 sustain=1
+release=0.25 lfo_pitch=0.2 vib_delay=0.5164 lfo_rate=0.4083
+fx Delay time=0.375 feedback=0.3 mix=0.2
+fx Reverb mix=0.3 size=0.6 damp=0.4
+
+[78]
+name = "Sine Whistle"
+type = synth
+sub=1 wave=0 cutoff=0.9558 attack=0.1581 decay=0.2582 sustain=1
+release=0.2236 lfo_pitch=0.35 vib_delay=0.5774 lfo_rate=0.4917
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[79]
+name = "Soft Sine"
+type = synth
+sub=1 wave=0 cutoff=0.8591 attack=0.1414 decay=0.2582 sustain=1
+release=0.25
+fx Reverb mix=0.3 size=0.7 damp=0.4
+
+[80]
+name = "Square Lead"
+type = synth
+wave=1 detune=0.3 sub=0.9 cutoff=0.7928 attack=0.07071 decay=0.2582
+sustain=1 release=0.1936 lfo_pitch=0.12 vib_delay=0.5164 lfo_rate=0.45 key_track=0.5
+fx Delay time=0.3 feedback=0.35 mix=0.25
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[81]
+name = "Supersaw Lead"
+type = synth
+wave=0.67 detune=1 sub=0.9 cutoff=0.8492 attack=0.05 decay=0.2582
+sustain=1 release=0.1936 lfo_pitch=0.12 vib_delay=0.5164 lfo_rate=0.45 key_track=0.5
+fx Chorus mix=0.4 rate=0.2 depth=0.5
+fx Delay time=0.375 feedback=0.35 mix=0.25
+fx Reverb mix=0.25 size=0.6 damp=0.4
+
+[82]
+name = "Pluck Arp Lead"
+type = synth
+wave=0.67 detune=0.5 sub=0.9 cutoff=0.7706 filt_env=0.6 fenv_attack=0.02236
+fenv_decay=0.2 fenv_sustain=0 attack=0.03162 decay=0.3162 sustain=0 release=0.1936
+key_track=0.5 vel_cut=0.5
+fx Delay time=0.375 feedback=0.4 mix=0.3
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[83]
+# Ling Growl patch - edit freely; load from the Parameters tab
+name = "Laser Lead"
+type = growl
+table=1.000 pos=0.300 detn=0.100 sub=0.000 cut=0.450 res=0.550 shaper=1.000 drv=0.300
+amp_a=0.000 amp_d=0.350 amp_s=0.000 glid=0.000 dely=0.350 verb=0.200 l1_len=0.000
+l1_int=1.000 l1_loop=0.000 l1_trig=0.000 l1_p0=1.000 l1_p1=0.750 l1_p2=0.562 l1_p3=0.438
+l1_p4=0.312 l1_p5=0.250 l1_p6=0.188 l1_p7=0.125 l1_p8=0.125 l1_p9=0.062 l1_p10=0.062
+l1_p11=0.062 l1_p12=0.000 l1_p13=0.000 l1_p14=0.000 l1_p15=0.000 m_l1p=1.000 m_l1c=0.875
+m_velc=0.625
+
+[84]
+# Ling Growl patch - edit freely; load from the Parameters tab
+name = "Growl Lead"
+type = growl
+table=0.333 pos=0.300 detn=0.150 b_fm=0.300 sub=0.550 ftype=0.250 cut=0.500 res=0.400
+shaper=0.500 drv=0.350 l1_len=0.400 l1_int=0.500 l1_loop=1.000 l1_trig=0.000 l1_p0=0.000
+l1_p1=0.250 l1_p2=0.500 l1_p3=0.750 l1_p4=0.000 l1_p5=0.250 l1_p6=0.500 l1_p7=0.750
+l1_p8=0.000 l1_p9=0.250 l1_p10=0.500 l1_p11=0.750 l1_p12=0.000 l1_p13=0.250 l1_p14=0.500
+l1_p15=0.750 l2_len=0.600 l2_int=1.000 l2_loop=1.000 l2_trig=0.000 l2_p0=0.000
+l2_p1=0.062 l2_p2=0.125 l2_p3=0.312 l2_p4=0.500 l2_p5=0.688 l2_p6=0.875 l2_p7=0.938
+l2_p8=1.000 l2_p9=0.938 l2_p10=0.875 l2_p11=0.688 l2_p12=0.500 l2_p13=0.312 l2_p14=0.125
+l2_p15=0.062 m_l1w=1.000 m_l1f=0.875 m_l2c=0.875 m_whld=0.750
+
+[85]
+# Ling Growl patch - edit freely; load from the Parameters tab
+name = "Vowel Lead"
+type = growl
+pos=0.600 ftype=1.000 cut=0.500 res=0.500 vow=0.080 drv=0.500 glid=0.200 l1_len=0.400
+l1_int=1.000 l1_loop=1.000 l1_trig=1.000 l1_p0=0.000 l1_p1=0.150 l1_p2=0.400 l1_p3=0.750
+l1_p4=1.000 l1_p5=1.000 l1_p6=0.900 l1_p7=0.700 l1_p8=0.450 l1_p9=0.250 l1_p10=0.100
+l1_p11=0.000 l1_p12=0.000 l1_p13=0.000 l1_p14=0.000 l1_p15=0.000 m_l1v=1.000 m_l1c=0.625
+m_envd=0.750 m_whlv=0.875
+
+[86]
+name = "Fifths Saw Lead"
+type = synth
+wave=0.67 detune=0.5 sub=0.9 cutoff=0.8148 attack=0.07071 decay=0.2582
+sustain=1 release=0.1936 lfo_pitch=0.12 vib_delay=0.5164 lfo_rate=0.45 key_track=0.5
+fx Chorus mix=0.3 rate=0.2 depth=0.5
+fx Delay time=0.375 feedback=0.3 mix=0.2
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[87]
+# Ling Growl patch - edit freely; load from the Parameters tab
+name = "Reese Lead"
+type = growl
+detn=0.650 cut=0.320 res=0.250 drv=0.250 glid=0.350 wide=0.500 l1_len=1.000 l1_int=1.000
+l1_loop=1.000 l1_trig=0.000 l1_p0=0.000 l1_p1=0.062 l1_p2=0.125 l1_p3=0.312 l1_p4=0.500
+l1_p5=0.688 l1_p6=0.875 l1_p7=0.938 l1_p8=1.000 l1_p9=0.938 l1_p10=0.875 l1_p11=0.688
+l1_p12=0.500 l1_p13=0.312 l1_p14=0.125 l1_p15=0.062 l2_len=0.800 l2_int=1.000
+l2_loop=1.000 l2_trig=0.000 l2_p0=0.000 l2_p1=0.062 l2_p2=0.125 l2_p3=0.312 l2_p4=0.500
+l2_p5=0.688 l2_p6=0.875 l2_p7=0.938 l2_p8=1.000 l2_p9=0.938 l2_p10=0.875 l2_p11=0.688
+l2_p12=0.500 l2_p13=0.312 l2_p14=0.125 l2_p15=0.062 m_l1c=0.750 m_l2n=0.750 m_l2w=0.625
+m_whlc=0.875
+
+[88]
+name = "Ambient FM Pad"
+type = synth
+fm=0.7 fm_ratio=0.4286 fm_index=0.25 fm_env=0.3 wave=0 sub=0.1
+cutoff=0.8385 attack=0.7746 decay=0.4082 sustain=1 release=0.7071 lfo_rate=0.0125
+lfo_cut=0.2
+fx Chorus mix=0.5 rate=0.15 depth=0.5
+fx Reverb mix=0.5 size=0.85 damp=0.4
+
+[89]
+name = "Warm Saw Pad"
+type = synth
+wave=0.67 detune=0.5 sub=0.9 cutoff=0.7082 attack=0.6325 decay=0.4082
+sustain=1 release=0.6124 lfo_rate=0.01667 lfo_cut=0.15 key_track=0.4
+fx Chorus mix=0.5 rate=0.2 depth=0.5
+fx Reverb mix=0.35 size=0.75 damp=0.4
+
+[90]
+name = "Supersaw Pad"
+type = synth
+wave=0.67 detune=1 sub=0.9 cutoff=0.8015 attack=0.5 decay=0.4082
+sustain=1 release=0.5701 lfo_rate=0.01667 lfo_cut=0.15 key_track=0.4
+fx Chorus mix=0.7 rate=0.2 depth=0.8
+fx Reverb mix=0.4 size=0.8 damp=0.4
+
+[91]
+name = "Vox Pad"
+type = synth
+wave=0.5 detune=0.4 sub=0.9 cutoff=0.7182 attack=0.5916 decay=0.4082
+sustain=1 release=0.5477 lfo_rate=0.01667 lfo_cut=0.15 key_track=0.4 formant=0.7
+vowel=0.3
+fx Chorus mix=0.4 rate=0.2 depth=0.5
+fx Reverb mix=0.5 size=0.8 damp=0.4
+
+[92]
+name = "Glass Pad"
+type = synth
+fm=0.6 fm_ratio=0.7143 fm_index=0.3 fm_env=0.2 add=0.5 partials=0.3333
+rolloff=0.3 sub=0 cutoff=0.9081 attack=0.6708 decay=0.4082 sustain=1
+release=0.6708 lfo_rate=0.008333
+fx Chorus mix=0.4 rate=0.2 depth=0.5
+fx Reverb mix=0.5 size=0.85 damp=0.4
+
+[93]
+name = "Dark Metal Pad"
+type = synth
+fm=0.8 fm_ratio=0.8571 fm_index=0.45 fm_env=0.3 add=0.4 partials=0.2667
+inharm=0.7 sub=0.4 cutoff=0.6802 attack=0.7071 decay=0.4082 sustain=1
+release=0.6708 lfo_rate=0.008333 lfo_cut=0.3
+fx Chorus mix=0.3 rate=0.2 depth=0.5
+fx Reverb mix=0.45 size=0.85 damp=0.4
+
+[94]
+name = "Trance Halo"
+type = synth
+wave=0.67 detune=0.9 sub=0.9 cutoff=0.8271 attack=0.6708 decay=0.4082
+sustain=1 release=0.6708 lfo_rate=0.01667 lfo_cut=0.15 key_track=0.4 formant=0.4
+vowel=0.2
+fx Chorus mix=0.6 rate=0.2 depth=0.7
+fx Delay time=0.375 feedback=0.45 mix=0.3
+fx Reverb mix=0.5 size=0.85 damp=0.4
+
+[95]
+name = "Filter Sweep Pad"
+type = synth
+wave=0.67 detune=0.7 sub=0.9 cutoff=0.6459 attack=0.7071 decay=0.4082
+sustain=1 release=0.6124 lfo_rate=0.004167 lfo_cut=0.9 key_track=0.4 filt_env=0.5
+fenv_attack=0.866 fenv_decay=0.5774 fenv_sustain=0.5
+fx Chorus mix=0.5 rate=0.2 depth=0.5
+fx Reverb mix=0.4 size=0.8 damp=0.4
+
+[96]
+name = "Rain Hiss"
+type = synth
+sub=0.4 wave=0 noise=1 filt_mode=1 cutoff=0.8148 attack=0.5
+sustain=1 release=0.6124 lfo_rate=0.01667 lfo_cut=0.2
+fx Reverb mix=0.4 size=0.8 damp=0.4
+
+[97]
+name = "Dub Drone"
+type = synth
+sub=1 wave=0.5 detune=0.6 cutoff=0.5231 attack=0.866 sustain=1
+release=0.7071 lfo_rate=0 lfo_cut=0.5
+fx Delay time=0.5 feedback=0.6 mix=0.4
+fx Reverb mix=0.5 size=0.85 damp=0.4
+
+[98]
+name = "Crystal Arp"
+type = synth
+fm=0.8 fm_ratio=1 fm_index=0.3 fm_env=1 add=0.6 partials=0.2
+inharm=0.6 sub=0 click=0.12 cutoff=0.9657 attack=0.02236 decay=0.6831
+sustain=0 release=0.3873
+fx Delay time=0.1875 feedback=0.5 mix=0.35
+fx Reverb mix=0.35 size=0.75 damp=0.4
+
+[99]
+name = "Warm Atmos"
+type = synth
+wave=0.5 detune=0.5 sub=0.9 cutoff=0.6605 attack=0.866 decay=0.4082
+sustain=1 release=0.7906 lfo_rate=0.01667 lfo_cut=0.15 key_track=0.4
+fx Chorus mix=0.4 rate=0.2 depth=0.5
+fx Reverb mix=0.6 size=0.9 damp=0.4
+
+[100]
+name = "Bright Sweep"
+type = synth
+wave=0.67 detune=0.8 sub=0.9 cutoff=0.8772 attack=0.7746 decay=0.4082
+sustain=1 release=0.7071 lfo_rate=0.008333 lfo_cut=0.6 key_track=0.4
+fx Chorus mix=0.5 rate=0.2 depth=0.5
+fx Reverb mix=0.45 size=0.85 damp=0.4
+
+[101]
+name = "Dark Wobble Pad"
+type = synth
+sub=0.8 wave=0.67 detune=0.8 cutoff=0.505 reso=0.4 attack=0.6325
+sustain=1 release=0.6124 lfo_rate=0.1583 lfo_cut=0.7
+fx Drive amount=0.3 mix=0.5
+fx Reverb mix=0.4 size=0.8 damp=0.4
+
+[102]
+name = "Echo Pluck"
+type = synth
+wave=0.67 detune=0.3 sub=0.9 cutoff=0.7525 filt_env=0.5 fenv_attack=0.02236
+fenv_decay=0.2582 fenv_sustain=0 attack=0.03162 decay=0.3651 sustain=0 release=0.1936
+key_track=0.5 vel_cut=0.5
+fx Delay time=0.375 feedback=0.7 mix=0.5
+fx Reverb mix=0.3 size=0.8 damp=0.4
+
+[103]
+name = "Sci-Fi FM"
+type = synth
+fm=1 fm_ratio=0.2857 fm_index=0.55 fm_env=0.5 wave=0 sub=0
+cutoff=0.8772 attack=0.4472 decay=0.3651 sustain=0.8 release=0.4472 lfo_pitch=0.5
+lfo_rate=0.03333
+fx Delay time=0.375 feedback=0.5 mix=0.3
+fx Reverb mix=0.4 size=0.8 damp=0.4
+
+[104]
+name = "Electro Sitar"
+type = synth
+string=1 str_decay=0.3743 str_bright=1 str_pos=0.2 click=0.4 sub=0.1
+wave=0.8 cutoff=0.7706 filt_env=0.4 fenv_attack=0.02236 fenv_decay=0.3162 fenv_sustain=0.2
+formant=0.2 vowel=0.5 attack=0.02236 decay=0.6325 sustain=0.8 release=0.2236
+fx Chorus mix=0.4 rate=0.2 depth=0.5
+fx Reverb mix=0.25 size=0.6 damp=0.4
+
+[105]
+name = "Tech Banjo"
+type = synth
+wave=0.67 detune=0.2 sub=0.9 cutoff=0.7446 filt_env=0.7 fenv_attack=0.02236
+fenv_decay=0.1826 fenv_sustain=0 attack=0.03162 decay=0.3162 sustain=0 release=0.1936
+key_track=0.5 vel_cut=0.5 string=0.5 str_decay=0.2049
+fx Reverb mix=0.15 size=0.6 damp=0.4
+
+[106]
+name = "Pizz Shamisen"
+type = synth
+wave=0.85 detune=0.1 sub=0.9 cutoff=0.7082 filt_env=0.6 fenv_attack=0.02236
+fenv_decay=0.1826 fenv_sustain=0 attack=0.03162 decay=0.3162 sustain=0 release=0.1936
+key_track=0.5 vel_cut=0.5 string=0.6 str_decay=0.2515
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[107]
+name = "Digital Koto"
+type = synth
+wave=0.5 detune=0.1 sub=0.9 cutoff=0.8271 filt_env=0.4 fenv_attack=0.02236
+fenv_decay=0.2582 fenv_sustain=0 attack=0.03162 decay=0.5477 sustain=0 release=0.1936
+key_track=0.5 vel_cut=0.5 string=0.7 str_decay=0.4162
+fx Delay time=0.375 feedback=0.3 mix=0.2
+fx Reverb mix=0.25 size=0.6 damp=0.4
+
+[108]
+name = "Kalimba FM"
+type = synth
+fm=0.8 fm_ratio=1 fm_index=0.15 fm_env=1 add=0.6 partials=0.1333
+inharm=0.6 sub=0 click=0.12 cutoff=0.9657 attack=0.02236 decay=0.6325
+sustain=0 release=0.3873
+fx Reverb mix=0.25 size=0.6 damp=0.4
+
+[109]
+name = "Drone Reed"
+type = synth
+sub=0.9 wave=0.95 pulse=0.3 detune=0.8 cutoff=0.6976 attack=0.1225
+sustain=1 release=0.1581 breath=0.04 lfo_pitch=0.1 vib_delay=0.5164 lfo_rate=0.45
+fx Chorus mix=0.4 rate=0.2 depth=0.5
+fx Reverb mix=0.25 size=0.6 damp=0.4
+
+[110]
+name = "Fiddle Lead"
+type = synth
+wave=0.67 detune=0.3 sub=0.9 cutoff=0.7706 attack=0.1581 decay=0.2582
+sustain=1 release=0.1936 lfo_pitch=0.3 vib_delay=0.5164 lfo_rate=0.45 key_track=0.5
+fx Delay time=0.3 feedback=0.35 mix=0.25
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[111]
+name = "Nasal Lead"
+type = synth
+wave=0.8 detune=0.2 sub=0.9 cutoff=0.7706 attack=0.07071 decay=0.2582
+sustain=1 release=0.1936 lfo_pitch=0.12 vib_delay=0.5164 lfo_rate=0.45 key_track=0.5
+formant=0.7 vowel=0.15
+fx Delay time=0.3 feedback=0.35 mix=0.25
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[112]
+name = "Hat Bell"
+type = synth
+fm=0.8 fm_ratio=0.8571 fm_index=0.5 fm_env=1 add=0.6 partials=0.2
+inharm=1 sub=0 click=0.12 cutoff=0.9657 attack=0.02236 decay=0.5164
+sustain=0 release=0.3873
+fx Reverb mix=0.3 size=0.6 damp=0.4
+
+[113]
+name = "Metal Click"
+type = synth
+fm=0.9 fm_ratio=0.6429 fm_index=0.4 fm_env=1 add=0.6 partials=0.1333
+inharm=0.6 sub=0 click=0.4 cutoff=0.9451 attack=0.02236 decay=0.2887
+sustain=0 release=0.1936
+fx Reverb mix=0.15 size=0.6 damp=0.4
+
+[114]
+name = "Synth Steel"
+type = synth
+wave=0.5 detune=0.1 sub=0.9 cutoff=0.8148 filt_env=0.3 fenv_attack=0.02236
+fenv_decay=0.2582 fenv_sustain=0 attack=0.03162 decay=0.5477 sustain=0 release=0.1936
+key_track=0.5 vel_cut=0.5
+fx Delay time=0.375 feedback=0.35 mix=0.2
+fx Reverb mix=0.3 size=0.7 damp=0.4
+
+[115]
+name = "Click Block"
+type = synth
+sub=1 wave=0 click=0.8 pitch_env=0.75 pitch_time=0.1633 cutoff=0.7319
+reso=0.2 attack=0.02236 decay=0.1414 sustain=0 release=0.1
+fx Reverb mix=0.1 size=0.6 damp=0.4
+
+[116]
+name = "808 Boom"
+type = synth
+sub=1 wave=0 click=0.3 pitch_env=1 pitch_time=0.4933 cutoff=0.505
+attack=0.02236 decay=0.6325 sustain=0 release=0.3162 key_track=0
+fx Drive amount=0.2 mix=0.4
+
+[117]
+name = "Synth Tom"
+type = synth
+sub=1 wave=0 noise=0.1 click=0.3 pitch_env=0.75 pitch_time=0.4
+cutoff=0.6802 attack=0.02236 decay=0.3651 sustain=0 release=0.2236
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[118]
+name = "Electro Tom"
+type = synth
+sub=1 wave=0 click=0.3 pitch_env=1 pitch_time=0.4 cutoff=0.8148
+attack=0.02236 decay=0.3416 sustain=0 release=0.1936
+fx Reverb mix=0.15 size=0.6 damp=0.4
+
+[119]
+# Ling Growl patch - edit freely; load from the Parameters tab
+name = "Riser"
+type = growl
+pos=0.500 detn=0.500 stack=0.250 sub=0.000 nois=0.500 cut=0.200 res=0.500 amp_r=0.300
+glid=0.000 wide=0.500 verb=0.500 l1_len=0.200 l1_int=1.000 l1_loop=1.000 l1_trig=0.000
+l1_p0=0.000 l1_p1=0.500 l1_p2=1.000 l1_p3=0.500 l1_p4=0.000 l1_p5=0.500 l1_p6=1.000
+l1_p7=0.500 l1_p8=0.000 l1_p9=0.500 l1_p10=1.000 l1_p11=0.500 l1_p12=0.000 l1_p13=0.500
+l1_p14=1.000 l1_p15=0.500 l2_len=1.000 l2_int=0.500 l2_loop=0.000 l2_trig=0.000
+l2_p0=0.000 l2_p1=0.067 l2_p2=0.133 l2_p3=0.200 l2_p4=0.267 l2_p5=0.333 l2_p6=0.400
+l2_p7=0.467 l2_p8=0.533 l2_p9=0.600 l2_p10=0.667 l2_p11=0.733 l2_p12=0.800 l2_p13=0.867
+l2_p14=0.933 l2_p15=1.000 m_l1a=0.125 m_l2p=0.875 m_l2c=1.000 m_l2r=1.000
+
+[120]
+name = "Zap Click"
+type = synth
+sub=0 wave=0.67 noise=0.5 click=1 pitch_env=1 pitch_time=0.2449
+cutoff=0.8772 attack=0.02236 decay=0.1633 sustain=0 release=0.1
+fx Reverb mix=0.1 size=0.6 damp=0.4
+
+[121]
+name = "White Air"
+type = synth
+sub=0.4 wave=0 noise=1 filt_mode=1 cutoff=0.8772 attack=0.3873
+sustain=1 release=0.3536
+fx Reverb mix=0.4 size=0.8 damp=0.4
+
+[122]
+name = "Noise Wash"
+type = synth
+sub=0.4 wave=0 noise=1 filt_mode=0 cutoff=0.6016 attack=0.7071
+sustain=1 release=0.6124 lfo_rate=0.004167 lfo_cut=0.8
+fx Reverb mix=0.5 size=0.85 damp=0.4
+
+[123]
+name = "Sine Chirp"
+type = synth
+sub=1 wave=0 pitch_env=0.75 pitch_time=0.3055 lfo_pitch=1 lfo_rate=0.7417
+cutoff=0.9838 attack=0.07071 decay=0.2 sustain=0 release=0.1118
+fx Delay time=0.25 feedback=0.4 mix=0.25
+fx Reverb mix=0.2 size=0.6 damp=0.4
+
+[124]
+name = "Ring Tone"
+type = synth
+sub=1 wave=0.95 fm=0.6 fm_ratio=0.1429 fm_index=0.2 fm_env=0
+lfo_amp=0.9 lfo_rate=0.9917 cutoff=0.7868 attack=0.05 sustain=1 release=0.1118
+
+[125]
+name = "Noise Chop"
+type = synth
+sub=0.5 wave=0 noise=1 cutoff=0.5231 lfo_amp=1 lfo_rate=0.575
+attack=0.3162 sustain=1 release=0.2739
+fx Reverb mix=0.3 size=0.6 damp=0.4
+
+[126]
+name = "Noise Burst"
+type = synth
+sub=1 wave=0 noise=1 filt_mode=1 cutoff=0.6802 lfo_amp=0.8
+lfo_rate=0.9083 attack=0.2739 sustain=1 release=0.3162
+fx Reverb mix=0.4 size=0.7 damp=0.4
+
+[127]
+name = "Laser Shot"
+type = synth
+sub=0.8 wave=0.67 noise=0.6 click=1 pitch_env=1 pitch_time=0.3559
+cutoff=0.7082 filt_env=0.5 fenv_attack=0.02236 fenv_decay=0.2582 fenv_sustain=0 attack=0.02236
+decay=0.2887 sustain=0 release=0.2236
+fx Delay time=0.25 feedback=0.4 mix=0.3
+fx Reverb mix=0.35 size=0.7 damp=0.4

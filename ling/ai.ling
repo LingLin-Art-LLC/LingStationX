@@ -1,0 +1,379 @@
+# AI instrumentation: ling-ai's in-process Qwen3 (GGUF, candle) picks a plugin and patch for every part of an imported
+# MIDI / FL Studio project. The model runs inside this program through the llm_* builtins; nothing is sent anywhere.
+# State: ai_state 0 idle, 1 about to load the model, 2 generating, ai_msg status text, ai_job, ai_handle (-1 = not loaded).
+
+fn ai_enabled() { return daw_ai_available() }
+
+# the model files: the saved choice, else the usual places
+fn ai_gguf() {
+    bind saved = st_get("ai_gguf", "")
+    if saved != "" && file_exists(saved) { return saved }
+    bind cands = ["assets/models/Qwen3-1.7B-Q8_0.gguf", "assets/models/Qwen3-0.6B-Q8_0.gguf", "assets/models/Qwen3-4B-Q4_K_M.gguf"]
+    bind i = 0.0
+    while i < len(cands) {
+        if file_exists(list_get(cands, i)) { return list_get(cands, i) }
+        bind i = i + 1.0
+    }
+    return ""
+}
+
+fn ai_tokenizer(gguf) {
+    bind saved = st_get("ai_tok", "")
+    if saved != "" && file_exists(saved) { return saved }
+    return fs_join(fs_parent(gguf), "tokenizer.json")
+}
+
+# load the model once per session; returns the handle or -1
+fn ai_load() {
+    if st_get("ai_handle", 0.0 - 1.0) >= 0.0 { return st_get("ai_handle", 0.0 - 1.0) }
+    bind g = ai_gguf()
+    if g == "" {
+        st_set("ai_msg", "No Qwen3 model found - choose a .gguf in Settings > AI")
+        return 0.0 - 1.0
+    }
+    bind tk = ai_tokenizer(g)
+    if !file_exists(tk) {
+        st_set("ai_msg", "No tokenizer.json next to the model - choose one in Settings > AI")
+        return 0.0 - 1.0
+    }
+    bind h = llm_load(g, tk, st_get("ai_dev", 0.0))
+    if h < 0.0 {
+        st_set("ai_msg", "Could not load " + path_base(g) + " (see the console for the reason; try another GPU number in Settings > AI)")
+        return 0.0 - 1.0
+    }
+    st_set("ai_handle", h)
+    return h
+}
+
+# the GenreBrain's first question: what kind of music is it?
+fn ai_genre_system() {
+    return "You are a music producer who knows every genre. Read the description of a song's parts and name its genre, choosing only from the genres you are given. Answer with one JSON object and nothing else, like {\"genre\": \"house\"}."
+}
+
+# what the plugins are, so the model can match a part to the one that suits it best
+fn ai_plugin_guide() {
+    return "The instruments available are: Ling Prism (an analog-style synth for leads, pads, basses, plucks and arps; its presets are named after Sytrus and Harmor sounds, such as Hoover Dark, Bass Donk, Classic Trance Pad, Supersaw Lead, Moonlight EP), Ling Growl (bass music: wobble, neuro and reese basses, laser leads), Ling Synth X (a simple synth with Electronic GM patches: square leads, house pianos, acid bass), Ling Voice (singing voices), Ling Membrane (drum kits) and General MIDI sounds (acoustic strings, brass, piano, guitar). Parts played by the FL Studio plugins Sytrus, Harmor, Morphine, Sawer, Toxic Biohazard, Poizone or FLEX usually suit Prism; 3x Osc and MiniSynth suit Ling Synth X; FPC, Drumaxx and Kick are drums. Acoustic genres (orchestral, folk, jazz, rock, cinematic) keep acoustic parts on General MIDI. "
+}
+
+fn ai_system() {
+    return ai_plugin_guide() + "You are a music producer. For each numbered part of a song, say its musical role, using only the roles you are given. Answer with one JSON object and nothing else, like {\"style\": \"deep house\", \"parts\": [{\"part\": 0, \"role\": \"drums\"}, {\"part\": 1, \"role\": \"sub bass\"}]}. Low single-note parts are basses, sustained chords are pads or strings, short high notes are plucks or arps, single-note lines in the middle or high register are leads. Drum parts are drums."
+}
+
+# one worked example, so even a small model copies the exact shape
+fn ai_example() {
+    bind ex = daw_ai_example()
+    return "<|user|>
+" + list_get(ex, 0.0) + "
+<|assistant|>
+" + list_get(ex, 1.0) + "
+"
+}
+
+fn ai_find(names, want) {
+    bind w = str_lower(str_trim(want))
+    bind i = 0.0
+    while i < len(names) {
+        if str_lower(list_get(names, i)) == w { return i }
+        bind i = i + 1.0
+    }
+    # tolerate a dropped prefix or a partial name
+    bind i = 0.0
+    while i < len(names) {
+        if w != "" && str_find(str_lower(list_get(names, i)), w) >= 0.0 { return i }
+        bind i = i + 1.0
+    }
+    return 0.0 - 1.0
+}
+
+# the import dialog's "Ask Qwen" button
+fn ai_start() {
+    if !ai_enabled() {
+        st_set("ai_msg", "This build has no language-model support (build ling with --features llm-cuda)")
+        return 0.0
+    }
+    st_set("ai_state", 1.0)
+    st_set("ai_genre", "")
+    st_set("ai_msg", "Loading Qwen3 ... the first time takes a little while")
+}
+
+# called every frame while the import dialog is open
+fn ai_tick() {
+    bind state = st_get("ai_state", 0.0)
+    if state == 1.0 {
+        # one frame passes so the message above is on screen before the (blocking) load
+        if st_get("ai_wait", 0.0) < 1.5 { st_set("ai_wait", st_get("ai_wait", 0.0) + 1.0) return 0.0 }
+        st_set("ai_wait", 0.0)
+        bind h = ai_load()
+        if h < 0.0 { st_set("ai_state", 0.0) return 0.0 }
+        # first the genre, then the instruments for that genre
+        bind job = llm_generate_start(h, ai_genre_system(), "<|user|>
+" + daw_ai_genre_prompt(st_get("imp_path", "")) + "
+", 24.0, 0.1, 0.9)
+        if job == "" {
+            st_set("ai_msg", "Could not start the model")
+            st_set("ai_state", 0.0)
+            return 0.0
+        }
+        st_set("ai_job", job)
+        st_set("ai_state", 3.0)
+        st_set("ai_msg", "Qwen is listening for the genre ...")
+    } else if state == 3.0 {
+        bind job = st_get("ai_job", "")
+        if llm_generate_done(job) {
+            bind raw = llm_generate_poll(job)
+            bind g = daw_ai_parse_genre(raw)
+            if g == "" { bind g = daw_ai_guess_genre(st_get("imp_path", "")) }
+            println("[ai] genre: ", g, "  (model said: ", raw, ")")
+            st_set("ai_genre", g)
+            bind user = daw_ai_prompt(st_get("imp_path", "")) + "
+The song's genre is " + g + "."
+            bind n = len(st_get("imp_parts", [])) / 6.0
+            bind job2 = llm_generate_start(st_get("ai_handle", 0.0), ai_system(), ai_example() + "<|user|>
+" + user + "
+", 60.0 + n * 26.0, 0.1, 0.9)
+            if job2 == "" {
+                st_set("ai_msg", "Could not start the model")
+                st_set("ai_state", 0.0)
+                return 0.0
+            }
+            st_set("ai_job", job2)
+            st_set("ai_state", 2.0)
+            st_set("ai_msg", "Qwen is choosing instruments for " + g + " ...")
+        }
+    } else if state == 2.0 {
+        bind job = st_get("ai_job", "")
+        bind part = llm_generate_poll(job)
+        st_set("ai_msg", "Qwen is choosing " + st_get("ai_genre", "") + " instruments ... " + num_str(str_len(part)) + " characters")
+        if llm_generate_done(job) {
+            ai_apply(part)
+            st_set("ai_state", 0.0)
+        }
+    }
+}
+
+# turn the model's answer into dialog choices: daw_ai_choose always covers every part (the model's role, else a guess)
+fn ai_apply(raw) {
+    println("[ai] model reply: ", raw)
+    bind picks = daw_ai_choose(st_get("imp_path", ""), raw, st_get("ai_genre", ""))
+    bind parts = st_get("imp_parts", [])
+    bind n = len(parts) / 6.0
+    bind done = 0.0
+    bind i = 0.0
+    while i < len(picks) / 4.0 {
+        bind pi = list_get(picks, i * 4.0)
+        bind plugin = list_get(picks, i * 4.0 + 1.0)
+        bind patch = list_get(picks, i * 4.0 + 2.0)
+        bind why = list_get(picks, i * 4.0 + 3.0)
+        bind k = list_index(imp_plugin_kinds(), plugin)
+        if pi >= 0.0 && pi < n && k > 0.5 && list_get(imp_plugin_kinds(), k) == plugin {
+            bind names = []
+            bind q = 0.0
+            while q < st_llen("imp_n" + num_str(k)) {
+                bind names = list_push(names, st_lget("imp_n" + num_str(k), q))
+                bind q = q + 1.0
+            }
+            bind c = ai_find(names, patch)
+            st_set("imp_k" + num_str(pi), k)
+            st_set("imp_c" + num_str(pi), sel(c >= 0.0, c, 0.0))
+            st_set("imp_why" + num_str(pi), why)
+            bind done = done + 1.0
+        }
+        bind i = i + 1.0
+    }
+    bind style = daw_ai_style(raw)
+    st_set("ai_msg", "Qwen heard " + st_get("ai_genre", "") + sel(style != "", " (" + style + ")", "") + " and chose instruments for " + num_str(done) + " of " + num_str(n) + " parts - change any of them")
+}
+
+# Settings > AI
+fn ai_settings_tab(x, by) {
+    g_text(x + 20.0, by, 12.0, C_TEXT_DIM, "Language model for choosing instruments when you import a MIDI or FL Studio file")
+    g_text(x + 20.0, by + 16.0, 11.0, C_TEXT_DIM, "Runs inside this program (ling-ai, Qwen3 GGUF). Nothing is sent anywhere.")
+    bind g = ai_gguf()
+    g_text(x + 20.0, by + 46.0, 12.0, C_TEXT_DIM, "Model (.gguf)")
+    g_rrect(x + 20.0, by + 64.0, 440.0, 24.0, 3.0, C_BG_DEEP)
+    g_text_fit(x + 26.0, by + 69.0, 428.0, 12.0, sel(g == "", C_ORANGE, C_TEXT), sel(g == "", "(none found - choose one)", g))
+    if u_button("ai_browse", x + 468.0, by + 64.0, 90.0, 24.0, "Browse...", 0.0) {
+        bind p = dlg_open("Choose a Qwen3 GGUF model", "gguf", "..")
+        if p != "" {
+            st_set("ai_gguf", p)
+            st_set("ai_handle", 0.0 - 1.0)
+            settings_save()
+        }
+    }
+    g_text(x + 20.0, by + 102.0, 12.0, C_TEXT_DIM, "GPU")
+    bind dv = u_dragval("ai_dev", x + 70.0, by + 98.0, 90.0, 22.0, st_get("ai_dev", 0.0), 0.0 - 1.0, 7.0, 0.05, sel(st_get("ai_dev", 0.0) < 0.0, "CPU", "GPU " + num_str(st_get("ai_dev", 0.0))))
+    if u_has(dv) {
+        st_set("ai_dev", round(dv))
+        st_set("ai_handle", 0.0 - 1.0)
+        settings_save()
+    }
+    g_text(x + 170.0, by + 103.0, 11.0, C_TEXT_DIM, "drag to change (CPU works but is slow)")
+    bind loaded = st_get("ai_handle", 0.0 - 1.0) >= 0.0
+    g_text(x + 20.0, by + 138.0, 12.0, sel(loaded, C_GREEN, C_TEXT_DIM), sel(!ai_enabled(), "This build has no language-model support.", sel(loaded, "Model loaded and ready.", "Not loaded yet - it loads the first time you press Ask Qwen.")))
+    if ai_enabled() && !loaded && g != "" {
+        if u_button("ai_load", x + 20.0, by + 160.0, 120.0, 24.0, "Load now", 0.0) {
+            bind h = ai_load()
+            st_set("status", sel(h >= 0.0, "Qwen model loaded", st_get("ai_msg", "Could not load the model")))
+        }
+    }
+}
+
+# ── composing: the model turns a request into a spec (key, bars, kind, progression, density ...) ──────────────
+fn cmp_system() {
+    return "You are a music producer's assistant. Turn the request into one JSON object and nothing else, using these fields: key (like \"F# minor\"), bars (a number), kind (melody, chords, bass, arp or pad), style, progression (roman numerals like \"i VI III VII\"), density (sparse, medium or busy), contour (arch, rise, fall, wave or flat), feel. Leave out a field the request does not decide. " + daw_th_vocab()
+}
+
+fn cmp_example() {
+    return "<|user|>
+8 bars of a dark rolling trance bass in A minor
+<|assistant|>
+{\"key\": \"A minor\", \"bars\": 8, \"kind\": \"bass\", \"style\": \"trance\", \"progression\": \"i VI III VII\", \"density\": \"busy\", \"feel\": \"driving\"}
+<|user|>
+four bars of a sparse dreamy lead going up
+<|assistant|>
+{\"bars\": 4, \"kind\": \"melody\", \"style\": \"ambient\", \"density\": \"sparse\", \"contour\": \"rise\"}
+<|user|>
+a busy bouncy bassline, 2 bars
+<|assistant|>
+{\"bars\": 2, \"kind\": \"bass\", \"density\": \"busy\", \"feel\": \"syncopated\"}
+"
+}
+
+fn cmp_ai_start(t, c) {
+    if !ai_enabled() {
+        st_set("cmp_msg", "This build has no language-model support - Write it still understands plain requests")
+        return 0.0
+    }
+    st_set("cmp_t", t)
+    st_set("cmp_c", c)
+    st_set("cmp_ai_state", 1.0)
+    st_set("cmp_msg", "Loading Qwen3 ...")
+}
+
+# called every frame (main.ling)
+fn cmp_ai_tick() {
+    bind state = st_get("cmp_ai_state", 0.0)
+    if state == 0.0 { return 0.0 }
+    if state == 1.0 {
+        if st_get("ai_wait", 0.0) < 1.5 { st_set("ai_wait", st_get("ai_wait", 0.0) + 1.0) return 0.0 }
+        st_set("ai_wait", 0.0)
+        bind h = ai_load()
+        if h < 0.0 {
+            # no model: the keyword reader still writes something
+            st_set("cmp_ai_state", 0.0)
+            cmp_write(st_get("cmp_t", 0.0), st_get("cmp_c", 0.0), "")
+            st_set("cmp_msg", st_get("cmp_msg", "") + " (no model: " + st_get("ai_msg", "") + ")")
+            return 0.0
+        }
+        bind job = llm_generate_start(h, cmp_system(), cmp_example() + "<|user|>
+" + st_get("cmp_prompt", "") + "
+", 140.0, 0.1, 0.9)
+        if job == "" {
+            st_set("cmp_ai_state", 0.0)
+            cmp_write(st_get("cmp_t", 0.0), st_get("cmp_c", 0.0), "")
+            return 0.0
+        }
+        st_set("cmp_job", job)
+        st_set("cmp_ai_state", 2.0)
+        st_set("cmp_msg", "Qwen is reading your request ...")
+    } else if state == 2.0 {
+        bind job = st_get("cmp_job", "")
+        bind part = llm_generate_poll(job)
+        if llm_generate_done(job) {
+            println("[ai] compose reply: ", part)
+            st_set("cmp_ai_state", 0.0)
+            cmp_write(st_get("cmp_t", 0.0), st_get("cmp_c", 0.0), part)
+            st_set("cmp_msg", "Qwen read it. " + st_get("cmp_msg", ""))
+        }
+    }
+}
+
+# ── derive: describe a synth's parameters to the model and apply its "similar but different" version ─────────
+fn derive_system() {
+    return "You are a synth sound designer. You are given some parameters of a synthesizer sound as a JSON object (every value between 0 and 1) and a request. Answer with the same JSON object, the same names in the same order, with new values that make a similar but different sound that fits the request. Answer with the JSON object and nothing else."
+}
+
+fn derive_example() {
+    return "<|user|>
+Ling Synth parameters (each 0 to 1): {\"cutoff\": 0.80, \"resonance\": 0.20, \"attack\": 0.05, \"release\": 0.30, \"detune\": 0.10, \"drive\": 0.00}
+Request: darker and slower
+<|assistant|>
+{\"cutoff\": 0.45, \"resonance\": 0.35, \"attack\": 0.25, \"release\": 0.55, \"detune\": 0.18, \"drive\": 0.10}
+"
+}
+
+fn derive_open(t) {
+    if daw_track_get(t, "audio") > 0.5 {
+        st_set("status", "Audio tracks have no instrument to derive from")
+        return 0.0
+    }
+    st_set("dv_t", t)
+    modal_text("Derive a similar sound: how should it differ? (blank = surprise me)", "derive_go", st_get("dv_hint", ""))
+}
+
+fn derive_start(t, hint) {
+    st_set("dv_hint", hint)
+    st_set("dv_t", t)
+    st_set("dv_state", 1.0)
+    st_set("dv_msg", "Deriving ...")
+    st_set("status", "Deriving a similar sound ...")
+}
+
+# the model's answer (or, without a model, a random drift of the parameters) becomes the new sound; Ctrl+Z gives the old one back
+fn derive_finish(t, reply) {
+    daw_undo_push()
+    # small models nudge every value a little: the change is stretched so the new sound is audibly different
+    bind n = daw_derive_apply(t, reply, 2.5)
+    bind how = "Qwen changed " + num_str(n) + " parameters"
+    if n < 3.0 {
+        bind n = daw_derive_local(t, floor(time_now() * 10.0), 0.7)
+        bind how = sel(reply == "", "Drifted " + num_str(n) + " parameters (no model)", "The model's answer was not usable - drifted " + num_str(n) + " parameters instead")
+    }
+    st_set("dv_msg", how + " (Ctrl+Z undoes)")
+    st_set("status", st_get("dv_msg", ""))
+}
+
+# called every frame (main.ling)
+fn derive_tick() {
+    bind state = st_get("dv_state", 0.0)
+    if state == 0.0 { return 0.0 }
+    bind t = st_get("dv_t", 0.0)
+    if state == 1.0 {
+        if !ai_enabled() {
+            st_set("dv_state", 0.0)
+            derive_finish(t, "")
+            return 0.0
+        }
+        if st_get("ai_wait", 0.0) < 1.5 { st_set("ai_wait", st_get("ai_wait", 0.0) + 1.0) return 0.0 }
+        st_set("ai_wait", 0.0)
+        bind h = ai_load()
+        if h < 0.0 {
+            st_set("dv_state", 0.0)
+            derive_finish(t, "")
+            return 0.0
+        }
+        bind req = st_get("dv_hint", "")
+        bind user = daw_derive_prompt(t, floor(time_now() * 7.0)) + "
+Request: " + sel(str_trim(req) == "", "a similar but different sound", req)
+        bind job = llm_generate_start(h, derive_system(), derive_example() + "<|user|>
+" + user + "
+", 330.0, 0.3, 0.9)
+        if job == "" {
+            st_set("dv_state", 0.0)
+            derive_finish(t, "")
+            return 0.0
+        }
+        st_set("dv_job", job)
+        st_set("dv_state", 2.0)
+        st_set("dv_msg", "Qwen is designing ...")
+    } else if state == 2.0 {
+        bind job = st_get("dv_job", "")
+        bind part = llm_generate_poll(job)
+        st_set("dv_msg", "Qwen is designing ... " + num_str(str_len(part)) + " characters")
+        if llm_generate_done(job) {
+            println("[ai] derive reply: ", part)
+            st_set("dv_state", 0.0)
+            derive_finish(t, part)
+        }
+    }
+}

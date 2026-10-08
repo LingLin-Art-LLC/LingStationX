@@ -1,0 +1,194 @@
+# ━━━ knobmenu.ling — right-click menu for any synth / effect knob ━━━
+# Right-clicking a knob (ds_knob / u_knob call kn_open with their id) opens a menu to automate it, program a shape into its lane,
+# reset it to its default, type a value, jump to min / centre / max, randomize, or copy / paste the value.
+# The knob id is turned back into what it controls: "fxk<i>" = parameter i of the effect shown in the effect window,
+# "gk<name>" / "pk<name>" / "pk<track>_<name>" / "pk<track>_<part>_<name>" = an instrument parameter of that (or the selected) track.
+
+fn kn_digit(ch) {
+    return ch == "0" || ch == "1" || ch == "2" || ch == "3" || ch == "4" || ch == "5" || ch == "6" || ch == "7" || ch == "8" || ch == "9"
+}
+
+fn kn_join(parts, from) {
+    bind s = ""
+    bind i = from
+    while i < len(parts) {
+        bind s = s + sel(i > from, "_", "") + list_get(parts, i)
+        bind i = i + 1.0
+    }
+    return s
+}
+
+# work out what knob `id` controls; stores it in kb_* and returns true when it can be automated / reset
+fn kn_resolve(id) {
+    st_set("kb_kind", "")
+    if str_starts_with(id, "fxk") {
+        bind t = st_get("fx_view_t", 0.0)
+        bind f = st_get("fx_view_i", 0.0)
+        bind pi = to_number(str_slice(id, 3.0, str_len(id) - 3.0))
+        st_set("kb_kind", "fx")
+        st_set("kb_t", t)
+        st_set("kb_f", f)
+        st_set("kb_pi", pi)
+        st_set("kb_p", "fx" + num_str(f) + "." + num_str(pi))
+        bind ps = daw_fx_params(t, f)
+        st_set("kb_nm", daw_fx_name(t, f) + " " + sel(pi * 2.0 < len(ps), list_get(ps, pi * 2.0), ""))
+        return true
+    }
+    if str_starts_with(id, "pkt") { return false }
+    if str_starts_with(id, "gk") || str_starts_with(id, "pk") {
+        bind rest = str_slice(id, 2.0, str_len(id) - 2.0)
+        bind t = st_get("sel_t", 0.0)
+        bind name = rest
+        if kn_digit(str_slice(rest, 0.0, 1.0)) {
+            bind parts = str_split(rest, "_")
+            if len(parts) > 1.5 {
+                bind t = to_number(list_get(parts, 0))
+                bind name = sel(len(parts) > 2.5 && kn_digit(str_slice(list_get(parts, 1), 0.0, 1.0)), kn_join(parts, 2.0), kn_join(parts, 1.0))
+            }
+        }
+        if daw_inst_get(t, name) < 0.0 - 0.5 { return false }
+        st_set("kb_kind", "inst")
+        st_set("kb_t", t)
+        st_set("kb_p", name)
+        st_set("kb_nm", name)
+        return true
+    }
+    return false
+}
+
+fn kn_value() {
+    bind t = st_get("kb_t", 0.0)
+    if st_get("kb_kind", "") == "fx" {
+        bind ps = daw_fx_params(t, st_get("kb_f", 0.0))
+        bind i = st_get("kb_pi", 0.0) * 2.0 + 1.0
+        return sel(i < len(ps), list_get(ps, i), 0.0)
+    }
+    return daw_inst_get(t, st_get("kb_p", ""))
+}
+
+fn kn_default() {
+    bind t = st_get("kb_t", 0.0)
+    if st_get("kb_kind", "") == "fx" { return daw_fx_default(t, st_get("kb_f", 0.0), st_get("kb_pi", 0.0)) }
+    return daw_inst_default(t, st_get("kb_p", ""))
+}
+
+fn kn_put(v) {
+    bind t = st_get("kb_t", 0.0)
+    bind x = clampf(v, 0.0, 1.0)
+    if st_get("kb_kind", "") == "fx" { daw_fx_set(t, st_get("kb_f", 0.0), st_get("kb_pi", 0.0), x) }
+    else { daw_inst_set(t, st_get("kb_p", ""), x) }
+}
+
+# index of this knob's automation lane, or -1
+fn kn_lane() {
+    bind lanes = daw_auto_lanes(st_get("kb_t", 0.0))
+    bind p = st_get("kb_p", "")
+    bind i = 0.0
+    while i < len(lanes) {
+        if list_get(lanes, i) == p { return i }
+        bind i = i + 1.0
+    }
+    return 0.0 - 1.0
+}
+
+# called by the knob widgets on a right click
+fn kn_open(id) {
+    if kn_resolve(id) { ctx_open("knob", id, u_mx(), u_my()) }
+}
+
+fn knob_items() {
+    bind items = []
+    if kn_lane() < 0.0 {
+        bind items = list_push(items, "Automate (create lane)|kn.auto||")
+    } else {
+        bind items = list_push(items, "Show automation lane|kn.show||")
+        bind items = list_push(items, "Remove automation lane|kn.unauto||")
+    }
+    bind items = list_push(items, "Program shape >|sub:knobshape||")
+    bind items = list_push(items, "-")
+    bind items = list_push(items, "Reset to default|kn.reset||")
+    bind items = list_push(items, "Set exact value...|kn.type||")
+    bind items = list_push(items, "Minimum|kn.min||")
+    bind items = list_push(items, "Centre|kn.mid||")
+    bind items = list_push(items, "Maximum|kn.max||")
+    bind items = list_push(items, "Randomize|kn.rand||")
+    bind items = list_push(items, "-")
+    bind items = list_push(items, "Copy value|kn.copy||")
+    bind items = list_push(items, "Paste value|kn.paste||")
+    return items
+}
+
+# ks:<shape>:<beats per cycle>:<1 = whole range, 0 = around the knob>
+fn knob_shape_items() {
+    return ["Sine LFO, 1 bar (around knob)|ks:sine:4:0||", "Sine LFO, 2 bars (around knob)|ks:sine:8:0||", "Triangle, 1 bar (around knob)|ks:tri:4:0||", "Ramp up, 1 bar (around knob)|ks:up:4:0||", "Ramp up, 4 bars (around knob)|ks:up:16:0||", "Ramp down, 1 bar (around knob)|ks:down:4:0||", "Pulse, 1/2 bar (around knob)|ks:pulse:2:0||", "Staircase, 2 bars (around knob)|ks:steps:8:0||", "Random hold, 1 bar (around knob)|ks:random:4:0||", "-", "Sine LFO, 1 bar (full range)|ks:sine:4:1||", "Ramp up, 4 bars (full range)|ks:up:16:1||", "Staircase, 2 bars (full range)|ks:steps:8:1||", "Random hold, 1 bar (full range)|ks:random:4:1||", "Random hold, 1/4 bar (full range)|ks:random:1:1||"]
+}
+
+fn kn_show_lane() {
+    bind t = st_get("kb_t", 0.0)
+    if t >= 0.0 { st_set("auto_open:" + num_str(t), 1.0) }
+}
+
+fn kn_ensure_lane() {
+    bind li = kn_lane()
+    if li < 0.0 { bind li = daw_auto_lane_add(st_get("kb_t", 0.0), st_get("kb_p", "")) }
+    kn_show_lane()
+    return li
+}
+
+fn knob_action(a) {
+    bind t = st_get("kb_t", 0.0)
+    bind nm = st_get("kb_nm", "")
+    if a == "kn.auto" {
+        daw_undo_push()
+        kn_ensure_lane()
+        st_set("status", "Automation lane created for " + nm + sel(t < 0.0, " (master: program it with Program shape)", ""))
+    }
+    else if a == "kn.show" { kn_show_lane() }
+    else if a == "kn.unauto" {
+        daw_undo_push()
+        bind li = kn_lane()
+        if li >= 0.0 { daw_auto_lane_remove(t, li) }
+        st_set("status", "Automation removed from " + nm)
+    }
+    else if str_starts_with(a, "ks:") {
+        bind parts = str_split(a, ":")
+        bind beats = to_number(list_get(parts, 2))
+        bind full = to_number(list_get(parts, 3)) > 0.5
+        bind v = kn_value()
+        bind lo = sel(full, 0.0, max(0.0, v - 0.35))
+        bind hi = sel(full, 1.0, min(1.0, v + 0.35))
+        daw_undo_push()
+        bind li = kn_ensure_lane()
+        bind endb = max(32.0, ceil(daw_end_beat() / 4.0) * 4.0)
+        daw_auto_shape(t, li, list_get(parts, 1), 0.0, endb, beats, lo, hi, floor(st_get("now", 0.0) * 1000.0))
+        st_set("status", "Programmed " + list_get(parts, 1) + " into " + nm + " for " + num_str(endb / 4.0) + " bars")
+    }
+    else if a == "kn.reset" {
+        bind d = kn_default()
+        if d >= 0.0 {
+            daw_undo_push()
+            kn_put(d)
+            st_set("status", nm + " reset")
+        } else { st_set("status", nm + " has no default to go back to") }
+    }
+    else if a == "kn.type" { modal_text("Set " + nm + " (0 - 100)", "knob_value", num_str(round(kn_value() * 100.0))) }
+    else if a == "kn.min" { daw_undo_push()
+        kn_put(0.0) }
+    else if a == "kn.mid" { daw_undo_push()
+        kn_put(0.5) }
+    else if a == "kn.max" { daw_undo_push()
+        kn_put(1.0) }
+    else if a == "kn.rand" {
+        daw_undo_push()
+        bind r = sin(st_get("now", 0.0) * 12345.678 + kn_value() * 977.0) * 43758.5453
+        kn_put(abs(r - floor(r)))
+    }
+    else if a == "kn.copy" { st_set("kb_clip", kn_value())
+        st_set("status", "Copied " + nm) }
+    else if a == "kn.paste" {
+        if st_has("kb_clip") > 0.5 {
+            daw_undo_push()
+            kn_put(st_get("kb_clip", 0.0))
+        }
+    }
+}

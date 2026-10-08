@@ -1,0 +1,38 @@
+# Probe: how do ling-ui's ui_* controls look under an egui-dark theme?  (dev tool)
+bind start = do {
+    open_window(900, 520)
+    px_flat()
+    bind f = font_load("assets/font.ttf")
+    # ui_theme(primary r,g,b, accent r,g,b, track r,g,b, warn r,g,b, text r,g,b, bg r,g,b)
+    ui_theme(0.0, 92.0, 128.0,  59.0, 170.0, 235.0,  60.0, 60.0, 60.0,  255.0, 90.0, 64.0,  205.0, 208.0, 216.0,  27.0, 27.0, 27.0)
+    bind v = 0.4
+    bind on = 1.0
+    bind tab = 1.0
+    bind frame = 0.0
+    while window_is_open() {
+        px_rect(0.0, 0.0, 900.0, 520.0, 1776411.0)
+        bind t = time_now()
+        px_text(f, 20.0, 12.0, 14.0, 16119285.0, "ling-ui controls under an egui-dark theme")
+        ui_button(20.0, 50.0, 120.0, 30.0)
+        px_text(f, 50.0, 58.0, 12.0, 16119285.0, "ui_button")
+        bind on = ui_toggle(160.0, 55.0, 46.0, 22.0, on)
+        bind v = ui_slider(230.0, 66.0, 200.0, v, 0.0, 1.0)
+        ui_progress(460.0, 60.0, 200.0, 10.0, v)
+        bind tab = ui_tabs(20.0, 100.0, 400.0, 28.0, 4.0, tab)
+        ui_checkbox(450.0, 100.0, 20.0, 1.0)
+        ui_ring(60.0, 200.0, 32.0, v, 1.0)
+        ui_gauge(160.0, 200.0, 32.0, v, 1.0)
+        ui_bar(230.0, 180.0, 200.0, 14.0, v, 1.0)
+        ui_segbar(230.0, 205.0, 200.0, 14.0, v, 1.0, 16.0)
+        ui_vu(460.0, 160.0, 120.0, 60.0, [v, 0.7, 0.5, 0.9, 0.3, 0.6])
+        ui_stepper(20.0, 260.0, 120.0, 26.0, 3.0, 1.0)
+        ui_panel(160.0, 250.0, 200.0, 120.0, 8.0)
+        ui_healthbar(400.0, 260.0, 200.0, 16.0, v, 1.0, 0.0)
+        ui_spark(400.0, 300.0, 200.0, 40.0, [0.1, 0.5, 0.3, 0.9, 0.4, 0.7])
+        ui_text(20.0, 400.0, 14.0, "ui_text holo stroke font")
+        present()
+        bind frame = frame + 1.0
+        if frame == 12.0 { screenshot("probe") }
+        if frame == 14.0 { close_window() }
+    }
+}

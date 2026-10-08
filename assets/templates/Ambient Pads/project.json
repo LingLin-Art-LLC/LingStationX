@@ -1,0 +1,338 @@
+{
+ "name": "Ambient Pads",
+ "tempo_bpm": 70.0,
+ "master_level": 0.9,
+ "master_effects": [],
+ "loop_on": true,
+ "loop_start": 0.0,
+ "loop_end": 16.0,
+ "tracks": [
+  {
+   "name": "Pad",
+   "color": 10114006,
+   "kind": "instrument",
+   "instrument": "synth",
+   "patch": "instruments/Hybrid_Pad.ling",
+   "level": 0.7,
+   "pan": 0.0,
+   "muted": false,
+   "solo": false,
+   "effects": [
+    {
+     "name": "Reverb",
+     "params": [
+      [
+       "mix",
+       0.55
+      ],
+      [
+       "size",
+       0.85
+      ],
+      [
+       "damp",
+       0.5
+      ]
+     ],
+     "bypass": false
+    }
+   ],
+   "clips": [
+    {
+     "name": "Pad",
+     "start": 0,
+     "len": 32,
+     "midi_notes": [
+      {
+       "start": 0,
+       "len": 7.8,
+       "key": 57,
+       "vel": 0.5
+      },
+      {
+       "start": 0,
+       "len": 7.8,
+       "key": 60,
+       "vel": 0.5
+      },
+      {
+       "start": 0,
+       "len": 7.8,
+       "key": 64,
+       "vel": 0.5
+      },
+      {
+       "start": 0,
+       "len": 7.8,
+       "key": 67,
+       "vel": 0.5
+      },
+      {
+       "start": 8,
+       "len": 7.8,
+       "key": 53,
+       "vel": 0.5
+      },
+      {
+       "start": 8,
+       "len": 7.8,
+       "key": 57,
+       "vel": 0.5
+      },
+      {
+       "start": 8,
+       "len": 7.8,
+       "key": 60,
+       "vel": 0.5
+      },
+      {
+       "start": 8,
+       "len": 7.8,
+       "key": 64,
+       "vel": 0.5
+      },
+      {
+       "start": 16,
+       "len": 7.8,
+       "key": 55,
+       "vel": 0.5
+      },
+      {
+       "start": 16,
+       "len": 7.8,
+       "key": 59,
+       "vel": 0.5
+      },
+      {
+       "start": 16,
+       "len": 7.8,
+       "key": 62,
+       "vel": 0.5
+      },
+      {
+       "start": 16,
+       "len": 7.8,
+       "key": 65,
+       "vel": 0.5
+      },
+      {
+       "start": 24,
+       "len": 7.8,
+       "key": 52,
+       "vel": 0.5
+      },
+      {
+       "start": 24,
+       "len": 7.8,
+       "key": 55,
+       "vel": 0.5
+      },
+      {
+       "start": 24,
+       "len": 7.8,
+       "key": 59,
+       "vel": 0.5
+      },
+      {
+       "start": 24,
+       "len": 7.8,
+       "key": 62,
+       "vel": 0.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Bells",
+   "color": 3910379,
+   "kind": "instrument",
+   "instrument": "synth",
+   "patch": "instruments/FM_Bell.ling",
+   "level": 0.5,
+   "pan": 0.25,
+   "muted": false,
+   "solo": false,
+   "effects": [
+    {
+     "name": "Delay",
+     "params": [
+      [
+       "time",
+       0.45
+      ],
+      [
+       "feedback",
+       0.5
+      ],
+      [
+       "mix",
+       0.4
+      ]
+     ],
+     "bypass": false
+    },
+    {
+     "name": "Reverb",
+     "params": [
+      [
+       "mix",
+       0.4
+      ]
+     ],
+     "bypass": false
+    }
+   ],
+   "clips": [
+    {
+     "name": "Bells",
+     "start": 0,
+     "len": 32,
+     "midi_notes": [
+      {
+       "start": 0.5,
+       "len": 1.5,
+       "key": 81,
+       "vel": 0.45
+      },
+      {
+       "start": 2,
+       "len": 1.5,
+       "key": 76,
+       "vel": 0.45
+      },
+      {
+       "start": 4,
+       "len": 1.5,
+       "key": 79,
+       "vel": 0.45
+      },
+      {
+       "start": 6.5,
+       "len": 1.5,
+       "key": 74,
+       "vel": 0.45
+      },
+      {
+       "start": 8,
+       "len": 1.5,
+       "key": 84,
+       "vel": 0.45
+      },
+      {
+       "start": 10,
+       "len": 1.5,
+       "key": 79,
+       "vel": 0.45
+      },
+      {
+       "start": 12.5,
+       "len": 1.5,
+       "key": 76,
+       "vel": 0.45
+      },
+      {
+       "start": 14,
+       "len": 1.5,
+       "key": 72,
+       "vel": 0.45
+      },
+      {
+       "start": 16,
+       "len": 1.5,
+       "key": 81,
+       "vel": 0.45
+      },
+      {
+       "start": 18.5,
+       "len": 1.5,
+       "key": 76,
+       "vel": 0.45
+      },
+      {
+       "start": 20,
+       "len": 1.5,
+       "key": 79,
+       "vel": 0.45
+      },
+      {
+       "start": 22,
+       "len": 1.5,
+       "key": 74,
+       "vel": 0.45
+      },
+      {
+       "start": 24.5,
+       "len": 1.5,
+       "key": 84,
+       "vel": 0.45
+      },
+      {
+       "start": 26,
+       "len": 1.5,
+       "key": 79,
+       "vel": 0.45
+      },
+      {
+       "start": 28,
+       "len": 1.5,
+       "key": 76,
+       "vel": 0.45
+      },
+      {
+       "start": 30.5,
+       "len": 1.5,
+       "key": 72,
+       "vel": 0.45
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Drone",
+   "color": 16225310,
+   "kind": "instrument",
+   "instrument": "synth",
+   "patch": "instruments/Additive_Organ.ling",
+   "level": 0.45,
+   "pan": -0.2,
+   "muted": false,
+   "solo": false,
+   "effects": [],
+   "clips": [
+    {
+     "name": "Drone",
+     "start": 0,
+     "len": 32,
+     "midi_notes": [
+      {
+       "start": 0,
+       "len": 7.9,
+       "key": 33,
+       "vel": 0.6
+      },
+      {
+       "start": 8,
+       "len": 7.9,
+       "key": 29,
+       "vel": 0.6
+      },
+      {
+       "start": 16,
+       "len": 7.9,
+       "key": 31,
+       "vel": 0.6
+      },
+      {
+       "start": 24,
+       "len": 7.9,
+       "key": 28,
+       "vel": 0.6
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

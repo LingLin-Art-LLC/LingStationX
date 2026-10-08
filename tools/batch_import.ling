@@ -1,0 +1,184 @@
+# Batch: import FL Studio / MIDI files as LingStation projects, let Qwen choose the instruments (genre first, then roles),
+# fix the score and the arrangement, save, and render each as a 24-bit stereo WAV and a MIDI file.
+#
+#   ling run --interp tools/batch_import.ling --list files.txt --out C:/Users/User/Music/LingStationXProjects
+#       [--model assets/models/Qwen3-1.7B-Q8_0.gguf] [--from 0] [--limit 50] [--skip-wav 0]
+#
+# files.txt has one "source path<TAB>Short Name" per line (tools/batch_list.py makes it). Everything is resumable: a file whose
+# production project and render already exist is skipped.
+use "../ling/ai.ling"
+
+fn bt_scan(dir, prefix, want) {
+    bind items = fs_list(dir)
+    bind n = len(items) / 3.0
+    bind i = 0.0
+    while i < n {
+        bind nm = list_get(items, i * 3.0)
+        if list_get(items, i * 3.0 + 1.0) < 0.5 && str_ends_with(nm, ".ling") {
+            bind label = str_replace(str_replace(nm, ".ling", ""), "_", " ")
+            if prefix != "" && str_starts_with(str_lower(label), str_lower(prefix) + " ") { bind label = str_slice(label, str_len(prefix) + 1.0, str_len(label)) }
+            # Electronic GM files start with their program number
+            if prefix == "#" {
+                bind sp = str_find(label, " ")
+                if sp > 0.0 { bind label = str_slice(label, sp + 1.0, str_len(label)) }
+            }
+            if str_lower(label) == want { return fs_join(dir, nm) }
+        }
+        bind i = i + 1.0
+    }
+    return "auto"
+}
+
+# the patch file that goes with a plugin and a patch name as the import dialog lists it
+fn bt_patch_file(plugin, patch) {
+    bind want = str_lower(patch)
+    if plugin == "prism" { return bt_scan("instruments/Prism", "Prism", want) }
+    if plugin == "growl" { return bt_scan("instruments/Growl", "Growl", want) }
+    if plugin == "voice" { return bt_scan("instruments/Voice", "Voice", want) }
+    if plugin == "drums" { return bt_scan("instruments", "", want) }
+    if plugin == "synth" {
+        if str_starts_with(want, "electronic: ") { return bt_scan("instruments/Electronic GM", "#", str_slice(want, 12.0, str_len(want))) }
+        return bt_scan("instruments", "", want)
+    }
+    return "auto"
+}
+
+fn bt_ask(h, system, user, max_tokens) {
+    bind t0 = time_now()
+    bind job = llm_generate_start(h, system, user, max_tokens, 0.1, 0.9)
+    if job == "" { return "" }
+    while !llm_generate_done(job) && time_now() - t0 < 90.0 { sleep(60) }
+    return llm_generate_poll(job)
+}
+
+fn bt_render(wav, endb) {
+    if daw_render_start(wav, 0.0, endb, 2.0, 24.0, "wav", 0.6, 0.0) < 0.5 { return "render busy" }
+    bind t0 = time_now()
+    while daw_render_state() < 1.5 && time_now() - t0 < 900.0 { sleep(150) }
+    bind st = daw_render_state()
+    bind msg = daw_render_message()
+    daw_render_ack()
+    if st > 2.5 { return "render failed: " + msg }
+    return ""
+}
+
+# one file: returns a short status line
+fn bt_one(src, name, h, d_orig, d_prod, d_rend, skip_wav) {
+    bind prod_json = fs_join(fs_join(d_prod, name), name + ".json")
+    bind wav = fs_join(d_rend, name + ".wav")
+    if file_exists(prod_json) && (skip_wav || file_exists(wav)) { return "skip (already done)" }
+    bind scan = daw_midi_scan(src)
+    if len(scan) < 6.0 { return "skip (nothing to import)" }
+    bind nparts = len(scan) / 6.0
+    # the GenreBrain: Qwen names the genre, then chooses a role for each part knowing it
+    bind genre = daw_ai_guess_genre(src)
+    bind reply = ""
+    if h >= 0.0 {
+        bind graw = bt_ask(h, ai_genre_system(), "<|user|>
+" + daw_ai_genre_prompt(src) + "
+", 24.0)
+        bind g = daw_ai_parse_genre(graw)
+        if g != "" { bind genre = g }
+        bind user = daw_ai_prompt(src) + "
+The song's genre is " + genre + "."
+        bind reply = bt_ask(h, ai_system(), ai_example() + "<|user|>
+" + user + "
+", 60.0 + nparts * 26.0)
+    }
+    bind picks = daw_ai_choose(src, reply, genre)
+    bind choices = []
+    bind k = 0.0
+    while k < nparts {
+        bind choices = list_push(choices, "auto")
+        bind k = k + 1.0
+    }
+    bind used = ""
+    bind pi = 0.0
+    while pi < len(picks) / 4.0 {
+        bind part = list_get(picks, pi * 4.0)
+        bind plugin = list_get(picks, pi * 4.0 + 1.0)
+        bind patch = list_get(picks, pi * 4.0 + 2.0)
+        if part >= 0.0 && part < nparts && plugin != "auto" {
+            bind choices = list_set(choices, part, bt_patch_file(plugin, patch))
+            if used != "" { bind used = used + ", " }
+            bind used = used + plugin
+        }
+        bind pi = pi + 1.0
+    }
+    daw_new()
+    bind made = daw_midi_import(src, 0.0, choices)
+    if made < 0.5 { return "skip (import failed: " + daw_status() + ")" }
+    daw_set_project_name(name)
+    daw_meta_set("title", name)
+    daw_meta_set("genre", genre)
+    daw_meta_set("comment", "Imported from " + list_get(str_split(src, "/"), len(str_split(src, "/")) - 1.0))
+    # the original, as imported
+    bind oj = fs_join(fs_join(d_orig, name), name + ".json")
+    if daw_project_save_copy(oj) < 0.5 { return "skip (could not save " + oj + ")" }
+    # the ComposerBrain: tune every note into its key, resolve clashes, snap timing, drop doubles; then the arrangement
+    bind fr = daw_fix_run(15.0, 8.0)
+    # long solid clips are cut into patterns (silence dropped, repeats folded into looping clips) before the arrangement is lined up
+    bind sliced = daw_arr_slice_apply(8.0)
+    bind moved = daw_arr_fix(7.0)
+    bind secs = daw_arr_sections()
+    bind txt = ""
+    bind si2 = 0.0
+    while si2 < len(secs) / 4.0 {
+        if si2 > 0.5 { bind txt = txt + ";" }
+        bind txt = txt + num_str(list_get(secs, si2 * 4.0)) + ":" + num_str(list_get(secs, si2 * 4.0 + 1.0)) + ":" + list_get(secs, si2 * 4.0 + 2.0)
+        bind si2 = si2 + 1.0
+    }
+    daw_arr_tags_set(txt)
+    if daw_project_save_copy(prod_json) < 0.5 { return "skip (could not save " + prod_json + ")" }
+    bind endb = ceil(daw_end_beat())
+    daw_midi_export_project(fs_join(d_rend, name + ".mid"))
+    bind wnote = ""
+    if !skip_wav {
+        if endb * 60.0 / daw_bpm() > 900.0 { bind wnote = " (too long to render: " + num_str(round(endb * 60.0 / daw_bpm())) + " s)" } else {
+            bind rr = bt_render(wav, endb)
+            if rr != "" { bind wnote = " (" + rr + ")" }
+        }
+    }
+    return "ok " + genre + ", " + num_str(nparts) + " parts [" + used + "], " + num_str(list_get(fr, 2)) + " note fixes in " + num_str(list_get(fr, 1)) + " passes, " + num_str(moved) + " clips lined up, " + num_str(round(endb / 4.0)) + " bars" + wnote
+}
+
+fn bt_main() {
+    bind list = read_file(cli_arg("list", "files.txt"))
+    bind out = cli_arg("out", "C:/Users/User/LingStationXProjects")
+    bind model = cli_arg("model", "assets/models/Qwen3-1.7B-Q8_0.gguf")
+    bind from = to_number(cli_arg("from", "0"))
+    bind limit = to_number(cli_arg("limit", "100000"))
+    bind count = to_number(cli_arg("count", "100000"))
+    bind seen = 0.0
+    bind skip_wav = to_number(cli_arg("skip-wav", "0")) > 0.5
+    bind h = llm_load(model, "assets/models/tokenizer.json", 0)
+    println("== model ", model, " handle ", h)
+    fs_mkdir(out)
+    bind d_orig = fs_join(out, "originals")
+    bind d_prod = fs_join(out, "production")
+    bind d_rend = fs_join(out, "renders")
+    fs_mkdir(d_orig)
+    fs_mkdir(d_prod)
+    fs_mkdir(d_rend)
+    bind lines = str_split(list, "
+")
+    bind n_done = 0.0
+    bind li = from
+    bind t_all = time_now()
+    while li < len(lines) && n_done < limit && seen < count {
+        bind ln = str_trim(list_get(lines, li))
+        bind idx = li
+        bind li = li + 1.0
+        bind parts = str_split(ln, "	")
+        if len(parts) > 1.5 {
+            bind seen = seen + 1.0
+            bind t0 = time_now()
+            bind res = bt_one(list_get(parts, 0), list_get(parts, 1), h, d_orig, d_prod, d_rend, skip_wav)
+            println("[", num_str(idx), "] ", list_get(parts, 1), "  ", res, "  (", num_str(round(time_now() - t0)), " s)")
+            if str_starts_with(res, "ok") { bind n_done = n_done + 1.0 }
+        }
+    }
+    println("== finished ", num_str(n_done), " files in ", num_str(round(time_now() - t_all)), " s")
+}
+
+bind start = do { bt_main() }

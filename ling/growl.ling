@@ -1,0 +1,567 @@
+# Ling Growl panel, drawn in the Ling design system (see ds.ling).
+# Everything reads / writes the instrument through daw_inst_get / daw_inst_set with the parameter names
+# documented in dsp/growl.rs ("cut", "l1 p3", "m l1c", ...).
+
+fn gr_get(t, name) { return daw_inst_get(t, name) }
+
+# set a parameter; one undo step per gesture
+fn gr_set(t, name, v) {
+    if st_get("gr_drag", "") != name {
+        daw_undo_push()
+        st_set("gr_drag", name)
+    }
+    daw_inst_set(t, name, v)
+}
+
+fn gr_read(name, v) {
+    if name == "cut" { return num_str(round(30.0 * pow(2.0, v * 9.2))) }
+    if name == "tempo" { return num_str(round(60.0 + v * 140.0)) }
+    if name == "b rat" { return num_str(list_get([0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 7.0], round(v * 7.0))) }
+    if name == "glid" { return num_str(round((0.005 + v * v * 0.35) * 1000.0)) }
+    return num_str(round(v * 100.0))
+}
+
+fn gr_knob(t, cx, cy, r, name, label, key, tip) {
+    bind v = gr_get(t, name)
+    bind nv = ds_knob("gk" + name, cx, cy, r, label, v, ds_col(key), gr_read(name, v), tip)
+    if u_has(nv) { gr_set(t, name, nv) }
+}
+
+fn gr_select(t, x, y, s, name, names, key, tip) {
+    bind n = len(names)
+    bind cur = round(gr_get(t, name) * (n - 1.0))
+    bind r = ds_selector("gs" + name, x, y, s, names, cur, ds_col(key), tip)
+    if r >= 0.0 { gr_set(t, name, r / (n - 1.0)) }
+}
+
+fn gr_switch(t, x, y, name, label, key, tip) {
+    bind on = gr_get(t, name) > 0.5
+    bind r = ds_switch("gw" + name, x, y, 16.0, label, on, ds_col(key), tip)
+    if r >= 0.0 { gr_set(t, name, r) }
+}
+
+# ── header ───────────────────────────────────────────────────────────────────
+fn gr_header(t, x, y, w) {
+    bind h = 72.0
+    # title plate
+    bind mc = ds_col("mod")
+    ds_frame(x, y + 4.0, 118.0, 64.0, mc, "")
+    ds_word(x + 14.0, y + 14.0, 18.0, "LING", mc, false)
+    ds_word(x + 14.0, y + 40.0, 14.0, "growl", mc, true)
+    # preset stepper
+    bind bc = ds_col("bind")
+    bind px = x + 138.0
+    bind presets = daw_inst_presets(t)
+    bind np = len(presets)
+    bind pi = st_get("gr_pre" + num_str(t), 0.0)
+    ds_tile(px, y + 14.0, 22.0, "<", bc, false)
+    if u_hot(px, y + 14.0, 22.0, 22.0) {
+        u_tip("Previous preset")
+        if u_pressed() && np > 0.5 { bind pi = (pi + np - 1.0) % np daw_undo_push() daw_inst_preset(t, list_get(presets, pi)) st_set("gr_pre" + num_str(t), pi) st_set("pc_cur" + num_str(t), list_get(presets, pi)) }
+    }
+    bind nm = sel(np > 0.5, list_get(presets, pi % max(np, 1.0)), "")
+    bind nw = ds_word_w(14.0, "wobble") + 8.0
+    px_outline(px + 26.0, y + 14.0, nw + 4.0, 22.0, bc, 0.5)
+    ds_word(px + 29.0, y + 18.0, 14.0, nm, bc, true)
+    bind nx = px + 26.0 + nw + 8.0
+    ds_tile(nx, y + 14.0, 22.0, ">", bc, false)
+    if u_hot(nx, y + 14.0, 22.0, 22.0) {
+        u_tip("Next preset")
+        if u_pressed() && np > 0.5 { bind pi = (pi + 1.0) % np daw_undo_push() daw_inst_preset(t, list_get(presets, pi)) st_set("gr_pre" + num_str(t), pi) st_set("pc_cur" + num_str(t), list_get(presets, pi)) }
+    }
+    preset_chooser(t, "pc_panel", px, y + 40.0, 160.0)
+    # switches: sound on/off and hold
+    bind sx = nx + 44.0
+    bind snd = daw_track_get(t, "mute") < 0.5
+    bind r = ds_switch("gr_snd", sx, y + 14.0, 16.0, "snd", snd, ds_col("call"), "Sound on or off for this track")
+    if r >= 0.0 { daw_undo_push() daw_track_set(t, "mute", sel(r > 0.5, 0.0, 1.0)) }
+    gr_switch(t, sx, y + 40.0, "hold", "hold", "call", "Hold: keep the last note sounding after you let go")
+    # tempo and output
+    bind kx = sx + 100.0
+    gr_knob(t, kx, y + 28.0, 15.0, "tempo", gr_read("tempo", gr_get(t, "tempo")), "ctl", "Tempo for the lanes and the delay, 60 to 200 BPM")
+    gr_knob(t, kx + 64.0, y + 28.0, 15.0, "out", "out", "call", "Output level")
+    # stereo level meter: cells get denser toward the top
+    bind mx = kx + 120.0
+    bind lv = m_level(daw_track_get(t, "meter_l"))
+    bind rv = m_level(daw_track_get(t, "meter_r"))
+    bind k = 0.0
+    while k < 12.0 {
+        bind cy = y + 56.0 - k * 4.0
+        bind sp = 5.0 - k * 0.3
+        px_outline(mx, cy, 40.0, 4.0, ds_col("call"), 0.3)
+        if lv * 12.0 > k { ds_hatch(mx + 1.0, cy, 18.0, 4.0, ds_col("call"), 45.0, max(1.5, sp * 0.6), 0.9) }
+        if rv * 12.0 > k { ds_hatch(mx + 21.0, cy, 18.0, 4.0, ds_col("call"), 45.0, max(1.5, sp * 0.6), 0.9) }
+        bind k = k + 1.0
+    }
+    if u_hot(mx, y + 6.0, 40.0, 52.0) { u_tip("Output level meter, left and right") }
+    ds_word(x + w - 196.0, y + 4.0, 9.0, "plugin", ds_col("bind"), false)
+    plugin_chooser(t, "pl_panel", x + w - 196.0, y + 16.0, 196.0)
+    return h
+}
+
+# ── osc a ────────────────────────────────────────────────────────────────────
+fn gr_osc_a(t, x, y, w) {
+    ds_frame(x, y, w, 196.0, ds_col("asm"), "osc a")
+    gr_select(t, x + 12.0, y + 18.0, 14.0, "table", ["saw", "grwl", "vox", "mtl"], "asm", "Wavetable")
+    bind pk = daw_inst_plot(t, "wave", 64.0)
+    bind hts = []
+    bind i = 0.0
+    while i < len(pk) {
+        bind hts = list_push(hts, clampf(list_get(pk, i) * 0.5 + 0.5, 0.0, 1.0))
+        bind i = i + 1.0
+    }
+    ds_area(x + 12.0, y + 44.0, w - 24.0, 50.0, hts, ds_col("asm"), 45.0, 6.0, "Oscillator A: one cycle of the current wave")
+    gr_knob(t, x + 40.0, y + 118.0, 15.0, "pos", "pos", "asm", "Position: morphs the wavetable from one wave to the other")
+    gr_knob(t, x + 104.0, y + 118.0, 15.0, "detn", "detn", "asm", "Detune between the three stacked oscillators")
+    gr_select(t, x + 12.0, y + 164.0, 14.0, "stack", ["uni", "5th", "oct", "min", "maj"], "asm", "Stack intervals")
+}
+
+# ── osc b ────────────────────────────────────────────────────────────────────
+fn gr_osc_b(t, x, y, w) {
+    ds_frame(x, y, w, 196.0, ds_col("asm"), "osc b")
+    gr_select(t, x + 12.0, y + 18.0, 14.0, "b wave", ["sin", "tri", "saw", "sqr"], "asm", "Oscillator B wave")
+    # shape sketch
+    bind wv = round(gr_get(t, "b wave") * 3.0)
+    bind hts = []
+    bind i = 0.0
+    while i < 48.0 {
+        bind ph = i / 47.0
+        bind y0 = 0.5
+        if wv == 0.0 { bind y0 = 0.5 + 0.5 * sin(ph * 6.2831853 * 2.0) }
+        else if wv == 1.0 { bind y0 = 1.0 - abs(((ph * 2.0) % 1.0) * 2.0 - 1.0) }
+        else if wv == 2.0 { bind y0 = (ph * 2.0) % 1.0 }
+        else { bind y0 = sel((ph * 2.0) % 1.0 < 0.5, 1.0, 0.0) }
+        bind hts = list_push(hts, y0)
+        bind i = i + 1.0
+    }
+    ds_area(x + 12.0, y + 44.0, w - 24.0, 50.0, hts, ds_col("asm"), 135.0, 6.0, "Oscillator B: two cycles of the wave")
+    gr_knob(t, x + 36.0, y + 118.0, 14.0, "b rat", "rat", "asm", "Ratio of osc B to the note")
+    gr_knob(t, x + 36.0 + 58.0, y + 118.0, 14.0, "b fm", "fm", "asm", "FM: osc B modulates the frequency of osc A")
+    gr_knob(t, x + 36.0 + 116.0, y + 118.0, 14.0, "b lvl", "lvl", "asm", "How much of osc B you hear")
+    gr_knob(t, x + 36.0 + 174.0, y + 118.0, 14.0, "sub", "sub", "asm", "Sub oscillator, one octave down, after the drive")
+    gr_knob(t, x + 36.0 + 232.0, y + 118.0, 14.0, "nois", "nois", "asm", "Noise into the filter")
+}
+
+# ── filter ───────────────────────────────────────────────────────────────────
+fn gr_filter(t, x, y, w) {
+    ds_frame(x, y, w, 196.0, ds_col("func"), "filter")
+    gr_select(t, x + 12.0, y + 18.0, 14.0, "ftype", ["lp", "bp", "hp", "ntc", "vow"], "func", "Filter type")
+    bind fr = daw_inst_plot(t, "filter", 64.0)
+    ds_area(x + 12.0, y + 44.0, w - 24.0, 50.0, fr, ds_col("func"), 45.0, 6.0, "Filter frequency response")
+    gr_knob(t, x + 34.0, y + 118.0, 14.0, "cut", "cut", "func", "Cutoff frequency")
+    gr_knob(t, x + 34.0 + 56.0, y + 118.0, 14.0, "res", "res", "func", "Resonance")
+    gr_knob(t, x + 34.0 + 112.0, y + 118.0, 14.0, "vow", "vow", "func", "Vowel: u o a e i, used by the vowel filter")
+    gr_knob(t, x + 34.0 + 168.0, y + 118.0, 14.0, "drv", "drv", "func", "Drive amount")
+    gr_select(t, x + 12.0, y + 164.0, 14.0, "shaper", ["soft", "fold", "clip"], "func", "Drive shape")
+}
+
+# ── lanes ────────────────────────────────────────────────────────────────────
+# the ready-made shapes the shp button cycles through
+fn gr_shape(k, i) {
+    bind ph = i / 16.0
+    if k == 0.0 { return 0.5 - 0.5 * cos(ph * 6.2831853) }
+    if k == 1.0 { return 0.5 - 0.5 * cos(ph * 12.566371) }
+    if k == 2.0 { return 1.0 - ph }
+    if k == 3.0 { return ph }
+    if k == 4.0 { return sel(ph < 0.5, 1.0, 0.0) }
+    if k == 5.0 { return rand() }
+    if k == 6.0 { return (exp(0.0 - 4.0 * i / 15.0) - exp(0.0 - 4.0)) / (1.0 - exp(0.0 - 4.0)) }
+    return 0.0
+}
+
+fn gr_lane(t, l, x, y, w) {
+    bind key = "l" + num_str(l)
+    bind cc = ds_col("ctl")
+    bind rh = 58.0
+    ds_word(x, y + 4.0, 14.0, key, cc, false)
+    bind ex = x + 40.0
+    bind ctl_w = 312.0
+    bind ew = w - 40.0 - ctl_w - 8.0
+    bind eh = rh - 8.0
+    bind ey = y + 2.0
+    bind interp = round(gr_get(t, key + " int") * 2.0)
+    bind looping = gr_get(t, key + " loop") > 0.5
+    # grid (0 / 90 degrees)
+    px_outline(ex, ey, ew, eh, cc, 0.5)
+    bind g = 1.0
+    while g < 16.0 {
+        px_vline(ex + ew * g / 16.0, ey, eh, ds_col("ink"), sel(g % 4.0 < 0.5, 0.45, 0.18))
+        bind g = g + 1.0
+    }
+    px_hline(ex, ey + eh * 0.5, ew, ds_col("ink"), 0.2)
+    bind pts = []
+    bind i = 0.0
+    while i < 16.0 {
+        bind pts = list_push(pts, gr_get(t, key + " p" + num_str(i)))
+        bind i = i + 1.0
+    }
+    bind cw = ew / 16.0
+    if interp == 0.0 {
+        bind i = 0.0
+        while i < 16.0 {
+            bind bh = list_get(pts, i) * (eh - 2.0)
+            if bh > 0.5 { ds_hatch(ex + i * cw + 1.0, ey + eh - 1.0 - bh, cw - 2.0, bh, cc, 45.0, 3.0, 0.75) }
+            px_outline(ex + i * cw + 1.0, ey + eh - 1.0 - bh, cw - 2.0, max(1.0, bh), cc, 0.9)
+            bind i = i + 1.0
+        }
+    } else {
+        # smooth / straight area under the points, then point markers
+        bind hts = []
+        bind s = 0.0
+        while s < 64.0 {
+            bind pos = s / 63.0 * 15.0
+            bind i0 = min(floor(pos), 14.0)
+            bind f = pos - i0
+            if interp == 2.0 { bind f = (1.0 - cos(f * 3.14159265)) * 0.5 }
+            bind hts = list_push(hts, list_get(pts, i0) + (list_get(pts, i0 + 1.0) - list_get(pts, i0)) * f)
+            bind s = s + 1.0
+        }
+        # the curve spans point centres
+        ds_area(ex + cw * 0.5, ey, ew - cw, eh, hts, cc, 45.0, 4.0, "")
+        bind i = 0.0
+        while i < 16.0 {
+            bind mx = ex + (i + 0.5) * cw
+            bind my = ey + eh - 1.0 - list_get(pts, i) * (eh - 2.0)
+            px_outline(mx - 2.0, my - 2.0, 5.0, 5.0, cc, 1.0)
+            bind i = i + 1.0
+        }
+    }
+    # playhead (not when the user prefers reduced motion)
+    if daw_playing() > 0.5 && st_get("reduce_motion", 0.0) < 0.5 {
+        bind lens = [0.5, 1.0, 2.0, 4.0, 8.0, 16.0]
+        bind ln = list_get(lens, round(gr_get(t, key + " len") * 5.0))
+        bind ph = (daw_position() / ln) % 1.0
+        px_vline(ex + ph * ew, ey, eh, ds_col("call"), 0.9)
+    }
+    # drawing with the pointer
+    if u_hot(ex, ey, ew, eh) {
+        u_tip("Lane " + num_str(l) + ": draw the 16 points with the pointer")
+        if u_pressed() { u_set_active("gl" + num_str(l)) st_set("gl_last", 0.0 - 1.0) daw_undo_push() }
+    }
+    if u_active() == "gl" + num_str(l) {
+        if u_down() {
+            bind ci = clampf(floor((u_mx() - ex) / cw), 0.0, 15.0)
+            bind val = clampf(round((1.0 - (u_my() - ey) / eh) * 16.0) / 16.0, 0.0, 1.0)
+            bind last = st_get("gl_last", 0.0 - 1.0)
+            bind a = sel(last < 0.0, ci, last)
+            bind lo = min(a, ci)
+            bind hi = max(a, ci)
+            bind k = lo
+            while k <= hi {
+                daw_inst_set(t, key + " p" + num_str(k), val)
+                bind k = k + 1.0
+            }
+            st_set("gl_last", ci)
+        } else { u_set_active("") }
+    }
+    # controls
+    bind cx = x + w - ctl_w
+    bind lens_n = ["h", "1", "2", "4", "8", "16"]
+    bind cur = round(gr_get(t, key + " len") * 5.0)
+    bind r = ds_selector("gll" + num_str(l), cx, y + 4.0, 14.0, lens_n, cur, cc, "Lane length in beats")
+    if r >= 0.0 { daw_undo_push() daw_inst_set(t, key + " len", r / 5.0) }
+    bind r = ds_selector("gli" + num_str(l), cx + 162.0, y + 4.0, 14.0, ["stp", "lin", "crv"], interp, cc, "Interpolation")
+    if r >= 0.0 { daw_undo_push() daw_inst_set(t, key + " int", r / 2.0) }
+    bind lp = gr_get(t, key + " loop") > 0.5
+    bind r = ds_switch("glp" + num_str(l), cx, y + 30.0, 16.0, "loop", lp, cc, "Loop: repeat the shape (off: play once per note)")
+    if r >= 0.0 { daw_undo_push() daw_inst_set(t, key + " loop", r) }
+    bind tg = gr_get(t, key + " trig") > 0.5
+    bind r = ds_switch("glt" + num_str(l), cx + 90.0, y + 30.0, 16.0, "trig", tg, cc, "Trigger: restart a looping lane on every new note")
+    if r >= 0.0 { daw_undo_push() daw_inst_set(t, key + " trig", r) }
+    bind bx = cx + 190.0
+    px_outline(bx, y + 30.0, 56.0, 16.0, cc, 0.7)
+    ds_word(bx + 3.0, y + 33.0, 10.0, "shp", cc, false)
+    if u_hot(bx, y + 30.0, 56.0, 16.0) {
+        u_tip("Fill the lane with the next ready-made shape")
+        if u_pressed() {
+            bind k = st_get("gl_shp" + num_str(l), 0.0)
+            daw_undo_push()
+            bind i = 0.0
+            while i < 16.0 {
+                daw_inst_set(t, key + " p" + num_str(i), round(clampf(gr_shape(k, i), 0.0, 1.0) * 16.0) / 16.0)
+                bind i = i + 1.0
+            }
+            st_set("gl_shp" + num_str(l), (k + 1.0) % 8.0)
+        }
+    }
+    return rh
+}
+
+fn gr_lanes(t, x, y, w) {
+    bind h = 4.0 * 62.0 + 34.0
+    ds_frame(x, y, w, h, ds_col("ctl"), "lanes")
+    bind l = 1.0
+    while l <= 4.0 {
+        gr_lane(t, l, x + 14.0, y + 20.0 + (l - 1.0) * 62.0, w - 28.0)
+        bind l = l + 1.0
+    }
+    return h
+}
+
+# ── amp / env ────────────────────────────────────────────────────────────────
+fn gr_adsr(t, x, y, w, pre, title) {
+    ds_frame(x, y, w, 150.0, ds_col("ctl"), title)
+    bind a = 0.002 + pow(gr_get(t, pre + " a"), 2.0) * 2.0
+    bind d = 0.01 + pow(gr_get(t, pre + " d"), 2.0) * 3.0
+    bind s = gr_get(t, pre + " s")
+    bind r = 0.01 + pow(gr_get(t, pre + " r"), 2.0) * 3.0
+    bind hold = 0.6
+    bind tot = a + d + hold + r
+    bind px = x + 12.0
+    bind pw = w - 24.0
+    bind ph = 62.0
+    bind py = y + 18.0
+    px_outline(px, py, pw, ph, ds_col("ink"), 0.5)
+    bind wa = max(8.0, pw * a / tot)
+    bind wd = max(8.0, pw * d / tot)
+    bind wr = max(8.0, pw * r / tot)
+    bind ws = max(8.0, pw - wa - wd - wr)
+    # adjacent segments hatched at alternating angles
+    ds_area(px, py, wa, ph, [0.0, 1.0], ds_col("ctl"), 45.0, 4.0, "")
+    bind dh = []
+    bind i = 0.0
+    while i < 10.0 {
+        bind dh = list_push(dh, s + (1.0 - s) * exp(0.0 - 4.0 * i / 9.0))
+        bind i = i + 1.0
+    }
+    ds_area(px + wa, py, wd, ph, dh, ds_col("ctl"), 135.0, 4.0, "")
+    ds_area(px + wa + wd, py, ws, ph, [s, s], ds_col("ctl"), 45.0, 4.0, "")
+    bind rh = []
+    bind i = 0.0
+    while i < 10.0 {
+        bind rh = list_push(rh, s * exp(0.0 - 4.0 * i / 9.0))
+        bind i = i + 1.0
+    }
+    ds_area(px + wa + wd + ws, py, wr, ph, rh, ds_col("ctl"), 135.0, 4.0, "")
+    if u_hot(px, py, pw, ph) { u_tip(title + " envelope: attack, decay, sustain, release") }
+    bind kx = x + 40.0
+    bind k = 0.0
+    while k < 4.0 {
+        bind nm = list_get(["a", "d", "s", "r"], k)
+        gr_knob(t, kx + k * 62.0, y + 112.0, 14.0, pre + " " + nm, nm, "ctl", title + " " + list_get(["attack", "decay", "sustain", "release"], k))
+        bind k = k + 1.0
+    }
+    return 150.0
+}
+
+# ── matrix ───────────────────────────────────────────────────────────────────
+fn gr_matrix(t, x, y, w) {
+    bind yc = ds_col("bind")
+    bind h = 7.0 * 22.0 + 56.0
+    ds_frame(x, y, w, h, yc, "matrix")
+    bind srcs = ["l1", "l2", "l3", "l4", "env", "vel", "whl"]
+    bind dsts = "pwfcqvdanr"
+    bind names = ["pitch", "wave position", "FM amount", "cutoff", "resonance", "vowel", "drive", "amp", "pan", "lane 1 rate"]
+    bind gx = x + 52.0
+    bind cwid = min(24.0, (w - 70.0) / 10.0)
+    bind d = 0.0
+    while d < 10.0 {
+        ds_tile(gx + d * cwid + 1.0, y + 18.0, cwid - 3.0, str_slice(dsts, d, 1.0), ds_col("ink"), false)
+        bind d = d + 1.0
+    }
+    bind s = 0.0
+    while s < 7.0 {
+        bind ry = y + 38.0 + s * 22.0
+        ds_word(x + 10.0, ry + 3.0, 12.0, list_get(srcs, s), yc, false)
+        bind d = 0.0
+        while d < 10.0 {
+            bind nm = "m " + list_get(srcs, s) + str_slice(dsts, d, 1.0)
+            bind amt = clampf(round(gr_get(t, nm) * 8.0 - 4.0), 0.0 - 4.0, 4.0)
+            bind cx = gx + d * cwid + 1.0
+            bind cs = cwid - 3.0
+            bind ch = 18.0
+            bind id = "gm" + nm
+            if amt == 0.0 {
+                px_outline(cx, ry, cs, ch, ds_col("ink"), 0.4)
+            } else {
+                bind sp = 8.0 - abs(amt) * 1.5
+                if amt > 0.0 { ds_cross(cx + 1.0, ry + 1.0, cs - 2.0, ch - 2.0, yc, sp, 0.8) }
+                else {
+                    ds_hatch(cx + 1.0, ry + 1.0, cs - 2.0, ch - 2.0, yc, 30.0, sp, 0.8)
+                    ds_hatch(cx + 1.0, ry + 1.0, cs - 2.0, ch - 2.0, yc, 120.0, sp, 0.8)
+                    px_rect(cx + cs * 0.5 - 3.0, ry + ch * 0.5 - 1.0, 6.0, 2.0, 16777215.0, 0.95)
+                }
+                px_outline(cx, ry, cs, ch, yc, 0.9)
+            }
+            if u_hot(cx, ry, cs, ch) {
+                u_tip(list_get(srcs, s) + " to " + list_get(names, d) + ": " + sel(amt > 0.0, "+", "") + num_str(amt) + " (drag up or down, or tap to step)")
+                if u_pressed() {
+                    u_set_active(id)
+                    st_set("gm_y0", u_my())
+                    st_set("gm_a0", amt)
+                    st_set("gm_moved", 0.0)
+                    daw_undo_push()
+                }
+            }
+            if u_active() == id {
+                if u_down() {
+                    bind dy = floor((st_get("gm_y0", 0.0) - u_my()) / 9.0)
+                    if dy != 0.0 { st_set("gm_moved", 1.0) }
+                    bind na = clampf(st_get("gm_a0", 0.0) + dy, 0.0 - 4.0, 4.0)
+                    if na != amt { daw_inst_set(t, nm, (na + 4.0) / 8.0) }
+                } else {
+                    u_set_active("")
+                    if st_get("gm_moved", 0.0) < 0.5 {
+                        bind na = amt + 1.0
+                        if na > 4.0 { bind na = 0.0 - 4.0 }
+                        daw_inst_set(t, nm, (na + 4.0) / 8.0)
+                    }
+                }
+            }
+            bind d = d + 1.0
+        }
+        bind s = s + 1.0
+    }
+    return h
+}
+
+# ── footer: faders, keyboard, legend, performance knobs ─────────────────────────
+fn gr_is_black(k) {
+    bind n = k % 12.0
+    return n == 1.0 || n == 3.0 || n == 6.0 || n == 8.0 || n == 10.0
+}
+
+fn gr_keyboard(t, x, y, w, h) {
+    bind cc = ds_col("call")
+    bind lo = 24.0
+    bind nwhite = 35.0
+    bind kw = w / nwhite
+    bind held = st_get("gr_key", 0.0 - 1.0)
+    bind hit = 0.0 - 1.0
+    bind vel = 0.7
+    # white keys
+    bind k = 0.0
+    bind wi = 0.0
+    while k < 60.0 {
+        bind key = lo + k
+        if !gr_is_black(key) {
+            bind kx = x + wi * kw
+            if key == held { ds_cross(kx + 1.0, y + 1.0, kw - 2.0, h - 2.0, cc, 4.0, 0.7) }
+            px_outline(kx, y, kw, h, cc, 0.45)
+            if u_hot(kx, y, kw, h) && u_my() > y + h * 0.58 { bind hit = key bind vel = clampf(0.35 + 0.65 * (u_my() - y) / h, 0.35, 1.0) }
+            bind wi = wi + 1.0
+        }
+        bind k = k + 1.0
+    }
+    # black keys on top
+    bind k = 0.0
+    bind wi = 0.0
+    while k < 60.0 {
+        bind key = lo + k
+        if !gr_is_black(key) { bind wi = wi + 1.0 }
+        else {
+            bind kx = x + wi * kw - kw * 0.3
+            bind bh = h * 0.58
+            px_rect(kx, y, kw * 0.6, bh, 0.0)
+            ds_hatch(kx, y, kw * 0.6, bh, cc, 45.0, sel(key == held, 3.0, 6.0), sel(key == held, 0.9, 0.5))
+            px_outline(kx, y, kw * 0.6, bh, cc, 0.8)
+            if u_hot(kx, y, kw * 0.6, bh) { bind hit = key bind vel = clampf(0.35 + 0.65 * (u_my() - y) / bh, 0.35, 1.0) }
+        }
+        bind k = k + 1.0
+    }
+    if hit >= 0.0 && u_pressed() {
+        st_set("gr_key", hit)
+        daw_live(t, hit, vel, 1.0)
+        u_set_active("gr_keys")
+    }
+    if u_active() == "gr_keys" && !u_down() {
+        if held >= 0.0 { daw_live(t, held, 0.5, 0.0) }
+        st_set("gr_key", 0.0 - 1.0)
+        u_set_active("")
+    }
+    if u_hot(x, y, w, h) { u_tip("Keyboard from C1: press lower on a key to play harder") }
+}
+
+fn gr_legend(x, y) {
+    bind keys = ["asm", "lit", "bind", "ctl", "call", "func", "mod", "ink"]
+    bind what = ["sound sources", "literals", "presets, matrix", "time", "in and out", "transforms", "identity", "structure"]
+    bind i = 0.0
+    while i < 8.0 {
+        bind c = (i % 4.0)
+        bind r = floor(i / 4.0)
+        bind lx = x + c * 112.0
+        bind ly = y + r * 16.0
+        px_outline(lx, ly, 10.0, 10.0, ds_col(list_get(keys, i)), 0.9)
+        ds_hatch(lx + 1.0, ly + 1.0, 8.0, 8.0, ds_col(list_get(keys, i)), 45.0, 3.0, 0.8)
+        g_text(lx + 14.0, ly - 1.0, 10.0, ds_col(list_get(keys, i)), list_get(what, i))
+        bind i = i + 1.0
+    }
+}
+
+fn gr_footer(t, x, y, w, narrow) {
+    bind cc = ds_col("call")
+    bind h = 150.0
+    ds_frame(x, y, w, h, ds_col("ink"), "play")
+    bind fy = y + 18.0
+    bind r = ds_fader("grbend", x + 16.0, fy, 18.0, 84.0, "bend", gr_get(t, "bend"), cc, 0.5, "Pitch bend, plus or minus 2 semitones; springs back")
+    if u_has(r) { gr_set(t, "bend", r) }
+    bind r = ds_fader("grwhl", x + 52.0, fy, 18.0, 84.0, "mod", gr_get(t, "whl"), cc, 0.0 - 1.0, "Mod wheel: a source in the matrix")
+    if u_has(r) { gr_set(t, "whl", r) }
+    bind kx = x + 90.0
+    bind kw = w - 90.0 - sel(narrow, 16.0, 270.0)
+    gr_keyboard(t, kx, fy, kw, 84.0)
+    gr_legend(kx, y + h - 38.0)
+    if !narrow {
+        bind px = x + w - 250.0
+        gr_knob(t, px + 20.0, fy + 18.0, 14.0, "glid", "glid", "ctl", "Glide: how slowly overlapping notes slide")
+        gr_knob(t, px + 80.0, fy + 18.0, 14.0, "wide", "wide", "call", "Width: short stereo delays")
+        gr_knob(t, px + 140.0, fy + 18.0, 14.0, "dely", "dely", "call", "Delay send, dotted eighths at the tempo")
+        gr_knob(t, px + 200.0, fy + 18.0, 14.0, "verb", "verb", "call", "Reverb send")
+    }
+    return h
+}
+
+# ── the whole panel ──────────────────────────────────────────────────────────
+fn growl_panel(x, y, w, h) {
+    g_rect(x, y, w, h, 0.0)
+    bind t = st_get("sel_t", 0.0)
+    if !u_down() { st_set("gr_drag", "") }
+    bind cw = min(w - 32.0, 1180.0)
+    bind x0 = x + 16.0 + (w - 32.0 - cw) * 0.5
+    bind narrow = cw < 760.0
+    bind off = st_get("gr_scroll", 0.0)
+    u_clip(x, y, w, h)
+    bind yy = y + 18.0 - off
+    bind y_start = yy
+    bind yy = yy + gr_header(t, x0, yy, cw) + 18.0
+    bind colw = sel(narrow, cw, floor((cw - 32.0) / 3.0))
+    if narrow {
+        gr_osc_a(t, x0, yy, colw)
+        bind yy = yy + 214.0
+        gr_osc_b(t, x0, yy, colw)
+        bind yy = yy + 214.0
+        gr_filter(t, x0, yy, colw)
+        bind yy = yy + 214.0
+    } else {
+        gr_osc_a(t, x0, yy, colw)
+        gr_osc_b(t, x0 + colw + 16.0, yy, colw)
+        gr_filter(t, x0 + (colw + 16.0) * 2.0, yy, colw)
+        bind yy = yy + 214.0
+    }
+    bind yy = yy + gr_lanes(t, x0, yy, cw) + 18.0
+    if narrow {
+        gr_adsr(t, x0, yy, colw, "amp", "amp")
+        bind yy = yy + 168.0
+        gr_adsr(t, x0, yy, colw, "env", "env")
+        bind yy = yy + 168.0
+        bind yy = yy + gr_matrix(t, x0, yy, colw) + 18.0
+    } else {
+        gr_adsr(t, x0, yy, colw, "amp", "amp")
+        gr_adsr(t, x0 + colw + 16.0, yy, colw, "env", "env")
+        gr_matrix(t, x0 + (colw + 16.0) * 2.0, yy, colw)
+        bind yy = yy + 7.0 * 22.0 + 56.0 + 18.0
+    }
+    bind yy = yy + gr_footer(t, x0, yy, cw, narrow) + 20.0
+    if narrow {
+        # glide / width / delay / reverb under the keyboard on narrow screens
+        bind kx0 = x0 + 40.0
+        gr_knob(t, kx0, yy + 16.0, 14.0, "glid", "glid", "ctl", "Glide: how slowly overlapping notes slide")
+        gr_knob(t, kx0 + 64.0, yy + 16.0, 14.0, "wide", "wide", "call", "Width: short stereo delays")
+        gr_knob(t, kx0 + 128.0, yy + 16.0, 14.0, "dely", "dely", "call", "Delay send, dotted eighths at the tempo")
+        gr_knob(t, kx0 + 192.0, yy + 16.0, 14.0, "verb", "verb", "call", "Reverb send")
+        bind yy = yy + 56.0
+    }
+    u_unclip()
+    # scrolling last, so a knob under the pointer gets the wheel first
+    st_set("gr_scroll", u_scroll_y("gr_sb", x, y, w - 1.0, h, yy - y_start + 36.0, off))
+}

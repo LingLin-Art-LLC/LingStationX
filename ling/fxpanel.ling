@@ -1,0 +1,407 @@
+# ━━━ fxpanel.ling — the effect window, drawn in the Ling design system (see ds.ling) ━━━
+# Every effect is described by a list of sections: "title|colour key|columns|tokens". A token is a knob (a parameter name),
+# a choice ("@param:one/two/three": tiles when there are five or fewer, a < name > stepper when there are more) or "~bands" (the live
+# display of the effect, when it has one). The sections flow left to right and wrap, the window grows to fit them.
+# Colour keys mean what they do on the instrument panels: asm = sound source / drive, func = filter / tone, ctl = time and motion,
+# call = space / in-out, bind = presets, lit = resonance, mod = character, ink = structure.
+
+fn fxp_tables() { return ["Vowel", "Comb", "Harmonic", "Hollow", "Rainbow", "Digital", "Tilt", "Bell", "Yoi", "Ripple", "Notches", "Stairs"] }
+
+fn fxp_join(items, sep) {
+    bind s = ""
+    bind i = 0.0
+    while i < len(items) {
+        bind s = s + sel(i > 0.5, sep, "") + list_get(items, i)
+        bind i = i + 1.0
+    }
+    return s
+}
+
+fn fxp_spec(name) {
+    if name == "EQ" { return ["bands|func|3|low,mid,high"] }
+    if name == "Compressor" { return ["dynamics|ctl|5|threshold,ratio,attack,release,makeup"] }
+    if name == "Drive" { return ["drive|asm|2|amount,mix"] }
+    if name == "Delay" { return ["echo|ctl|3|time,feedback,mix"] }
+    if name == "Reverb" { return ["room|call|3|mix,size,damp"] }
+    if name == "Chorus" { return ["motion|ctl|3|rate,depth,mix"] }
+    if name == "Vox Filter" { return ["filter|func|4|hp,slope,lp,res", "tone|bind|3|tilt,dyn,mix"] }
+    if name == "Vox Reverb" { return ["space|call|4|mix,decay,predelay,size", "tone|func|3|damp,lowcut,highcut", "motion|ctl|4|duck,width,early,mod"] }
+    if name == "Vocal Halo" { return ["stereo|call|3|width,halo,double", "tone|func|3|presence,air,deess", "dynamics|ctl|4|punch,bloom,focus,mix"] }
+    if name == "Rainbow Hypergrowl" {
+        return ["drive|asm|6|drive,fold,bias,crush,ring,ringhz", "comb|lit|3|comb,ctune,cmod", "out|ink|3|width,level,mix", "table|func|5|@table:" + fxp_join(fxp_tables(), "/") + ",@tableb:" + fxp_join(fxp_tables(), "/") + ",~bands,blend,pos,res,shift,spread,tilt,body|n", "motion|ctl|4|@shape:sin/tri/saw/sqr/s&h,rate,motion,steps,follow,drift,wobble", "grain|call|5|gmix,gtime,gsize,gdens,gspray,gpitch,grand,grev,gfb,gwidth", "spectral|mod|3|squash,focus,sshift,sgate,blur,stilt"]
+    }
+    return []
+}
+
+# the tile word under a knob (6 letters at most)
+fn fxp_label(nm) {
+    if nm == "feedback" { return "fdbk" }
+    if nm == "threshold" { return "thresh" }
+    if nm == "release" { return "rel" }
+    if nm == "attack" { return "atk" }
+    if nm == "makeup" { return "gain" }
+    if nm == "predelay" { return "predly" }
+    if nm == "presence" { return "presnc" }
+    if nm == "highcut" { return "hicut" }
+    return str_slice(nm, 0.0, min(6.0, str_len(nm)))
+}
+
+fn fxp_find(ps, nm) {
+    bind i = 0.0
+    while i * 2.0 < len(ps) {
+        if list_get(ps, i * 2.0) == nm { return i }
+        bind i = i + 1.0
+    }
+    return 0.0 - 1.0
+}
+
+fn fxp_pct(v) { return num_str(round(v * 100.0)) + "%" }
+fn fxp_db(x) { return sel(x >= 0.0, "+", "") + num_str(round(x * 10.0) / 10.0) + "db" }
+fn fxp_hz(x) { return sel(x >= 1000.0, num_str(round(x / 100.0) / 10.0) + "k", num_str(round(x))) + "hz" }
+
+# the readout shown while a knob is being dragged
+fn fxp_read(fx, nm, i, v) {
+    if fx == "Compressor" { return comp_display(i, v) }
+    if fx == "EQ" { return fxp_db((v - 0.5) * 24.0) }
+    if fx == "Delay" {
+        if nm == "time" { return num_str(round((0.02 + v * 1.5) * 1000.0)) + "ms" }
+        if nm == "feedback" { return fxp_pct(v * 0.95) }
+    }
+    if fx == "Chorus" && nm == "rate" { return fmt2(0.1 + v * 4.0) + "hz" }
+    if fx == "Rainbow Hypergrowl" {
+        if nm == "table" || nm == "tableb" { return list_get(fxp_tables(), min(11.0, floor(v * 12.0))) }
+        if nm == "shape" { return list_get(["sine", "tri", "saw", "square", "s&h"], min(4.0, floor(v * 5.0))) }
+        if nm == "rate" { return fmt2(0.05 * pow(200.0, v)) + "hz" }
+        if nm == "ringhz" { return fxp_hz(20.0 * pow(100.0, v)) }
+        if nm == "ctune" { return fxp_hz(40.0 * pow(50.0, v)) }
+        if nm == "gtime" { return num_str(round(5.0 * pow(180.0, v))) + "ms" }
+        if nm == "gsize" { return num_str(round(10.0 * pow(30.0, v))) + "ms" }
+        if nm == "gdens" { return num_str(round(2.0 * pow(60.0, v))) + "/s" }
+        if nm == "gpitch" { return sel(v >= 0.5, "+", "") + num_str(round((v - 0.5) * 48.0)) + "st" }
+        if nm == "grand" { return num_str(round(v * 12.0)) + "st" }
+        if nm == "shift" { return sel(v >= 0.5, "+", "") + fmt2((v - 0.5) * 3.0) + "oct" }
+        if nm == "wobble" { return fmt2(v * 2.0) + "oct" }
+        if nm == "level" { return fxp_db((v - 0.5) * 24.0) }
+        if nm == "crush" { return num_str(round(16.0 - v * 13.0)) + "bit" }
+        if nm == "sshift" { return sel(v >= 0.5, "+", "") + num_str(round((v - 0.5) * 80.0)) + "bin" }
+        if nm == "stilt" || nm == "tilt" { return fxp_db((v - 0.5) * 2.0 * 9.0) }
+        if nm == "bias" { return num_str(round((v - 0.5) * 200.0)) }
+        if nm == "width" { return fxp_pct(v * 2.0) }
+        if nm == "steps" { return sel(v < 0.03, "smooth", num_str(round(2.0 + (1.0 - v) * 14.0)) + " steps") }
+        if nm == "focus" { return num_str(round(2.0 + (1.0 - v) * (1.0 - v) * 40.0)) + " bins" }
+    }
+    return fxp_pct(v)
+}
+
+# what a knob does (the tooltip)
+fn fxp_tip(fx, nm) {
+    if fx == "Rainbow Hypergrowl" {
+        if nm == "drive" { return "Drive: pushes the signal into the fold so it fills with harmonics for the filter to shape" }
+        if nm == "fold" { return "Fold: from soft saturation toward a sine wavefolder, which makes new harmonics as it folds back" }
+        if nm == "bias" { return "Bias: pushes the wave off centre before the fold, for even harmonics and an uneven, snarling edge" }
+        if nm == "crush" { return "Crush: fewer bits and a held sample rate: grit and digital aliasing" }
+        if nm == "ring" { return "Ring: ring modulation, which adds sidebands that are not harmonics of the note" }
+        if nm == "ringhz" { return "Ring frequency, 20 Hz to 2 kHz" }
+        if nm == "table" { return "Table A: the spectral shape the 24-band filter bank follows (vowels, comb, yoi, rainbow, digital steps ...)" }
+        if nm == "tableb" { return "Table B: a second shape, crossfaded with A by blend" }
+        if nm == "blend" { return "Blend between table A and table B" }
+        if nm == "pos" { return "Position: where in the table the filter is; the motion moves it around this point" }
+        if nm == "res" { return "Resonance of every band: higher is more vocal and more ringing" }
+        if nm == "shift" { return "Shift: slides the whole filter bank up or down in octaves" }
+        if nm == "spread" { return "Spread (the rainbow): detunes the bands from each other and runs the right channel's motion late, so the sound widens" }
+        if nm == "tilt" { return "Tilt: boosts the highs of the bank and cuts the lows, or the other way" }
+        if nm == "body" { return "Body: the clean low end of the input kept under the filtered sound, so a bass does not thin out" }
+        if nm == "comb" { return "Comb: a feedback comb filter for a metallic, singing resonance" }
+        if nm == "ctune" { return "Comb tuning in Hz" }
+        if nm == "cmod" { return "Comb motion: the second LFO wobbles the comb's tuning" }
+        if nm == "rate" { return "Motion rate, 0.05 to 10 Hz" }
+        if nm == "motion" { return "Motion depth: how far the table position swings with the LFO" }
+        if nm == "shape" { return "Motion shape: sine, triangle, saw, square or sample and hold" }
+        if nm == "steps" { return "Steps: turns the smooth motion into a staircase of this many stops" }
+        if nm == "follow" { return "Follow: harder notes push the table position further (an envelope follower)" }
+        if nm == "drift" { return "Drift: a slow random walk added to the table position, so no two bars are alike" }
+        if nm == "wobble" { return "Wobble: the second LFO modulates the shift, the comb and the grain pitch" }
+        if nm == "gmix" { return "Grain mix: how much of the grain delay you hear; 0 turns the grains off" }
+        if nm == "gtime" { return "Grain delay time: how far back in the last two seconds the grains read from" }
+        if nm == "gsize" { return "Grain size, 10 to 300 ms" }
+        if nm == "gdens" { return "Grain density: grains started per second" }
+        if nm == "gspray" { return "Spray: how randomly the grains scatter their read position" }
+        if nm == "gpitch" { return "Grain pitch: transposes every grain, +- 24 semitones" }
+        if nm == "grand" { return "Grain pitch random: each grain gets a random pitch up to this many semitones either way" }
+        if nm == "grev" { return "Reverse: the chance that a grain plays backwards" }
+        if nm == "gfb" { return "Grain feedback: the grains feed what they play back into the buffer for trails" }
+        if nm == "gwidth" { return "Grain width: how far the grains are spread over the stereo field" }
+        if nm == "squash" { return "Squash: the spectral compressor pulls loud harmonics down and quiet ones up toward the local average, so every harmonic speaks" }
+        if nm == "focus" { return "Focus: how narrow the neighbourhood the spectral compressor averages over is; high is per-harmonic, low is per-formant" }
+        if nm == "sshift" { return "Spectral shift: slides every harmonic up or down by whole frequency bins, which makes digital, inharmonic tones" }
+        if nm == "sgate" { return "Spectral gate: silences the weak bins, leaving only the strongest partials" }
+        if nm == "blur" { return "Blur: smears the spectrum in time" }
+        if nm == "stilt" { return "Spectral tilt: a gentle slope across the whole spectrum" }
+        if nm == "width" { return "Stereo width: 100% is as it is, 0 is mono, more is wider" }
+        if nm == "level" { return "Output level, +- 12 dB" }
+        if nm == "mix" { return "Mix of the effect against the dry sound (the dry is delayed to line up)" }
+    }
+    if nm == "mix" { return "Mix of the effect against the dry sound" }
+    if nm == "feedback" { return "Feedback: how much of the echo goes round again" }
+    if nm == "predelay" { return "Pre-delay before the reverb starts" }
+    if nm == "width" { return "Stereo width" }
+    if nm == "decay" { return "How long the reverb tail lasts" }
+    if nm == "damp" { return "Damping: how fast the highs die away in the tail" }
+    if nm == "size" { return "Room size" }
+    if nm == "threshold" { return "Threshold: the level where compression starts" }
+    if nm == "ratio" { return "Ratio: how hard it squashes above the threshold" }
+    if nm == "attack" { return "Attack: how fast it clamps down" }
+    if nm == "release" { return "Release: how fast it lets go" }
+    if nm == "makeup" { return "Makeup gain after compression" }
+    return fx + ": " + nm
+}
+
+# ── small ds widgets ─────────────────────────────────────────────────────────
+# a tile-word button: hatched while the pointer is on it. Returns true on a press.
+fn fxp_btn(x, y, label, col, tip) {
+    bind w = ds_word_w(12.0, label)
+    bind hot = u_hot(x, y, w, 12.0)
+    ds_word(x, y, 12.0, label, sel(hot, c_mix(col, 16777215.0, 0.3), col), hot)
+    if hot {
+        u_tip(tip)
+        if u_pressed() { return true }
+    }
+    return false
+}
+
+# one gesture = one undo step
+fn fxp_set(t, f, pi, id, v) {
+    if st_get("fxp_drag", "") != id {
+        daw_undo_push()
+        st_set("fxp_drag", id)
+    }
+    daw_fx_set(t, f, pi, v)
+}
+
+# a choice token "@param:a/b/c"; returns the width used. `y` is the top of its row.
+fn fxp_choice(t, f, fx, ps, tok, x, y, col, draw) {
+    bind parts = str_split(str_slice(tok, 1.0, str_len(tok) - 1.0), ":")
+    bind nm = list_get(parts, 0)
+    bind names = str_split(list_get(parts, 1), "/")
+    bind n = len(names)
+    bind pi = fxp_find(ps, nm)
+    bind cur = min(n - 1.0, floor(sel(pi >= 0.0, list_get(ps, pi * 2.0 + 1.0), 0.0) * n))
+    if n <= 5.0 {
+        if !draw { return ds_selector_w(14.0, names) }
+        bind r = ds_selector("fxc" + nm, x, y, 14.0, names, cur, col, fxp_label(nm))
+        if r >= 0.0 && pi >= 0.0 { fxp_set(t, f, pi, "c" + nm, (r + 0.5) / n) }
+        return ds_selector_w(14.0, names)
+    }
+    # a stepper: < name >
+    bind nw = 118.0
+    if !draw { return nw + 52.0 }
+    bind lab = fxp_label(nm)
+    ds_tile(x, y, 18.0, "<", col, false)
+    if u_hot(x, y, 18.0, 18.0) {
+        u_tip("Previous " + nm)
+        if u_pressed() && pi >= 0.0 { fxp_set(t, f, pi, "c" + nm, (((cur + n - 1.0) % n) + 0.5) / n) st_set("fxp_drag", "") }
+    }
+    px_outline(x + 22.0, y, nw, 18.0, col, 0.5)
+    ds_hatch(x + 23.0, y + 1.0, nw - 2.0, 16.0, col, 45.0, 4.0, 0.25)
+    bind nmx = list_get(names, cur)
+    g_text_c(x + 22.0 + nw * 0.5, y + 3.0, 12.0, 16777215.0, nmx)
+    ds_tile(x + 26.0 + nw, y, 18.0, ">", col, false)
+    if u_hot(x + 26.0 + nw, y, 18.0, 18.0) {
+        u_tip("Next " + nm)
+        if u_pressed() && pi >= 0.0 { fxp_set(t, f, pi, "c" + nm, (((cur + 1.0) % n) + 0.5) / n) st_set("fxp_drag", "") }
+    }
+    if u_hot(x + 22.0, y, nw, 18.0) { u_tip(fxp_tip(fx, nm)) }
+    return nw + 52.0
+}
+
+# the live display of an effect (the filter bank of the growl, with the motion marker and the grain meter)
+fn fxp_bands(t, f, x, y, w, col, draw) {
+    if !draw { return 0.0 }
+    bind v = daw_fx_view(t, f)
+    if len(v) < 3.0 { return 0.0 }
+    bind nb = len(v) - 2.0
+    bind hts = []
+    bind i = 0.0
+    while i < nb {
+        bind hts = list_push(hts, clampf(list_get(v, i), 0.0, 1.0))
+        bind i = i + 1.0
+    }
+    ds_area(x, y, w, 52.0, hts, col, 45.0, 6.0, "The filter bank right now: the gain of each of the 24 bands, low to high")
+    # the motion marker rides along the top edge, the grain meter fills from the bottom right
+    bind lf = list_get(v, nb)
+    g_rect(x + 2.0 + lf * (w - 8.0), y + 1.0, 4.0, 3.0, 16777215.0)
+    bind gn = list_get(v, nb + 1.0)
+    if gn > 0.01 { ds_cross(x + w - 22.0, y + 52.0 - 4.0 - gn * 36.0, 18.0, gn * 36.0, ds_col("call"), 3.0, 0.8) }
+    return 0.0
+}
+
+# lay the sections out (and draw them when `draw`): returns [width, height]
+fn fxp_flow(t, f, fx, ps, maxw, ox, oy, draw) {
+    bind secs = fxp_spec(fx)
+    bind cx = 0.0
+    bind cy = 0.0
+    bind rowh = 0.0
+    bind maxx = 0.0
+    bind s = 0.0
+    while s < len(secs) {
+        bind fields = str_split(list_get(secs, s), "|")
+        bind title = list_get(fields, 0)
+        bind col = ds_col(list_get(fields, 1))
+        bind cols = to_number(list_get(fields, 2))
+        bind toks = str_split(list_get(fields, 3), ",")
+        bind nsel = 0.0
+        bind nplot = 0.0
+        bind nknob = 0.0
+        bind selw = 0.0
+        bind k = 0.0
+        while k < len(toks) {
+            bind tk = list_get(toks, k)
+            if str_starts_with(tk, "@") {
+                bind nsel = nsel + 1.0
+                bind selw = max(selw, fxp_choice(t, f, fx, ps, tk, 0.0, 0.0, col, false))
+            } else if str_starts_with(tk, "~") { bind nplot = nplot + 1.0 }
+            else { bind nknob = nknob + 1.0 }
+            bind k = k + 1.0
+        }
+        bind rows = ceil(nknob / max(1.0, cols))
+        bind w = max(cols * 64.0, selw) + 24.0
+        bind h = 24.0 + nsel * 26.0 + nplot * 62.0 + rows * 62.0 + 10.0
+        if cx > 0.5 && (cx + w > maxw || (len(fields) > 4.5 && list_get(fields, 4) == "n")) {
+            bind cx = 0.0
+            bind cy = cy + rowh + 16.0
+            bind rowh = 0.0
+        }
+        if draw {
+            bind sx = ox + cx
+            bind sy = oy + cy
+            ds_frame(sx, sy, w, h, col, title)
+            bind py = sy + 16.0
+            bind kj = 0.0
+            bind k = 0.0
+            while k < len(toks) {
+                bind tk = list_get(toks, k)
+                if str_starts_with(tk, "@") {
+                    fxp_choice(t, f, fx, ps, tk, sx + 12.0, py, col, true)
+                    bind py = py + 26.0
+                } else if str_starts_with(tk, "~") {
+                    fxp_bands(t, f, sx + 12.0, py, w - 24.0, col, true)
+                    bind py = py + 62.0
+                }
+                bind k = k + 1.0
+            }
+            bind k = 0.0
+            while k < len(toks) {
+                bind tk = list_get(toks, k)
+                if !str_starts_with(tk, "@") && !str_starts_with(tk, "~") {
+                    bind pi = fxp_find(ps, tk)
+                    if pi >= 0.0 {
+                        bind v = list_get(ps, pi * 2.0 + 1.0)
+                        bind kx = sx + 12.0 + (kj % cols) * 64.0 + 32.0
+                        bind ky = py + floor(kj / cols) * 62.0 + 16.0
+                        bind nv = ds_knob("fxk" + num_str(pi), kx, ky, 14.0, fxp_label(tk), v, col, fxp_read(fx, tk, pi, v), fxp_tip(fx, tk))
+                        if u_has(nv) { fxp_set(t, f, pi, "k" + num_str(pi), nv) }
+                    }
+                    bind kj = kj + 1.0
+                }
+                bind k = k + 1.0
+            }
+        }
+        bind cx = cx + w + 14.0
+        bind rowh = max(rowh, h)
+        bind maxx = max(maxx, cx - 14.0)
+        bind s = s + 1.0
+    }
+    return [maxx, cy + rowh]
+}
+
+# ── the window ───────────────────────────────────────────────────────────────
+fn modal_fxview() {
+    bind t = st_get("fx_view_t", 0.0)
+    bind f = st_get("fx_view_i", 0.0)
+    bind fx = daw_fx_name(t, f)
+    if fx == "" {
+        modal_close()
+        return 0.0
+    }
+    bind owner = sel(t < 0.0, "master", daw_track_name(t))
+    bind ps = daw_fx_params(t, f)
+    bind W = get_width()
+    bind H = get_height()
+    bind maxw = min(W - 60.0, 1270.0)
+    bind size = fxp_flow(t, f, fx, ps, maxw - 40.0, 0.0, 0.0, false)
+    bind pw = max(520.0, list_get(size, 0) + 40.0)
+    bind ph = min(H - 24.0, list_get(size, 1) + 104.0)
+    bind px = floor((W - pw) * 0.5)
+    bind py = max(8.0, floor((H - ph) * 0.5))
+    g_rect_a(0.0, 0.0, W, H, 0.0, 0.6)
+    g_rect(px, py, pw, ph, 0.0)
+    ds_frame(px, py, pw, ph, ds_col("ink"), "")
+    if !u_down() { st_set("fxp_drag", "") }
+    # header: the name in tiles, the owner, then the switches
+    bind nc = ds_col("mod")
+    ds_word(px + 22.0, py + 16.0, 18.0, fx, nc, false)
+    g_text(px + 24.0, py + 40.0, 10.0, C_TEXT_DIM, "on " + owner)
+    bind hx = px + pw - 34.0
+    # close
+    ds_tile(hx, py + 14.0, 22.0, "x", ds_col("asm"), false)
+    if u_hot(hx, py + 14.0, 22.0, 22.0) {
+        u_tip("Close (Esc)")
+        if u_pressed() { modal_close() }
+    }
+    # bypass
+    bind byp = daw_fx_bypassed(t, f) > 0.5
+    bind rb = ds_switch("fxp_on", hx - 74.0, py + 16.0, 18.0, "on", !byp, ds_col("ctl"), "Effect on or bypassed")
+    if rb >= 0.0 {
+        daw_undo_push()
+        daw_fx_bypass(t, f, sel(rb > 0.5, 0.0, 1.0))
+    }
+    # init and randomize
+    if fxp_btn(hx - 150.0, py + 20.0, "init", ds_col("bind"), "Every knob back to its default") {
+        daw_undo_push()
+        daw_fx_reset(t, f)
+    }
+    if fxp_btn(hx - 214.0, py + 20.0, "rand", ds_col("bind"), "Randomize the knobs around their defaults (not the mix, level or width)") {
+        daw_undo_push()
+        daw_fx_random(t, f, floor(st_get("now", 0.0) * 1000.0))
+    }
+    # presets
+    bind pres = daw_fx_presets(fx)
+    if len(pres) > 0.5 {
+        bind pk = "fxp_pre:" + fx
+        bind pi = st_get(pk, 0.0)
+        bind bx = px + 40.0 + ds_word_w(18.0, fx)
+        bind bc = ds_col("bind")
+        ds_tile(bx, py + 14.0, 22.0, "<", bc, false)
+        if u_hot(bx, py + 14.0, 22.0, 22.0) {
+            u_tip("Previous preset")
+            if u_pressed() {
+                bind pi = (pi + len(pres) - 1.0) % len(pres)
+                st_set(pk, pi)
+                daw_undo_push()
+                daw_fx_preset(t, f, pi)
+            }
+        }
+        bind pn = list_get(pres, pi % len(pres))
+        bind pwid = 15.0 * 15.0
+        px_outline(bx + 26.0, py + 14.0, pwid, 22.0, bc, 0.5)
+        ds_word(bx + 29.0, py + 18.0, 14.0, pn, bc, true)
+        ds_tile(bx + 30.0 + pwid, py + 14.0, 22.0, ">", bc, false)
+        if u_hot(bx + 30.0 + pwid, py + 14.0, 22.0, 22.0) {
+            u_tip("Next preset")
+            if u_pressed() {
+                bind pi = (pi + 1.0) % len(pres)
+                st_set(pk, pi)
+                daw_undo_push()
+                daw_fx_preset(t, f, pi)
+            }
+        }
+    }
+    u_hsep(px + 14.0, py + 54.0, pw - 28.0)
+    # the sections
+    bind ps2 = daw_fx_params(t, f)
+    fxp_flow(t, f, fx, ps2, maxw - 40.0, px + 20.0, py + 70.0, true)
+    # footer hint
+    g_text(px + 22.0, py + ph - 20.0, 10.0, C_TEXT_DIM, "Drag a knob (Shift = fine, wheel works too). Right-click a knob to automate it, program a shape, reset it or type a value.")
+}
+
+fn fx_param_text(name, i, v) { return fxp_read(name, "", i, v) }

@@ -1,0 +1,10 @@
+# Ling Growl patch - edit freely; load from the Parameters tab
+name = "wobble"
+type = growl
+pos=0.150 detn=0.300 sub=0.600 cut=0.200 res=0.450 drv=0.450 l1_len=0.200 l1_int=1.000
+l1_loop=1.000 l1_trig=0.000 l1_p0=0.000 l1_p1=0.125 l1_p2=0.500 l1_p3=0.875 l1_p4=1.000
+l1_p5=0.875 l1_p6=0.500 l1_p7=0.125 l1_p8=0.000 l1_p9=0.125 l1_p10=0.500 l1_p11=0.875
+l1_p12=1.000 l1_p13=0.875 l1_p14=0.500 l1_p15=0.125 l3_len=0.600 l3_int=0.000
+l3_loop=1.000 l3_trig=0.000 l3_p0=0.000 l3_p1=0.000 l3_p2=0.000 l3_p3=0.000 l3_p4=0.500
+l3_p5=0.500 l3_p6=0.000 l3_p7=0.000 l3_p8=0.000 l3_p9=0.000 l3_p10=1.000 l3_p11=1.000
+l3_p12=0.500 l3_p13=0.500 l3_p14=0.500 l3_p15=0.500 m_l1c=1.000 m_l3r=1.000 m_whlc=0.750

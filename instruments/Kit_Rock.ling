@@ -1,0 +1,29 @@
+# Ling Membrane kit - Kit Rock
+name = "Kit Rock"
+type = drums
+kick.tune=0.500 kick.decay=0.500 kick.tension=0.500 kick.hardness=0.650 kick.body=0.750 kick.level=1.000
+kick.click=0.650 kick.tone=0.500 kick.damp=0.300 kick.purity=0.150 kick.sweep=0.500 kick.drive=0.000
+kick.gate=0.000 kick.analog=0.000 kick.swell=0.000 kick.pan=0.500
+snare.tune=0.500 snare.decay=0.550 snare.tension=0.400 snare.hardness=0.800 snare.body=0.550 snare.level=0.900
+snare.click=0.700 snare.tone=0.600 snare.damp=0.000 snare.purity=0.000 snare.sweep=0.500 snare.drive=0.250
+snare.gate=0.000 snare.analog=0.000 snare.swell=0.000 snare.pan=0.500
+tom.tune=0.500 tom.decay=0.650 tom.tension=0.500 tom.hardness=0.700 tom.body=0.700 tom.level=0.900
+tom.click=0.450 tom.tone=0.500 tom.damp=0.000 tom.purity=0.000 tom.sweep=0.500 tom.drive=0.150
+tom.gate=0.000 tom.analog=0.000 tom.swell=0.000 tom.pan=0.420
+closed_hat.tune=0.500 closed_hat.decay=0.500 closed_hat.tension=0.500 closed_hat.hardness=0.700 closed_hat.body=0.500 closed_hat.level=0.900
+closed_hat.click=0.500 closed_hat.tone=0.550 closed_hat.damp=0.000 closed_hat.purity=0.000 closed_hat.sweep=0.500 closed_hat.drive=0.000
+closed_hat.gate=0.000 closed_hat.analog=0.000 closed_hat.swell=0.000 closed_hat.pan=0.620
+open_hat.tune=0.500 open_hat.decay=0.550 open_hat.tension=0.500 open_hat.hardness=0.700 open_hat.body=0.500 open_hat.level=0.900
+open_hat.click=0.500 open_hat.tone=0.550 open_hat.damp=0.000 open_hat.purity=0.000 open_hat.sweep=0.500 open_hat.drive=0.000
+open_hat.gate=0.000 open_hat.analog=0.000 open_hat.swell=0.000 open_hat.pan=0.620
+crash.tune=0.500 crash.decay=0.750 crash.tension=0.500 crash.hardness=0.750 crash.body=0.500 crash.level=0.900
+crash.click=0.500 crash.tone=0.600 crash.damp=0.000 crash.purity=0.000 crash.sweep=0.500 crash.drive=0.000
+crash.gate=0.000 crash.analog=0.000 crash.swell=0.000 crash.pan=0.350
+ride.tune=0.500 ride.decay=0.700 ride.tension=0.500 ride.hardness=0.700 ride.body=0.500 ride.level=0.900
+ride.click=0.500 ride.tone=0.600 ride.damp=0.000 ride.purity=0.000 ride.sweep=0.500 ride.drive=0.000
+ride.gate=0.000 ride.analog=0.000 ride.swell=0.000 ride.pan=0.660
+clap.tune=0.500 clap.decay=0.500 clap.tension=0.500 clap.hardness=0.500 clap.body=0.500 clap.level=0.600
+clap.click=0.500 clap.tone=0.550 clap.damp=0.000 clap.purity=0.000 clap.sweep=0.500 clap.drive=0.000
+clap.gate=0.000 clap.analog=0.000 clap.swell=0.000 clap.pan=0.500
+fx Compressor threshold=0.55 ratio=0.25 attack=0.15 release=0.20 makeup=0.60
+fx Reverb mix=0.28 size=0.60 damp=0.40

@@ -1,0 +1,272 @@
+# ━━━ mixer.ling — right-hand mixer panel + project info panel ━━━
+
+fn mixer_panel(x, y, w, h) {
+    g_rect(x, y, w, h, C_BG_PANEL)
+    u_vsep(x, y, h)
+    g_text(x + 10.0, y + 8.0, 14.0, C_TEXT_STRONG, "Mixer")
+    # top row: Add / Copy / Clone / Rename / Remove, each in a palette colour
+    bind acts = ["mixer.add", "mixer.copy", "mixer.clone", "mixer.rename", "mixer.remove"]
+    bind icons = ["plus", "copy", "layers", "edit", "trash"]
+    bind tips = ["Add track", "Duplicate track (no clips)", "Duplicate track with clips", "Rename track", "Delete track"]
+    bind bw = (w - 20.0 - 4.0 * 3.0) / 5.0
+    bind i = 0.0
+    while i < 5.0 {
+        bind bx = x + 10.0 + i * (bw + 3.0)
+        bind col = c_pal(i)
+        bind hot = u_hot(bx, y + 28.0, bw, 20.0)
+        g_rrect(bx, y + 28.0, bw, 20.0, 3.0, c_mix(C_BG_PANEL, col, sel(hot, 0.55, 0.32)))
+        icon_draw(list_get(icons, i), bx + bw * 0.5, y + 38.0, 12.0, C_TEXT_STRONG)
+        if hot { u_tip(list_get(tips, i)) }
+        if hot && u_pressed() { do_action(list_get(acts, i)) }
+        bind i = i + 1.0
+    }
+
+    # master block is pinned at the bottom
+    bind mh = 214.0
+    bind sy = y + 56.0
+    bind sh = h - 56.0 - mh
+    bind n = daw_track_count()
+    bind strip_h = 0.0
+    bind total = 4.0
+    bind i = 0.0
+    while i < n {
+        bind total = total + mixer_strip_h(i) + 6.0
+        bind i = i + 1.0
+    }
+    bind off = st_get("mix_scroll", 0.0)
+    bind off = u_scroll_y("mix_sb", x, sy, w, sh, total, off)
+    st_set("mix_scroll", off)
+    u_clip(x, sy, w - 1.0, sh)
+    bind cy = sy + 2.0 - off
+    bind i = 0.0
+    while i < n {
+        bind hh = mixer_strip_h(i)
+        if cy + hh > sy - 2.0 && cy < sy + sh + 2.0 { mixer_strip(i, x + 8.0, cy, w - 22.0, hh) }
+        bind cy = cy + hh + 6.0
+        bind i = i + 1.0
+    }
+    u_unclip()
+    if n == 0.0 { g_text_c(x + w * 0.5, sy + 30.0, 12.0, C_TEXT_DIM, "No tracks") }
+    mixer_master(x, y + h - mh, w, mh)
+}
+
+fn mixer_strip_h(t) {
+    bind nfx = daw_fx_count(t)
+    return 92.0 + 22.0 + nfx * 22.0 + 4.0
+}
+
+fn mixer_strip(t, x, y, w, h) {
+    bind col = c_track(t)
+    bind selected = st_get("sel_t", 0.0) == t
+    g_rrect_a(x, y, w, h, 8.0, col, sel(selected, 0.34, 0.20))
+    g_rframe(x, y, w, h, 8.0, c_mix(C_BG_PANEL, col, sel(selected, 0.8, 0.45)))
+    # name bar
+    bind nx = x + 8.0
+    bind ny = y + 6.0
+    bind nw = w - 16.0
+    g_rrect_a(nx, ny, nw, 18.0, 6.0, col, sel(selected, 0.42, 0.28))
+    g_rrect(nx, ny, 4.0, 18.0, 2.0, col)
+    bind nm = daw_track_name(t)
+    if selected { bind nm = "> " + nm }
+    g_text_fit(nx + 10.0, ny + 2.0, nw - 14.0, 12.0, C_TEXT_STRONG, nm)
+    if u_hot(nx, ny, nw, 18.0) {
+        if u_pressed() { st_set("sel_t", t)
+            st_set("sel_c", 0.0 - 1.0) }
+        if u_double() { do_action("mixer.rename") }
+        if u_rpressed() { st_set("sel_t", t)
+            ctx_open("track", num_str(t), u_mx(), u_my()) }
+    }
+    # M / S
+    bind by = y + 28.0
+    bind muted = daw_track_get(t, "mute") > 0.5
+    bind solo = daw_track_get(t, "solo") > 0.5
+    if u_chip("mute" + num_str(t), nx, by, 26.0, 18.0, "M", muted, col) {
+        daw_undo_push()
+        daw_track_set(t, "mute", sel(muted, 0.0, 1.0))
+    }
+    if u_chip("solo" + num_str(t), nx + 30.0, by, 26.0, 18.0, "S", solo, col) {
+        daw_undo_push()
+        # clicking S adds the track to the solo group; clicking it again on a soloed track clears every solo
+        if solo { solo_clear() } else { daw_track_set(t, "solo", 1.0) }
+    }
+    if u_hot(nx + 30.0, by, 26.0, 18.0) { u_tip("Solo: click to add tracks to the solo group, click a soloed track to unsolo them all") }
+    # pan readout
+    bind pan = daw_track_get(t, "pan")
+    g_text(nx + 66.0, by + 3.0, 11.0, C_TEXT_DIM, "Pan")
+    bind pv = u_hslider("pan" + num_str(t), nx + 90.0, by, nw - 90.0, 18.0, pan, 0.0 - 1.0, 1.0, col)
+    if u_has(pv) {
+        if u_pressed() { daw_undo_push() }
+        if abs(pv) < 0.04 { bind pv = 0.0 }
+        daw_track_set(t, "pan", pv)
+    }
+    # level slider
+    bind ly = y + 52.0
+    g_text(nx, ly + 1.0, 11.0, C_TEXT_DIM, "Level")
+    bind lv = u_hslider("lvl" + num_str(t), nx + 36.0, ly - 2.0, nw - 36.0, 18.0, daw_track_get(t, "vol"), 0.0, 1.0, col)
+    if u_has(lv) {
+        if u_pressed() { daw_undo_push() }
+        daw_track_set(t, "vol", lv)
+    }
+    # stereo meter, two 5px bars
+    bind my = y + 74.0
+    u_meter_h(nx, my, nw, 5.0, m_level(daw_track_get(t, "meter_l")))
+    u_meter_h(nx, my + 7.0, nw, 5.0, m_level(daw_track_get(t, "meter_r")))
+    # effects list
+    bind fy = y + 92.0
+    bind nfx = daw_fx_count(t)
+    bind f = 0.0
+    while f < nfx {
+        mixer_fx_row(t, f, nx, fy + f * 22.0, nw, col)
+        bind f = f + 1.0
+    }
+    bind add_y = fy + nfx * 22.0
+    if u_chip("addfx" + num_str(t), nx, add_y, nw, 18.0, "+ Add FX", false, col) {
+        st_set("sel_t", t)
+        modal_open("fxpicker")
+        st_set("fx_target", t)
+    }
+}
+
+fn mixer_fx_row(t, f, x, y, w, col) {
+    bind name = daw_fx_name(t, f)
+    bind byp = daw_fx_bypassed(t, f) > 0.5
+    bind id = num_str(t) + "_" + num_str(f)
+    g_rrect_a(x, y, w, 20.0, 4.0, C_BG_DEEP, 0.5)
+    bind lab = num_str(f + 1.0) + ": " + name
+    g_text_fit(x + 4.0, y + 3.0, w - 96.0, 11.0, sel(byp, C_TEXT_DIM, C_TEXT), lab)
+    bind bx = x + w - 92.0
+    if u_check("byp" + id, bx, y + 2.0, "Byp", byp) {
+        daw_undo_push()
+        daw_fx_bypass(t, f, sel(byp, 0.0, 1.0))
+    }
+    bind ix = x + w - 50.0
+    if u_icon_button("fu" + id, ix, y + 2.0, 15.0, 16.0, "arrow_up", 8.0, col, false) { daw_undo_push()
+        daw_fx_move(t, f, 0.0 - 1.0) }
+    if u_icon_button("fd" + id, ix + 16.0, y + 2.0, 15.0, 16.0, "arrow_down", 8.0, col, false) { daw_undo_push()
+        daw_fx_move(t, f, 1.0) }
+    if u_icon_button("fx" + id, ix + 32.0, y + 2.0, 15.0, 16.0, "x", 8.0, col, false) { daw_undo_push()
+        daw_fx_remove(t, f) }
+    if u_hot(x, y, w - 96.0, 20.0) && u_pressed() && u_double() {
+        st_set("fx_view_t", t)
+        st_set("fx_view_i", f)
+        modal_open("fxview")
+    }
+}
+
+# master strip: level, meter, compressor
+fn mixer_master(x, y, w, h) {
+    u_hsep(x, y, w)
+    g_rrect_a(x + 8.0, y + 6.0, w - 22.0, h - 10.0, 8.0, C_MASTER, 0.16)
+    g_rframe(x + 8.0, y + 6.0, w - 22.0, h - 10.0, 8.0, c_mix(C_BG_PANEL, C_MASTER, 0.5))
+    bind nx = x + 16.0
+    bind nw = w - 38.0
+    g_text(nx, y + 12.0, 12.0, C_MASTER, "Master")
+    g_text(nx + 36.0, y + 34.0, 11.0, C_TEXT_DIM, "")
+    g_text(nx, y + 31.0, 11.0, C_TEXT_DIM, "Level")
+    bind mv0 = daw_master_get("vol")
+    bind lv = ul_slider(nx + 40.0, y + 37.0, nw - 44.0, mv0, 0.0, 1.5, C_MASTER)
+    if u_has(lv) {
+        if !u_down() || st_get("mlvl_drag", 0.0) < 0.5 { daw_undo_push() }
+        st_set("mlvl_drag", 1.0)
+        daw_master_set("vol", lv)
+    }
+    if u_hot(nx + 40.0, y + 37.0, nw - 44.0, 18.0) && u_double() && st_get("blk", 0.0) < 0.5 {
+        daw_undo_push()
+        daw_master_set("vol", 0.9)
+    }
+    if !u_down() { st_set("mlvl_drag", 0.0) }
+    u_meter_h(nx, y + 52.0, nw, 6.0, m_level(daw_master_get("meter_l")))
+    u_meter_h(nx, y + 60.0, nw, 6.0, m_level(daw_master_get("meter_r")))
+    # compressor lives as the first Compressor slot in the master chain
+    bind ci = master_comp_index()
+    bind on = ci >= 0.0 && daw_fx_bypassed(0.0 - 1.0, ci) < 0.5
+    if u_check("mcomp", nx, y + 74.0, "Compressor", on) {
+        daw_undo_push()
+        if ci < 0.0 {
+            daw_fx_add(0.0 - 1.0, "Compressor")
+        } else {
+            daw_fx_bypass(0.0 - 1.0, ci, sel(on, 1.0, 0.0))
+        }
+    }
+    bind lim_on = daw_limiter_get() > 0.5
+    if u_check("mlim", nx + nw * 0.5 + 6.0, y + 74.0, "Limiter", lim_on) {
+        daw_undo_push()
+        daw_limiter_set(sel(lim_on, 0.0, 1.0))
+    }
+    if ci >= 0.0 {
+        bind ps = daw_fx_params(0.0 - 1.0, ci)
+        bind labels = ["Thresh dB", "Ratio", "Attack ms", "Release ms", "Makeup dB"]
+        bind i = 0.0
+        while i < 5.0 {
+            bind col2 = i % 2.0
+            bind cx = nx + col2 * (nw * 0.5 + 2.0)
+            bind cy = y + 98.0 + floor(i / 2.0) * 38.0
+            bind v = list_get(ps, i * 2.0 + 1.0)
+            bind shown = comp_display(i, v)
+            g_text(cx, cy, 10.0, C_TEXT_DIM, list_get(labels, i))
+            bind nv = u_dragval("mc" + num_str(i), cx, cy + 14.0, nw * 0.5 - 2.0, 18.0, v, 0.0, 1.0, 0.004, shown)
+            if u_has(nv) {
+                if u_pressed() { daw_undo_push() }
+                daw_fx_set(0.0 - 1.0, ci, i, nv)
+            }
+            bind i = i + 1.0
+        }
+    }
+}
+
+fn master_comp_index() {
+    bind n = daw_fx_count(0.0 - 1.0)
+    bind i = 0.0
+    while i < n {
+        if daw_fx_name(0.0 - 1.0, i) == "Compressor" { return i }
+        bind i = i + 1.0
+    }
+    return 0.0 - 1.0
+}
+
+fn comp_display(i, v) {
+    if i < 0.5 { return fmt1(0.0 - 60.0 + v * 60.0) }
+    if i < 1.5 { return fmt1(1.0 + v * 19.0) }
+    if i < 2.5 { return num_str(round(1.0 + v * 199.0)) }
+    if i < 3.5 { return num_str(round(10.0 + v * 990.0)) }
+    return fmt1(0.0 - 12.0 + v * 24.0)
+}
+
+# ── project info panel (second right panel) ─────────────────────────────────
+fn info_panel(x, y, w, h) {
+    g_rect(x, y, w, h, C_BG_PANEL)
+    u_vsep(x, y, h)
+    g_text(x + 10.0, y + 8.0, 14.0, C_TEXT_STRONG, "Project Info")
+    u_hsep(x + 8.0, y + 30.0, w - 16.0)
+    bind ty = y + 40.0
+    g_text(x + 10.0, ty, 12.0, C_TEXT_DIM, "Name")
+    g_text_fit(x + 70.0, ty, w - 80.0, 12.0, C_TEXT, daw_project_name())
+    g_text(x + 10.0, ty + 20.0, 12.0, C_TEXT_DIM, "Rate")
+    g_text(x + 70.0, ty + 20.0, 12.0, C_TEXT, num_str(daw_sample_rate() / 1000.0) + " kHz" + sel(daw_device_rate() > daw_sample_rate() + 1.0, " (device " + num_str(daw_device_rate() / 1000.0) + ")", ""))
+    g_text(x + 10.0, ty + 40.0, 12.0, C_TEXT_DIM, "Tempo")
+    g_text(x + 70.0, ty + 40.0, 12.0, C_TEXT, fmt1(daw_bpm()) + " BPM")
+    g_text(x + 10.0, ty + 60.0, 12.0, C_TEXT_DIM, "Tracks")
+    g_text(x + 70.0, ty + 60.0, 12.0, C_TEXT, num_str(daw_track_count()))
+    g_text(x + 10.0, ty + 80.0, 12.0, C_TEXT_DIM, "Device")
+    g_text_fit(x + 70.0, ty + 80.0, w - 80.0, 12.0, C_TEXT, daw_device())
+    u_hsep(x + 8.0, ty + 104.0, w - 16.0)
+    bind n = daw_track_count()
+    bind i = 0.0
+    while i < n {
+        bind ry = ty + 114.0 + i * 20.0
+        if ry < y + h - 16.0 {
+            g_rrect(x + 10.0, ry + 3.0, 8.0, 12.0, 2.0, c_track(i))
+            g_text_fit(x + 24.0, ry + 2.0, w - 34.0, 12.0, C_TEXT, daw_track_name(i) + "  -  " + daw_track_inst(i))
+        }
+        bind i = i + 1.0
+    }
+}
+
+# solo group helpers: any number of tracks can be soloed together
+fn solo_clear() {
+    bind k = 0.0
+    while k < daw_track_count() {
+        daw_track_set(k, "solo", 0.0)
+        bind k = k + 1.0
+    }
+}

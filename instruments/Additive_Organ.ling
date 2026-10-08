@@ -1,0 +1,7 @@
+# Ling Synth X patch — edit freely; load from the Instrument tab
+name = "Additive Organ"
+type = synth
+wave=0.660 sub=0.000 add=1.000 fm=0.000 cutoff=1.000 reso=0.200 filt_env=0.000
+partials=0.500 rolloff=0.300 odd/even=0.700 fm_ratio=0.250 fm_index=0.300 detune=0.150
+noise=0.000 attack=0.071 decay=0.183 sustain=0.900 release=0.158 lfo_rate=0.300
+lfo_cut=0.000

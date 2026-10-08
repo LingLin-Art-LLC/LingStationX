@@ -1,0 +1,27 @@
+# Try ways of asking the model to vary a synth's parameters:  ling run --interp tools/derive_eval.ling --model assets/models/Qwen3-1.7B-Q8_0.gguf
+use "../ling/ai.ling"
+
+bind start = do {
+    bind model = cli_arg("model", "assets/models/Qwen3-1.7B-Q8_0.gguf")
+    bind h = llm_load(model, "assets/models/tokenizer.json", 0)
+    println("== ", model, " handle ", h)
+    bind params = "{\"a_oct\": 0.50, \"a_fine\": 0.50, \"a_lvl\": 0.70, \"b_uni\": 0.50, \"b_sprd\": 0.80, \"sub\": 0.20, \"noise\": 0.00, \"ftype\": 0.25, \"fenv\": 0.65, \"amp_a\": 0.05, \"flt_r\": 0.24, \"l1_rate\": 0.75, \"glide\": 0.25, \"hz_mix\": 0.00, \"ph_mix\": 0.00, \"dl_time\": 0.43, \"rv_mix\": 0.30}"
+    bind req = "darker and more movement"
+    bind sys_a = derive_system()
+    bind runs = [
+        ["A example+system", sys_a, derive_example() + "<|user|>\nLing Prism parameters (each 0 to 1): " + params + "\nRequest: " + req + "\n"],
+        ["B no example", sys_a, "<|user|>\nLing Prism parameters (each 0 to 1): " + params + "\nRequest: " + req + "\n<|assistant|>\n"],
+        ["C prefilled", sys_a, "<|user|>\nLing Prism parameters (each 0 to 1): " + params + "\nRequest: " + req + "\n<|assistant|>\n{\"a_oct\":"],
+        ["D plain sentence", "You change numbers.", "Here are synth settings: " + params + "\nRewrite this JSON object so that every value is changed a little to make the sound " + req + ". Keep every name exactly as it is.\n<|assistant|>\n{\"a_oct\":"]
+    ]
+    bind i = 0.0
+    while i < len(runs) {
+        bind r = list_get(runs, i)
+        bind t0 = time_now()
+        bind job = llm_generate_start(h, list_get(r, 1), list_get(r, 2), 300, 0.4, 0.9)
+        while !llm_generate_done(job) && time_now() - t0 < 90.0 { sleep(100) }
+        println("-- ", list_get(r, 0), " (", time_now() - t0, " s)")
+        println(llm_generate_poll(job))
+        bind i = i + 1.0
+    }
+}

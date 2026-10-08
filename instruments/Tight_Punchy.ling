@@ -1,0 +1,15 @@
+# Ling Membrane patch — edit freely; load from the Instrument tab
+name = "Tight Punchy"
+type = drums
+kick.tune=0.450 kick.decay=0.250 kick.tension=0.500 kick.hardness=0.850 kick.body=0.500
+kick.level=0.900 snare.tune=0.500 snare.decay=0.300 snare.tension=0.500
+snare.hardness=0.800 snare.body=0.550 snare.level=0.900 tom.tune=0.500 tom.decay=0.500
+tom.tension=0.500 tom.hardness=0.500 tom.body=0.500 tom.level=0.900
+closed_hat.tune=0.500 closed_hat.decay=0.150 closed_hat.tension=0.500
+closed_hat.hardness=0.800 closed_hat.body=0.500 closed_hat.level=0.900
+open_hat.tune=0.500 open_hat.decay=0.500 open_hat.tension=0.500 open_hat.hardness=0.500
+open_hat.body=0.500 open_hat.level=0.900 crash.tune=0.500 crash.decay=0.500
+crash.tension=0.500 crash.hardness=0.500 crash.body=0.500 crash.level=0.900
+ride.tune=0.500 ride.decay=0.500 ride.tension=0.500 ride.hardness=0.500 ride.body=0.500
+ride.level=0.900 clap.tune=0.500 clap.decay=0.500 clap.tension=0.500
+clap.hardness=0.500 clap.body=0.500 clap.level=0.900

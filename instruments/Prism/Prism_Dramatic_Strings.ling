@@ -1,0 +1,12 @@
+# Ling Prism patch - edit freely; load from the Parameters tab
+name = "Dramatic Strings"
+type = prism
+scale=0.0000 root=0.0000 stretch=0.5000 a_wave=0.2857 a_uni=0.8333 a_det=0.6643 a_sprd=0.9000
+a_oct=0.5000 a_fine=0.5000 a_lvl=0.8000 a_warp=0.0000 b_wave=0.2857 b_uni=0.3333 b_det=0.5477
+b_sprd=0.7000 b_oct=0.5000 b_semi=0.2500 b_fine=0.5000 b_lvl=0.4000 b_warp=0.0000 ftype=0.2500
+cut=0.7043 res=0.1800 drive=0.1000 keytr=0.5000 fenv=0.5000 amp_a=0.2221 amp_d=0.4975
+amp_s=0.8800 amp_r=0.3715 drift=0.3000 m1_len=0.0714 m1_time=0.5524 m1_loop=0.0000 m1_int=1.0000
+m1_x0=0.0000 m1_y0=0.0000 m1_x1=0.5000 m1_y1=0.5000 m1_x2=1.0000 m1_y2=1.0000 x_m1cut=0.6750
+hz_mix=0.0000 hz_1=0.7500 hz_2=0.6458 ph_mix=0.0000 ph_rate=0.2122 ph_dep=0.6000 ph_fb=0.4000
+ph_st=0.3333 ch_mix=0.6000 ch_rate=0.0667 dl_mix=0.0000 dl_time=0.4286 dl_fb=0.4000
+rv_mix=0.5000 rv_size=0.7500

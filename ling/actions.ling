@@ -1,0 +1,963 @@
+# ━━━ actions.ling — command dispatch, context menus, settings, project I/O ━━━
+
+# ── settings (key=value lines in settings.txt) ──────────────────────────────
+fn settings_load() {
+    st_lclear("browser_folders")
+    st_lclear("recent")
+    if !file_exists("settings.txt") { return 0.0 }
+    bind lines = str_split(read_file("settings.txt"), "\n")
+    bind i = 0.0
+    while i < len(lines) {
+        bind ln = str_trim(list_get(lines, i))
+        bind kv = str_split(ln, "=")
+        if len(kv) >= 2.0 {
+            bind k = list_get(kv, 0)
+            bind v = str_trim(str_slice(ln, str_len(k) + 1.0, str_len(ln)))
+            if k == "browser" { st_lpush("browser_folders", v) }
+            else if k == "recent" { st_lpush("recent", v) }
+            else if k == "autosave" { st_set("autosave", to_number(v)) }
+            else if k == "show_labels" { st_set("hide_labels", 1.0 - to_number(v)) }
+            else if k == "snap" { st_set("snap", to_number(v)) }
+            else if k == "device" { st_set("pref_device", v) }
+            else if k == "audio_buffer" { st_set("pref_buffer", to_number(v)) }
+            else if k == "audio_latency" { st_set("pref_latency", to_number(v)) }
+            else if k == "audio_rate" { st_set("pref_rate", to_number(v)) }
+            else if k == "midi_in" { st_set("pref_midi", v) }
+            else if k == "midi_channel" { st_set("pref_mch", to_number(v)) }
+            else if k == "audio_in" { st_set("pref_in", v) }
+            else if k == "audio_gain" { st_set("pref_ingain", to_number(v)) }
+            else if k == "audio_norm" { st_set("pref_innorm", to_number(v)) }
+            else if k == "gm_sf2" { st_set("pref_sf2", v) }
+            else if k == "load_last" { st_set("load_last", to_number(v)) }
+            else if k == "startup_sound" { st_set("startup_sound", to_number(v)) }
+            else if k == "theme_black" { st_set("theme_black", to_number(v)) }
+            else if k == "reduce_motion" { st_set("reduce_motion", to_number(v)) }
+            else if k == "ai_gguf" { st_set("ai_gguf", v) }
+            else if k == "ai_tok" { st_set("ai_tok", v) }
+            else if k == "ai_dev" { st_set("ai_dev", to_number(v)) }
+        }
+        bind i = i + 1.0
+    }
+    recent_menu_rebuild()
+}
+
+fn settings_save() {
+    bind s = ""
+    bind i = 0.0
+    while i < st_llen("browser_folders") {
+        bind s = s + "browser=" + st_lget("browser_folders", i) + "\n"
+        bind i = i + 1.0
+    }
+    bind i = 0.0
+    while i < st_llen("recent") {
+        bind s = s + "recent=" + st_lget("recent", i) + "\n"
+        bind i = i + 1.0
+    }
+    bind s = s + "device=" + daw_device() + "\n"
+    bind s = s + "audio_buffer=" + num_str(daw_audio_cfg_get("buffer")) + "\n"
+    bind s = s + "audio_latency=" + num_str(daw_audio_cfg_get("latency")) + "\n"
+    bind s = s + "audio_rate=" + num_str(daw_audio_cfg_get("rate")) + "\n"
+    bind s = s + "midi_in=" + daw_midi_current() + "\n"
+    bind s = s + "midi_channel=" + num_str(daw_midi_channel_get()) + "\n"
+    bind s = s + "audio_in=" + daw_audio_input_get() + "\n"
+    bind s = s + "audio_gain=" + num_str(daw_audio_gain_get()) + "
+"
+    bind s = s + "audio_norm=" + num_str(daw_audio_norm_get()) + "
+"
+    bind s = s + "gm_sf2=" + daw_gm_sf2_get() + "\n"
+    bind s = s + "autosave=" + num_str(st_get("autosave", 5.0)) + "\n"
+    bind s = s + "show_labels=" + num_str(1.0 - st_get("hide_labels", 0.0)) + "\n"
+    bind s = s + "snap=" + num_str(st_get("snap", 1.0)) + "\n"
+    bind s = s + "reduce_motion=" + num_str(st_get("reduce_motion", 0.0)) + "
+"
+    bind s = s + "ai_gguf=" + st_get("ai_gguf", "") + "
+"
+    bind s = s + "ai_tok=" + st_get("ai_tok", "") + "
+"
+    bind s = s + "ai_dev=" + num_str(st_get("ai_dev", 0.0)) + "
+"
+    bind s = s + "load_last=" + num_str(st_get("load_last", 0.0)) + "\n"
+    bind s = s + "startup_sound=" + num_str(st_get("startup_sound", 1.0)) + "\n"
+    bind s = s + "theme_black=" + num_str(st_get("theme_black", 0.0)) + "\n"
+    write_file("settings.txt", s)
+}
+
+fn recent_add(path) {
+    bind keep = []
+    bind i = 0.0
+    while i < st_llen("recent") {
+        bind r = st_lget("recent", i)
+        if r != path { bind keep = list_push(keep, r) }
+        bind i = i + 1.0
+    }
+    st_lclear("recent")
+    st_lpush("recent", path)
+    bind j = 0.0
+    while j < len(keep) && j < 7.0 {
+        st_lpush("recent", list_get(keep, j))
+        bind j = j + 1.0
+    }
+    recent_menu_rebuild()
+    settings_save()
+}
+
+fn recent_menu_rebuild() {
+    bind m = []
+    bind i = 0.0
+    while i < st_llen("recent") {
+        bind r = st_lget("recent", i)
+        bind m = list_push(m, path_base(fs_parent(r)) + "|recent:" + num_str(i) + "||folder")
+        bind i = i + 1.0
+    }
+    if len(m) < 1.0 { bind m = ["(empty)|none||"] }
+    st_set("recent_menu", m)
+}
+
+fn templates_scan() {
+    bind base = "assets/templates"
+    bind m = []
+    bind items = fs_list(base)
+    bind n = len(items) / 3.0
+    bind i = 0.0
+    while i < n {
+        bind name = list_get(items, i * 3.0)
+        if list_get(items, i * 3.0 + 1.0) > 0.5 {
+            bind m = list_push(m, name + "|tpl:" + name + "||layers")
+        }
+        bind i = i + 1.0
+    }
+    if len(m) < 1.0 { bind m = ["(none)|none||"] }
+    st_set("templates_menu", m)
+}
+
+# ── file helpers ─────────────────────────────────────────────────────────────
+# new projects live in ./projects/<name>/ next to the program
+fn projects_root() {
+    bind r = fs_join(st_get("default_root", "."), "projects")
+    fs_mkdir(r)
+    return r
+}
+
+fn safe_folder_name(n) {
+    bind t = n
+    bind bad = ["\\", "/", ":", "*", "?", "\"", "<", ">", "|"]
+    bind i = 0.0
+    while i < len(bad) {
+        bind t = str_replace(t, list_get(bad, i), "_")
+        bind i = i + 1.0
+    }
+    bind t = str_trim(t)
+    if t == "" { return "Untitled" }
+    return t
+}
+
+fn norm_path(p) { return str_lower(str_replace(p, "\\", "/")) }
+
+# "k=v;k=v" field list -> the value of one field
+fn field_of(f, k) {
+    bind parts = str_split(f, ";")
+    bind i = 0.0
+    while i < len(parts) {
+        bind kv = str_split(list_get(parts, i), "=")
+        if len(kv) > 1.5 && list_get(kv, 0) == k { return list_get(kv, 1) }
+        bind i = i + 1.0
+    }
+    return ""
+}
+
+# project info (Metadata) filled in from what we know: the name, the genre and a short story of the music
+fn project_info_auto(name, force_title) {
+    if force_title || daw_meta_get("title") == "" { daw_meta_set("title", name) }
+    bind story = daw_style_thumbprint()
+    bind genre = field_of(daw_style_fields(), "style")
+    if daw_meta_get("genre") == "" && genre != "" { daw_meta_set("genre", genre) }
+    if daw_meta_get("comment") == "" && story != "" && !str_starts_with(story, "An empty") { daw_meta_set("comment", story) }
+}
+
+# Save As <name>: ./projects/<name>/ is created first, then <name>/<name>.json is written there; the project is named <name>
+fn save_project_as(name) {
+    bind base = safe_folder_name(name)
+    bind root = projects_root()
+    bind dir = fs_join(root, base)
+    bind cur = sel(daw_project_path() == "", "", norm_path(fs_parent(daw_project_path())))
+    bind final = base
+    bind k = 2.0
+    # a folder that already holds some other project is never reused
+    while fs_is_dir(dir) && norm_path(dir) != cur {
+        bind final = base + " " + num_str(k)
+        bind dir = fs_join(root, final)
+        bind k = k + 1.0
+    }
+    fs_mkdir(dir)
+    fs_mkdir(fs_join(dir, "audio"))
+    bind p = fs_join(dir, final + ".json")
+    daw_set_project_name(final)
+    project_info_auto(final, true)
+    daw_project_save(p)
+    st_set("status", daw_status())
+    recent_add(p)
+}
+
+# Save for a project that has no folder yet: named after the project (ask for a name while it is still "Untitled")
+fn save_new_project() {
+    bind nm = daw_project_name()
+    if str_len(nm) < 1.0 || nm == "Untitled" { modal_text("Save project as", "proj_saveas", "") } else { save_project_as(nm) }
+}
+
+fn path_base(p) { return fs_basename(p) }
+
+# import the MIDI file with one instrument choice per part (see importdlg.ling)
+fn midi_import_finish(path, beat, choices) {
+    daw_undo_push()
+    bind n0 = daw_track_count()
+    bind made = daw_midi_import(path, beat, choices)
+    if made > 0.5 {
+        on_tracks_changed()
+        sel_clear()
+        bind k = n0
+        while k < daw_track_count() {
+            sel_add(k, 0.0)
+            bind k = k + 1.0
+        }
+        st_set("sel_t", n0)
+        st_set("sel_c", 0.0)
+        st_set("status", daw_status())
+    } else { st_set("status", daw_status()) }
+}
+
+fn import_file_at(path, beat) {
+    bind e = ext_of(path)
+    daw_undo_push()
+    if is_midi_ext(e) {
+        # let the user pick an instrument for every part first
+        bind parts = daw_midi_scan(path)
+        if len(parts) < 0.5 { st_set("status", daw_status()) return 0.0 }
+        imp_open(path, beat, parts)
+        return 0.0
+    }
+    if is_audio_ext(e) {
+        bind t = st_get("sel_t", 0.0)
+        if daw_track_count() < 0.5 || daw_track_get(t, "audio") < 0.5 {
+            bind t = daw_track_add("audio", "")
+            st_set("sel_t", t)
+        }
+        bind c = daw_clip_add_audio(t, path, beat)
+        if c >= 0.0 {
+            sel_clear()
+            sel_add(t, c)
+            st_set("sel_c", c)
+            st_set("status", "Imported " + path_base(path))
+        } else { st_set("status", daw_status()) }
+        return 0.0
+    }
+    st_set("status", "Unsupported file type: " + path_base(path))
+}
+
+# ── context menus ────────────────────────────────────────────────────────────
+fn ctx_open(kind, arg, x, y) {
+    st_set("ctx_kind", kind)
+    st_set("ctx_arg", arg)
+    st_set("ctx_x", x)
+    st_set("ctx_y", y)
+    st_set("ctx_open", 1.0)
+    st_set("ctx_eat", 1.0)
+    st_set("menu_sub", "")
+}
+
+fn ctx_items(kind) {
+    if kind == "autoparam" { return autoparam_items(to_number(st_get("ctx_arg", "0"))) }
+    if kind == "knob" { return knob_items() }
+    if kind == "clip" {
+        return ["Open in Piano Roll|clip.open||edit", "Cut|edit.cut|Ctrl+X|slice", "Copy|edit.copy|Ctrl+C|copy", "Duplicate|clip.dup||layers", "Split at Playhead|clip.split||slice", "Rename...|clip.rename||edit", "-", "Delete|edit.delete|Del|trash"]
+    }
+    if kind == "track" {
+        bind tt = to_number(st_get("ctx_arg", "0"))
+        bind solo_lbl = sel(daw_track_get(tt, "solo") > 0.5, "Unsolo", "Solo")
+        bind mute_lbl = sel(daw_track_get(tt, "mute") > 0.5, "Unmute", "Mute")
+        return ["Clone Track Only|track.clone_only||copy", "Duplicate Track With Clips|track.dup||layers", "Rename...|mixer.rename||edit", "Color >|sub:trackcolor||layers", "-", solo_lbl + "|track.solo||play", mute_lbl + "|track.mute||stop", "-", "Move Up|track.up||arrow_up", "Move Down|track.down||arrow_down", "-", "Delete Track|mixer.remove||trash"]
+    }
+    if kind == "file" {
+        bind e = ext_of(st_get("ctx_arg", ""))
+        bind base = ["Duplicate|file.copy||copy", "Show in Explorer|file.reveal||folder", "-", "Delete...|file.delete||trash"]
+        if is_audio_ext(e) || is_midi_ext(e) { return list_push(base, "Import to Project|file.import_tree||folder") }
+        return base
+    }
+    if kind == "folder" {
+        return ["Show in Explorer|file.reveal||folder", "Remove Folder (Browser)|file.rmfolder||x"]
+    }
+    return []
+}
+
+fn ctx_overlay() {
+    if st_get("ctx_open", 0.0) < 0.5 { return "" }
+    st_set("blk", 0.0)
+    st_set("popup_hit", 0.0)
+    bind act = popup_list(ctx_items(st_get("ctx_kind", "")), st_get("ctx_x", 0.0), st_get("ctx_y", 0.0), C_BLUE, 0.0)
+    bind sub = st_get("menu_sub", "")
+    if sub != "" {
+        bind sact = popup_list(menu_sub_def(sub), st_get("menu_sub_x", 0.0), st_get("menu_sub_y", 0.0), C_BLUE, 1.0)
+        if sact != "" { bind act = sact }
+    }
+    if act != "" {
+        st_set("ctx_open", 0.0)
+        st_set("menu_sub", "")
+        do_ctx_action(act)
+        return act
+    }
+    if (u_pressed() || u_rpressed()) && st_get("ctx_eat", 0.0) < 0.5 && st_get("popup_hit", 0.0) < 0.5 {
+        st_set("ctx_open", 0.0)
+        st_set("menu_sub", "")
+    }
+    st_set("ctx_eat", 0.0)
+    return ""
+}
+
+fn do_ctx_action(a) {
+    bind kind = st_get("ctx_kind", "")
+    bind arg = st_get("ctx_arg", "")
+    if kind == "file" || kind == "folder" {
+        if a == "file.import_tree" { import_file_at(arg, daw_position()) }
+        else if a == "file.reveal" { fs_reveal(arg) }
+        else if a == "file.copy" {
+            bind e = ext_of(arg)
+            bind dst = fs_join(fs_parent(arg), str_replace(path_base(arg), "." + e, "") + " copy." + e)
+            fs_copy(arg, dst)
+            st_set("dct:" + fs_parent(arg), 0.0)
+        }
+        else if a == "file.delete" {
+            st_set("confirm_target", arg)
+            confirm_open("Delete file", "Permanently delete " + path_base(arg) + " from disk?", "file.delete_go")
+        }
+        else if a == "file.rmfolder" {
+            # rebuild the browser list without this folder
+            bind keep = []
+            bind i = 0.0
+            while i < st_llen("browser_folders") {
+                bind r = st_lget("browser_folders", i)
+                if r != arg { bind keep = list_push(keep, r) }
+                bind i = i + 1.0
+            }
+            st_lclear("browser_folders")
+            bind j = 0.0
+            while j < len(keep) {
+                st_lpush("browser_folders", list_get(keep, j))
+                bind j = j + 1.0
+            }
+            settings_save()
+        }
+        return 0.0
+    }
+    if kind == "clip" {
+        if a == "clip.open" { st_set("tab", 2.0)
+            roll_focus() }
+        else if a == "clip.dup" { clip_duplicate_selected() }
+        else if a == "clip.split" {
+            bind k = st_lget("selclips", 0.0)
+            bind t = floor(k / 10000.0)
+            daw_undo_push()
+            daw_clip_split(t, k - t * 10000.0, daw_position())
+        }
+        else if a == "clip.rename" {
+            bind k0 = st_lget("selclips", 0.0)
+            bind t0 = floor(k0 / 10000.0)
+            modal_text("Rename Clip", "clip_rename", daw_clip_name(t0, k0 - t0 * 10000.0))
+        }
+        else { do_action(a) }
+        return 0.0
+    }
+    if kind == "knob" {
+        knob_action(a)
+        return 0.0
+    }
+    if kind == "autoparam" {
+        if str_starts_with(a, "ap:") {
+            daw_undo_push()
+            daw_auto_lane_add(to_number(arg), str_slice(a, 3.0, str_len(a)))
+            st_set("auto_open:" + arg, 1.0)
+        }
+        return 0.0
+    }
+    if kind == "track" {
+        bind t = to_number(arg)
+        if str_starts_with(a, "tc:") {
+            daw_undo_push()
+            daw_track_set(t, "color", to_number(str_slice(a, 3.0, str_len(a))))
+            return 0.0
+        }
+        if a == "track.clone_only" { daw_undo_push()
+            daw_track_dup(t, 0.0)
+            on_tracks_changed() }
+        else if a == "track.dup" { daw_undo_push()
+            daw_track_dup(t, 1.0)
+            on_tracks_changed() }
+        else if a == "track.solo" { daw_undo_push()
+            if daw_track_get(t, "solo") > 0.5 { solo_clear() } else { daw_track_set(t, "solo", 1.0) } }
+        else if a == "track.mute" { daw_undo_push()
+            daw_track_set(t, "mute", 1.0 - daw_track_get(t, "mute")) }
+        else if a == "track.up" { daw_undo_push()
+            st_set("sel_t", daw_track_move(t, 0.0 - 1.0))
+            on_tracks_changed() }
+        else if a == "track.down" { daw_undo_push()
+            st_set("sel_t", daw_track_move(t, 1.0))
+            on_tracks_changed() }
+        else { do_action(a) }
+    }
+}
+
+fn clip_duplicate_selected() {
+    bind n = st_llen("selclips")
+    if n < 0.5 { return 0.0 }
+    daw_undo_push()
+    st_lclear("newsel")
+    bind i = 0.0
+    while i < n {
+        bind k = st_lget("selclips", i)
+        bind t = floor(k / 10000.0)
+        bind c = k - t * 10000.0
+        bind end = daw_clip_get(t, c, "end")
+        bind nc = daw_clip_dup(t, c, end)
+        st_lpush("newsel", ck(t, nc))
+        bind i = i + 1.0
+    }
+    sel_clear()
+    bind m = st_llen("newsel")
+    bind j = 0.0
+    while j < m {
+        st_lpush("selclips", st_lget("newsel", j))
+        bind j = j + 1.0
+    }
+}
+
+# ── clipboard for clips ─────────────────────────────────────────────────────
+fn clip_copy() {
+    bind n = st_llen("selclips")
+    if n < 0.5 { return 0.0 }
+    bind i = 0.0
+    while i < n {
+        bind k = st_lget("selclips", i)
+        bind t = floor(k / 10000.0)
+        daw_clipboard_copy(t, k - t * 10000.0, sel(i == 0.0, 1.0, 0.0))
+        bind i = i + 1.0
+    }
+    st_set("status", "Copied " + num_str(n) + " clip(s)")
+}
+fn clip_paste() {
+    bind n = daw_clipboard_count()
+    if n < 0.5 { return 0.0 }
+    daw_undo_push()
+    # keep the relative layout; the first clip lands on the playhead
+    bind first = 999999.0
+    bind i = 0.0
+    while i < n {
+        bind info = daw_clipboard_info(i)
+        if list_get(info, 1) < first { bind first = list_get(info, 1) }
+        bind i = i + 1.0
+    }
+    st_lclear("newsel")
+    bind i = 0.0
+    while i < n {
+        bind info = daw_clipboard_info(i)
+        bind t = list_get(info, 0)
+        # back onto the original track when it still exists and fits, else onto the selected one
+        if t >= daw_track_count() { bind t = st_get("sel_t", 0.0) }
+        bind nc = daw_clipboard_paste(i, t, daw_position() + list_get(info, 1) - first)
+        if nc < 0.0 { bind t = st_get("sel_t", 0.0)
+            bind nc = daw_clipboard_paste(i, t, daw_position() + list_get(info, 1) - first) }
+        if nc >= 0.0 { st_lpush("newsel", ck(t, nc)) }
+        bind i = i + 1.0
+    }
+    sel_clear()
+    bind m = st_llen("newsel")
+    bind j = 0.0
+    while j < m {
+        st_lpush("selclips", st_lget("newsel", j))
+        bind j = j + 1.0
+    }
+}
+
+# ── main command dispatcher ──────────────────────────────────────────────────
+fn do_action(a) {
+    # "patch:path" adds a track playing that patch file; the new track is selected (used by the harness too)
+    if str_starts_with(a, "patch:") {
+        bind pth = str_slice(a, 6.0, str_len(a))
+        daw_undo_push()
+        bind nt = daw_track_add(patch_kind(read_file(pth)), pth)
+        if nt >= 0.0 { st_set("sel_t", nt) }
+        on_tracks_changed()
+        return 0.0
+    }
+    # a ready-made sung example: a Ling Voice track with a clip whose notes carry lyrics
+    if a == "demo.voice" {
+        daw_undo_push()
+        bind t = daw_track_add("voice", fs_join("instruments", fs_join("Voice", "Voice_aria.ling")))
+        st_set("sel_t", t)
+        bind c = daw_clip_add_midi(t, 0.0, 8.0)
+        daw_note_add(t, c, 0.0, 1.0, 67.0, 0.9)
+        daw_note_add(t, c, 1.0, 1.0, 69.0, 0.9)
+        daw_note_add(t, c, 2.0, 1.0, 71.0, 0.9)
+        daw_note_add(t, c, 3.0, 1.0, 72.0, 0.9)
+        daw_note_add(t, c, 4.0, 2.0, 74.0, 0.9)
+        daw_clip_set_name(t, c, "Solfege")
+        daw_lyric_apply(t, c, "[so-fa]-[rei][to][mi-do]", "auto")
+        on_tracks_changed()
+        sel_clear()
+        sel_add(t, c)
+        st_set("sel_c", c)
+        return 0.0
+    }
+    # "lyric:<phrase>" types a phrase into the selected clip's lyrics (the harness uses it for non-Latin text)
+    if str_starts_with(a, "lyric:") {
+        bind lt = st_get("sel_t", 0.0)
+        bind lc = st_get("sel_c", 0.0)
+        bind txt = str_slice(a, 6.0, str_len(a))
+        st_set("lyr_text", txt)
+        daw_lyric_apply(lt, lc, txt, "auto")
+        return 0.0
+    }
+    # test hooks for the theory assistant: "text:key=words" sets a text state key, "cmp.write" writes the prompt into the selected clip
+    if str_starts_with(a, "text:") {
+        bind rest = str_slice(a, 5.0, str_len(a))
+        bind eq = str_find(rest, "=")
+        st_set(str_slice(rest, 0.0, eq), str_slice(rest, eq + 1.0, str_len(rest)))
+        return 0.0
+    }
+    # test hooks: "save.as:<name>", "preset.save:<name>"
+    if str_starts_with(a, "save.as:") {
+        save_project_as(str_slice(a, 8.0, str_len(a)))
+        return 0.0
+    }
+    if str_starts_with(a, "preset.save:") {
+        user_preset_save(st_get("sel_t", 0.0), str_slice(a, 12.0, str_len(a)))
+        return 0.0
+    }
+    if str_starts_with(a, "derive:") {
+        derive_start(st_get("sel_t", 0.0), str_slice(a, 7.0, str_len(a)))
+        return 0.0
+    }
+    if str_starts_with(a, "kn.open:") {
+        # test hook: kn.open:<knob id>:<track>:<effect>  opens the knob menu as a right click would
+        bind kp = str_split(a, ":")
+        st_set("fx_view_t", to_number(list_get(kp, 2)))
+        st_set("fx_view_i", to_number(list_get(kp, 3)))
+        if kn_resolve(list_get(kp, 1)) { ctx_open("knob", list_get(kp, 1), 300.0, 200.0) } else { println("[kn] cannot resolve ", list_get(kp, 1)) }
+        return 0.0
+    }
+    if str_starts_with(a, "kn.do:") {
+        # test hook: kn.do:<knob id>:<track>:<effect>:<action...>  runs a knob menu action; prints the value after
+        bind kp = str_split(a, ":")
+        st_set("fx_view_t", to_number(list_get(kp, 2)))
+        st_set("fx_view_i", to_number(list_get(kp, 3)))
+        if kn_resolve(list_get(kp, 1)) {
+            bind act = list_get(kp, 4)
+            bind q = 5.0
+            while q < len(kp) {
+                bind act = act + ":" + list_get(kp, q)
+                bind q = q + 1.0
+            }
+            knob_action(act)
+            println("[kn] ", st_get("kb_nm", ""), " value ", fmt2(kn_value()), " lane ", num_str(kn_lane()), " lanes ", num_str(len(daw_auto_lanes(st_get("kb_t", 0.0)))))
+        } else { println("[kn] cannot resolve ", list_get(kp, 1)) }
+        return 0.0
+    }
+    if str_starts_with(a, "hm.run:") {
+        # test hook: hm.run:<prompt>  harmonizes the selected notes of the open clip onto a new track
+        bind hc = roll_clip()
+        hm_run(list_get(hc, 0), list_get(hc, 1), str_slice(a, 7.0, str_len(a) - 7.0), st_get("hm_ref", 0.0), st_get("hm_dst", 0.0))
+        return 0.0
+    }
+    if str_starts_with(a, "fx.view:") {
+        # test hook: fx.view:<track>:<effect> opens the effect window
+        bind fp = str_split(a, ":")
+        st_set("fx_view_t", to_number(list_get(fp, 1)))
+        st_set("fx_view_i", to_number(list_get(fp, 2)))
+        modal_open("fxview")
+        return 0.0
+    }
+    if a == "roll.dup" {
+        # test hook: the copy that Shift-drag makes
+        bind tc = roll_clip()
+        if st_llen("rsel") > 0.5 { roll_dup_selection(list_get(tc, 0), list_get(tc, 1), st_lget("rsel", 0.0)) }
+        return 0.0
+    }
+    if str_starts_with(a, "fx.add:") {
+        # test hook: put an effect on the selected track
+        daw_fx_add(st_get("sel_t", 0.0), str_slice(a, 7.0, str_len(a)))
+        return 0.0
+    }
+    if a == "roll.stretch" {
+        # test hook: stretch the first four notes like dragging the end of a selection
+        bind tc = roll_clip()
+        st_lclear("rsel")
+        bind q = 0.0
+        while q < 4.0 {
+            st_lpush("rsel", q)
+            bind q = q + 1.0
+        }
+        roll_store_origins(daw_clip_notes(list_get(tc, 0), list_get(tc, 1)))
+        roll_apply_stretch(list_get(tc, 0), list_get(tc, 1), 0.0, 2.0)
+        return 0.0
+    }
+    if a == "roll.dump" {
+        bind nn = daw_clip_notes(st_get("sel_t", 0.0), st_get("sel_c", 0.0))
+        bind out = ""
+        bind i = 0.0
+        while i < 6.0 && i * 7.0 < len(nn) {
+            bind out = out + "[" + fmt2(list_get(nn, i * 7.0)) + "+" + fmt2(list_get(nn, i * 7.0 + 1.0)) + " k" + num_str(list_get(nn, i * 7.0 + 2.0)) + "] "
+            bind i = i + 1.0
+        }
+        println("[roll] ", num_str(len(nn) / 7.0), " notes: ", out)
+        return 0.0
+    }
+    if a == "sm.dump" {
+        println("[sm] rbot ", fmt2(st_get("rbot", 0.0)), " target ", fmt2(st_get("rbot~t", 0.0)), " vel ", fmt2(st_get("rbot~v", 0.0)))
+        return 0.0
+    }
+    if a == "ctx.auto" {
+        # test hook: the automation parameter menu near the bottom of the window
+        ctx_open("autoparam", "1", 500.0, 600.0)
+        return 0.0
+    }
+    if a == "fa.open" {
+        fa_start()
+        return 0.0
+    }
+    if a == "fa.run" {
+        fa_run()
+        return 0.0
+    }
+    if a == "test.mess" {
+        # test hook: wrong and doubled notes, and a clip that starts a little late
+        daw_note_add(1, 0, 2.0, 1.0, 61.0, 0.8)
+        daw_note_add(1, 0, 5.0, 1.0, 66.0, 0.8)
+        daw_note_add(1, 0, 8.0, 1.0, 64.0, 0.8)
+        daw_note_add(1, 0, 8.0, 1.0, 64.0, 0.8)
+        daw_clip_set(3, 0, "start", 0.3)
+        return 0.0
+    }
+    if a == "lib.scan" {
+        th_lib_scan()
+        return 0.0
+    }
+    if a == "cmp.ai" {
+        cmp_ai_start(st_get("sel_t", 0.0), st_get("sel_c", 0.0))
+        return 0.0
+    }
+    if a == "cmp.reply" {
+        cmp_write(st_get("sel_t", 0.0), st_get("sel_c", 0.0), st_get("cmp_reply", ""))
+        return 0.0
+    }
+    if a == "cmp.write" {
+        cmp_write(st_get("sel_t", 0.0), st_get("sel_c", 0.0), "")
+        return 0.0
+    }
+    # test hook: "set:key=number" sets a numeric state key (e.g. set:recmode0=1 ticks the Audio record box)
+    if str_starts_with(a, "set:") {
+        bind kv = str_split(str_slice(a, 4.0, str_len(a)), "=")
+        st_set(list_get(kv, 0), to_number(list_get(kv, 1)))
+        return 0.0
+    }
+    if a == "transport.play" {
+        if daw_playing() > 0.5 { daw_pause() } else { daw_play() }
+        return 0.0
+    }
+    if a == "transport.stop" {
+        st_set("rec", 0.0)
+        daw_stop()
+        return 0.0
+    }
+    if a == "transport.rec" {
+        st_set("rec", 1.0 - st_get("rec", 0.0))
+        if st_get("rec", 0.0) > 0.5 && daw_playing() < 0.5 { daw_play() }
+        return 0.0
+    }
+    if a == "transport.loop" {
+        daw_set_loop(1.0 - daw_loop_on(), daw_loop_start(), daw_loop_end())
+        if daw_loop_on() > 0.5 && daw_loop_end() <= daw_loop_start() + 0.1 { daw_set_loop(1.0, 0.0, max(4.0, ceil(daw_end_beat()))) }
+        return 0.0
+    }
+    if a == "file.recover_go" {
+        bind rp = fs_join(st_get("default_root", "."), "recover.txt")
+        bind rl = str_split(read_file(rp), "\n")
+        bind af = str_trim(list_get(rl, 0))
+        if daw_project_load(af) > 0.5 {
+            # it belongs to the project it was saved from (or is untitled); keep the unsaved mark
+            daw_set_project_path(sel(len(rl) > 1.5, str_trim(list_get(rl, 1)), ""))
+            daw_set_dirty(1.0)
+            sel_clear()
+            st_set("sel_t", 0.0)
+            on_tracks_changed()
+            st_set("status", "Recovered the autosave - save it to keep it")
+        } else { st_set("status", daw_status()) }
+        fs_delete(rp)
+        return 0.0
+    }
+    if a == "file.delete_go" {
+        bind tp = st_get("confirm_target", "")
+        if tp != "" {
+            fs_delete(tp)
+            st_set("dct:" + fs_parent(tp), 0.0)
+            st_set("status", "Deleted " + path_base(tp))
+        }
+        return 0.0
+    }
+    if a == "file.new" { guard_unsaved("file.new_now")
+        return 0.0 }
+    if a == "file.new_now" {
+        daw_new()
+        sel_clear()
+        st_set("sel_t", 0.0)
+        st_set("sel_c", 0.0 - 1.0)
+        st_set("status", "New project")
+        return 0.0
+    }
+    if a == "file.open" { guard_unsaved("file.open_now")
+        return 0.0 }
+    if a == "file.open_now" {
+        bind p = dlg_open("Open project", "json")
+        if p != "" { open_project(p) }
+        return 0.0
+    }
+    if a == "file.save" {
+        if daw_project_path() == "" { save_new_project() } else {
+            # the folder is made again if it went missing, then the project is written into it
+            fs_mkdir(fs_parent(daw_project_path()))
+            fs_mkdir(fs_join(fs_parent(daw_project_path()), "audio"))
+            project_info_auto(daw_project_name(), false)
+            daw_project_save("")
+            st_set("status", daw_status())
+        }
+        return 0.0
+    }
+    if a == "file.save_as" {
+        bind nm = daw_project_name()
+        modal_text("Save project as", "proj_saveas", sel(nm == "Untitled", "", nm))
+        return 0.0
+    }
+    if a == "file.save_version" {
+        bind pp = daw_project_path()
+        if pp == "" { do_action("file.save_as") } else {
+            bind dir = fs_parent(pp)
+            bind v = 2.0
+            while file_exists(fs_join(dir, "project_v" + num_str(v) + ".json")) { bind v = v + 1.0 }
+            daw_project_save_copy(fs_join(dir, "project_v" + num_str(v) + ".json"))
+            st_set("status", "Saved version " + num_str(v))
+        }
+        return 0.0
+    }
+    if a == "file.rename" { modal_text("Rename Project", "proj_rename", daw_project_name())
+        return 0.0 }
+    if a == "file.import_audio" {
+        bind p = dlg_open("Import audio", "wav,ogg,flac,mp3,aiff,aif,aac,m4a")
+        if p != "" { import_file_at(p, daw_position()) }
+        return 0.0
+    }
+    if a == "file.import_midi" {
+        bind p = dlg_open("Import MIDI or FL Studio project", "mid,midi,flp", fs_join(fs_home(), "Documents"))
+        if p != "" { import_file_at(p, daw_position()) }
+        return 0.0
+    }
+    if a == "file.export_midi" {
+        bind p = dlg_save("Export MIDI (all tracks)", "mid", "project.mid")
+        if p != "" {
+            if daw_midi_export_project(p) > 0.5 { st_set("status", "Exported " + p) }
+            else { st_set("status", "MIDI export failed") }
+        }
+        return 0.0
+    }
+    if a == "file.render" { render_open()
+        return 0.0 }
+    if a == "file.settings" { modal_open("settings")
+        return 0.0 }
+    if a == "file.quit" { guard_unsaved("file.quit_now")
+        return 0.0 }
+    if a == "file.quit_now" { st_set("quit", 1.0)
+        return 0.0 }
+    if a == "edit.undo" { daw_undo()
+        on_tracks_changed()
+        return 0.0 }
+    if a == "edit.redo" { daw_redo()
+        on_tracks_changed()
+        return 0.0 }
+    if a == "edit.copy" {
+        bind et = edit_target()
+        if et == 2.0 { roll_copy() } else if et == 1.0 { clip_copy() }
+        return 0.0
+    }
+    if a == "edit.cut" {
+        bind et = edit_target()
+        if et == 2.0 {
+            roll_copy()
+            roll_delete_selected()
+        } else if et == 1.0 {
+            clip_copy()
+            arr_delete_selected()
+        }
+        return 0.0
+    }
+    if a == "edit.paste" {
+        bind et = edit_target()
+        if et == 2.0 { roll_paste() } else if et == 1.0 { clip_paste() }
+        return 0.0
+    }
+    if a == "edit.delete" {
+        bind et = edit_target()
+        if et == 2.0 { roll_delete_selected() } else if et == 1.0 { arr_delete_selected() }
+        return 0.0
+    }
+    if a == "edit.select_all" {
+        bind et = edit_target()
+        if et == 2.0 { roll_select_all() } else if et == 1.0 {
+            sel_clear()
+            bind t = 0.0
+            while t < daw_track_count() {
+                bind c = 0.0
+                while c < daw_clip_count(t) {
+                    sel_add(t, c)
+                    bind c = c + 1.0
+                }
+                bind t = t + 1.0
+            }
+        }
+        return 0.0
+    }
+    if a == "track.dup" {
+        daw_undo_push()
+        st_set("sel_t", daw_track_dup(st_get("sel_t", 0.0), 1.0))
+        on_tracks_changed()
+        return 0.0
+    }
+    if a == "mixer.add" { modal_open("picker")
+        return 0.0 }
+    if a == "mixer.copy" { daw_undo_push()
+        st_set("sel_t", daw_track_dup(st_get("sel_t", 0.0), 0.0))
+        on_tracks_changed()
+        return 0.0 }
+    if a == "mixer.clone" { daw_undo_push()
+        st_set("sel_t", daw_track_dup(st_get("sel_t", 0.0), 1.0))
+        on_tracks_changed()
+        return 0.0 }
+    if a == "mixer.rename" {
+        modal_text("Rename Track", "track_rename", daw_track_name(st_get("sel_t", 0.0)))
+        return 0.0
+    }
+    if a == "mixer.remove" {
+        if daw_track_count() > 0.5 {
+            daw_undo_push()
+            daw_track_remove(st_get("sel_t", 0.0))
+            on_tracks_changed()
+        }
+        return 0.0
+    }
+    if a == "view.sidebar" { st_set("show_sidebar", 1.0 - st_get("show_sidebar", 1.0))
+        return 0.0 }
+    if a == "view.mixer" { st_set("show_mixer", 1.0 - st_get("show_mixer", 1.0))
+        return 0.0 }
+    if a == "view.transport" { st_set("show_transport", 1.0 - st_get("show_transport", 1.0))
+        return 0.0 }
+    if a == "view.info" { st_set("show_info", 1.0 - st_get("show_info", 0.0))
+        return 0.0 }
+    if a == "view.metadata" { modal_open("metadata")
+        return 0.0 }
+    if a == "help.about" { modal_open("about")
+        return 0.0 }
+    if a == "help.shortcuts" { modal_open("shortcuts")
+        return 0.0 }
+    if a == "help.help" { modal_open("help")
+        return 0.0 }
+    if str_starts_with(a, "perf.auto_") {
+        bind mode = to_number(str_slice(a, 10.0, str_len(a)))
+        daw_undo_push()
+        bind ns = daw_perf_auto(mode)
+        daw_arr_name(6.0)
+        st_set("tab", 4.0)
+        st_set("status", "Created " + num_str(ns) + " scene(s) from the arrangement")
+        return 0.0
+    }
+    if a == "sf.pick" {
+        sf_open(st_get("sel_t", 0.0))
+        return 0.0
+    }
+    if str_starts_with(a, "modal_tab:") {
+        st_set("modal_tab", to_number(str_slice(a, 10.0, str_len(a))))
+        return 0.0
+    }
+    if str_starts_with(a, "import:") {
+        import_file_at(str_slice(a, 7.0, str_len(a)), daw_position())
+        return 0.0
+    }
+    if str_starts_with(a, "tpl:") {
+        guard_unsaved(a)
+        return 0.0
+    }
+    if str_starts_with(a, "recent:") {
+        guard_unsaved("recentgo:" + str_slice(a, 7.0, str_len(a)))
+        return 0.0
+    }
+    if str_starts_with(a, "recentgo:") {
+        bind i = to_number(str_slice(a, 9.0, str_len(a)))
+        open_project(st_lget("recent", i))
+        return 0.0
+    }
+    return 0.0
+}
+
+fn open_project(p) {
+    if daw_project_load(p) > 0.5 {
+        recent_add(p)
+        sel_clear()
+        st_set("sel_t", 0.0)
+        st_set("sel_c", 0.0 - 1.0)
+        st_set("ax", 0.0)
+        st_set("status", "Opened " + p)
+    } else { st_set("status", daw_status()) }
+}
+
+fn open_template(name) {
+    bind p = "assets/templates/" + name + "/project.json"
+    if daw_project_load(p) > 0.5 {
+        # a template is a starting point, not the saved project
+        st_set("status", "New project from template: " + name)
+        sel_clear()
+        st_set("sel_t", 0.0)
+        daw_new_path_reset()
+    } else { st_set("status", daw_status()) }
+}
+fn daw_new_path_reset() { daw_set_project_path("") }
+
+# ask before discarding unsaved changes
+fn guard_unsaved(then) {
+    if daw_dirty() > 0.5 && daw_track_count() > 0.5 {
+        st_set("after_unsaved", then)
+        modal_open("unsaved")
+    } else { run_after(then) }
+}
+fn run_after(then) {
+    if str_starts_with(then, "tpl:") { open_template(str_slice(then, 4.0, str_len(then))) }
+    else { do_action(then) }
+}
+
+# which editor an Edit command applies to: 1 = arranger clips, 2 = piano-roll notes, 0 = none
+fn edit_target() {
+    bind tab = st_get("tab", 0.0)
+    if tab == 0.0 { return 1.0 }
+    if tab == 1.0 || tab == 2.0 { return 2.0 }
+    return 0.0
+}
+
+# selection / per-track UI state is keyed by track index: reset it whenever tracks change
+fn on_tracks_changed() {
+    bind n = daw_track_count()
+    st_set("sel_t", max(0.0, min(st_get("sel_t", 0.0), n - 1.0)))
+    st_set("sel_c", 0.0 - 1.0)
+    sel_clear()
+    st_lclear("rsel")
+    st_set("rsel_owner", "")
+    st_set("nd_sel_r", 0.0 - 1.0)
+    st_add("nd_gen", 1.0)
+    st_set("tile_drag", 0.0 - 1.0)
+    bind i = 0.0
+    while i < 64.0 {
+        st_set("auto_open:" + num_str(i), 0.0)
+        bind i = i + 1.0
+    }
+}

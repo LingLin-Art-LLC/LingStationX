@@ -1,0 +1,28 @@
+# Ling Membrane kit - Kit Jazz
+name = "Kit Jazz"
+type = drums
+kick.tune=0.620 kick.decay=0.500 kick.tension=0.350 kick.hardness=0.250 kick.body=0.700 kick.level=0.800
+kick.click=0.180 kick.tone=0.500 kick.damp=0.250 kick.purity=0.100 kick.sweep=0.600 kick.drive=0.000
+kick.gate=0.000 kick.analog=0.000 kick.swell=0.000 kick.pan=0.500
+snare.tune=0.600 snare.decay=0.500 snare.tension=0.300 snare.hardness=0.150 snare.body=0.350 snare.level=0.700
+snare.click=0.100 snare.tone=0.350 snare.damp=0.300 snare.purity=0.000 snare.sweep=0.500 snare.drive=0.000
+snare.gate=0.000 snare.analog=0.000 snare.swell=0.550 snare.pan=0.500
+tom.tune=0.580 tom.decay=0.600 tom.tension=0.300 tom.hardness=0.250 tom.body=0.700 tom.level=0.750
+tom.click=0.150 tom.tone=0.500 tom.damp=0.200 tom.purity=0.000 tom.sweep=0.500 tom.drive=0.000
+tom.gate=0.000 tom.analog=0.000 tom.swell=0.000 tom.pan=0.420
+closed_hat.tune=0.500 closed_hat.decay=0.450 closed_hat.tension=0.500 closed_hat.hardness=0.250 closed_hat.body=0.400 closed_hat.level=0.600
+closed_hat.click=0.500 closed_hat.tone=0.400 closed_hat.damp=0.000 closed_hat.purity=0.000 closed_hat.sweep=0.500 closed_hat.drive=0.000
+closed_hat.gate=0.000 closed_hat.analog=0.000 closed_hat.swell=0.000 closed_hat.pan=0.620
+open_hat.tune=0.500 open_hat.decay=0.600 open_hat.tension=0.500 open_hat.hardness=0.250 open_hat.body=0.400 open_hat.level=0.600
+open_hat.click=0.500 open_hat.tone=0.400 open_hat.damp=0.000 open_hat.purity=0.000 open_hat.sweep=0.500 open_hat.drive=0.000
+open_hat.gate=0.000 open_hat.analog=0.000 open_hat.swell=0.000 open_hat.pan=0.620
+crash.tune=0.450 crash.decay=0.550 crash.tension=0.500 crash.hardness=0.300 crash.body=0.400 crash.level=0.650
+crash.click=0.500 crash.tone=0.450 crash.damp=0.000 crash.purity=0.000 crash.sweep=0.500 crash.drive=0.000
+crash.gate=0.000 crash.analog=0.000 crash.swell=0.000 crash.pan=0.350
+ride.tune=0.550 ride.decay=0.750 ride.tension=0.500 ride.hardness=0.300 ride.body=0.350 ride.level=0.750
+ride.click=0.500 ride.tone=0.550 ride.damp=0.000 ride.purity=0.000 ride.sweep=0.500 ride.drive=0.000
+ride.gate=0.000 ride.analog=0.000 ride.swell=0.000 ride.pan=0.660
+clap.tune=0.500 clap.decay=0.300 clap.tension=0.500 clap.hardness=0.500 clap.body=0.500 clap.level=0.500
+clap.click=0.500 clap.tone=0.400 clap.damp=0.000 clap.purity=0.000 clap.sweep=0.500 clap.drive=0.000
+clap.gate=0.000 clap.analog=0.000 clap.swell=0.000 clap.pan=0.500
+fx Reverb mix=0.22 size=0.45 damp=0.55

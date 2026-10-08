@@ -1,0 +1,502 @@
+# ━━━ LingStationX — a DAW written in Ling ━━━
+# Run:  ling run ling/main.ling      (from the LingStationX folder)
+# Engine: ling-daw (native)   UI: this program, drawing with ling's pixel + font builtins.
+
+use "core.ling"
+use "ds.ling"
+use "growl.ling"
+use "lyrics.ling"
+use "voice.ling"
+use "prism.ling"
+use "presets.ling"
+use "ai.ling"
+use "icons.ling"
+use "shell.ling"
+use "actions.ling"
+use "modals.ling"
+use "importdlg.ling"
+use "sidebar.ling"
+use "mixer.ling"
+use "arranger.ling"
+use "automation.ling"
+use "knobmenu.ling"
+use "fxpanel.ling"
+use "roll.ling"
+use "theory.ling"
+use "smooth.ling"
+use "timeline.ling"
+use "pattern.ling"
+use "fixall.ling"
+use "vocal.ling"
+use "nodes.ling"
+use "perf.ling"
+use "keys.ling"
+
+# ── layout ──
+bind MENU_H = 24.0
+bind TABS_H = 28.0
+bind TOOL_H = 56.0
+
+# ── theme (packed 0xRRGGBB). ROYGBIV track palette + egui-dark chrome ──
+bind C_BG_APP = 1776411.0   # 27,27,27
+bind C_BG_PANEL = 1776411.0   # 27,27,27
+bind C_BG_DEEP = 657930.0   # 10,10,10
+bind C_BG_SIDE = 1447706.0   # 22,23,26
+bind C_LINE = 3947580.0   # 60,60,60
+bind C_LINE_SOFT = 2763826.0   # 42,44,50
+bind C_TEXT = 13488344.0   # 205,208,216
+bind C_TEXT_DIM = 9212056.0   # 140,144,152
+bind C_TEXT_STRONG = 16119285.0   # 245,245,245
+bind C_BTN = 3947580.0   # 60,60,60
+bind C_BTN_HOV = 4868682.0   # 74,74,74
+bind C_BTN_ACT = 2960685.0   # 45,45,45
+bind C_SEL = 23680.0   # 0,92,128
+bind C_SEL_ROW = 2503756.0   # 38,52,76
+bind C_HOVER_ROW = 1975340.0   # 30,36,44
+bind C_ARR_BG = 526603.0   # 8,9,11
+bind C_RULER = 1184792.0   # 18,20,24
+bind C_LANE = 0.0   # 0,0,0
+bind C_HDR_LINE = 1842722.0   # 28,30,34
+bind C_GRID_MIN = 1316378.0   # 20,22,26
+bind C_GRID_MAJ = 2237998.0   # 34,38,46
+bind C_PLAYHEAD = 16733766.0   # 255,86,70
+bind C_LOOP = 5929180.0   # 90,120,220
+bind C_LOOP_EDGE = 9221375.0   # 140,180,255
+bind C_ROLL_BG = 790032.0   # 12,14,16
+bind C_KEYS_BG = 658446.0   # 10,12,14
+bind C_KEY_WHITE = 13158600.0   # 200,200,200
+bind C_KEY_BLACK = 1579550.0   # 24,26,30
+bind C_METER_BG = 1053720.0   # 16,20,24
+bind C_METER_G = 5952120.0   # 90,210,120
+bind C_METER_Y = 16435280.0   # 250,200,80
+bind C_METER_R = 16734784.0   # 255,90,64
+bind C_RED = 15551031.0   # 237,74,55
+bind C_ORANGE = 16225310.0   # 247,148,30
+bind C_YELLOW = 16242758.0   # 247,216,70
+bind C_GREEN = 4573296.0   # 69,200,112
+bind C_BLUE = 3910379.0   # 59,170,235
+bind C_INDIGO = 4875480.0   # 74,100,216
+bind C_VIOLET = 10114006.0   # 154,83,214
+bind C_MENU_FILE = 15417396.0   # 235,64,52
+bind C_MENU_EDIT = 16747560.0   # 255,140,40
+bind C_MENU_VIEW = 16108870.0   # 245,205,70
+bind C_MENU_TRANS = 5294200.0   # 80,200,120
+bind C_MENU_HELP = 7885010.0   # 120,80,210
+bind C_FOLDER = 7247615.0   # 110,150,255
+bind C_FILEICON = 7915660.0   # 120,200,140
+bind C_POPUP = 1973794.0   # 30,30,34
+bind C_POPUP_LINE = 4605518.0   # 70,70,78
+bind C_MIDI_A = 5821108.0   # 88,210,180
+bind C_MIDI_B = 7897840.0   # 120,130,240
+bind C_MASTER = 13161190.0   # 200,210,230
+bind C_AUDIO_PORT = 5684223.0   # 86,187,255
+bind C_MIDI_PORT = 6083716.0   # 92,212,132
+bind C_AUX_PORT = 15434751.0   # 235,131,255
+bind C_SC_PORT = 16306274.0   # 248,208,98
+
+# ── keyboard ────────────────────────────────────────────────────────────────
+fn piano_keys() { return ["a", "w", "s", "e", "d", "f", "t", "g", "y", "h", "u", "j", "k"] }
+
+fn keys_release_all() {
+    bind keys = piano_keys()
+    bind i = 0.0
+    while i < 13.0 {
+        bind hk = "held_" + list_get(keys, i)
+        if st_get(hk, 0.0) > 0.5 {
+            st_set(hk, 0.0)
+            daw_live(st_get(hk + "_t", 0.0), st_get(hk + "_n", 60.0), 0.85, 0.0)
+        }
+        bind i = i + 1.0
+    }
+}
+
+fn keyboard() {
+    bind typing = st_get("focus", "") != "" || st_get("modal", "") != ""
+    if typing {
+        keys_release_all()
+        return 0.0
+    }
+    bind ctrl = key_down("lctrl") || key_down("rctrl")
+    bind shift = key_down("lshift") || key_down("rshift")
+    if ctrl {
+        if key_pressed("z") {
+            if shift { do_action("edit.redo") } else { do_action("edit.undo") }
+        }
+        if key_pressed("y") { do_action("edit.redo") }
+        if key_pressed("s") {
+            if shift { do_action("file.save_as") } else { do_action("file.save") }
+        }
+        if key_pressed("o") { do_action("file.open") }
+        if key_pressed("n") { do_action("file.new") }
+        if key_pressed("e") { do_action("file.render") }
+        if key_pressed("i") { do_action("file.import_audio") }
+        if key_pressed("c") { do_action("edit.copy") }
+        if key_pressed("x") { do_action("edit.cut") }
+        if key_pressed("v") { do_action("edit.paste") }
+        if key_pressed("a") { do_action("edit.select_all") }
+        if key_pressed("d") { do_action("track.dup") }
+        if key_pressed("b") { kb_duplicate() }
+        if (st_get("tab", 0.0) == 1.0 || st_get("tab", 0.0) == 2.0) && key_pressed("up") { kb_pitch(12.0) }
+        if (st_get("tab", 0.0) == 1.0 || st_get("tab", 0.0) == 2.0) && key_pressed("down") { kb_pitch(0.0 - 12.0) }
+        if key_pressed("r") { do_action("file.render") }
+        if key_pressed("l") {
+            if tl_region_on() { tl_loop_region() } else { do_action("transport.loop") }
+        }
+        if key_pressed("p") { do_action("file.settings") }
+        if key_pressed("=") || key_pressed("numpad+") { kb_zoom(1.0) }
+        if key_pressed("-") || key_pressed("numpad-") { kb_zoom(0.0 - 1.0) }
+        return 0.0
+    }
+    # Caps Lock: the typing keyboard becomes a piano (letters are tools otherwise, like FL Studio)
+    if key_pressed("capslock") {
+        st_set("piano_kbd", 1.0 - st_get("piano_kbd", 0.0))
+        keys_release_all()
+        st_set("status", sel(st_get("piano_kbd", 0.0) > 0.5, "Typing keyboard: PIANO (Z / X octave) - Caps Lock to switch back", "Typing keyboard: shortcuts - Caps Lock to play notes"))
+    }
+    kb_global(shift)
+    if st_get("piano_kbd", 0.0) < 0.5 {
+        keys_release_all()
+        kb_tools(shift)
+        return 0.0
+    }
+    if key_pressed("z") { st_set("oct", max(0.0, st_get("oct", 4.0) - 1.0)) }
+    if key_pressed("x") { st_set("oct", min(8.0, st_get("oct", 4.0) + 1.0)) }
+    # play the selected track from the computer keyboard
+    bind keys = piano_keys()
+    bind t = st_get("sel_t", 0.0)
+    bind i = 0.0
+    while i < 13.0 {
+        bind kn = list_get(keys, i)
+        bind hk = "held_" + kn
+        bind down = key_down(kn)
+        bind was = st_get(hk, 0.0) > 0.5
+        bind midi = (st_get("oct", 4.0) + 1.0) * 12.0 + i
+        if down && !was && daw_track_count() > 0.0 {
+            st_set(hk, 1.0)
+            st_set(hk + "_n", midi)
+            st_set(hk + "_t", t)
+            daw_live(t, midi, 0.85, 1.0)
+        }
+        if !down && was {
+            st_set(hk, 0.0)
+            daw_live(st_get(hk + "_t", t), st_get(hk + "_n", midi), 0.85, 0.0)
+        }
+        bind i = i + 1.0
+    }
+}
+
+fn nudge(dir) {
+    if st_get("tab", 0.0) == 2.0 || st_get("tab", 0.0) == 1.0 {
+        bind tc = roll_clip()
+        if list_get(tc, 1) < 0.0 || st_llen("rsel") < 0.5 { return 0.0 }
+        daw_undo_push()
+        bind notes = daw_clip_notes(list_get(tc, 0), list_get(tc, 1))
+        bind i = 0.0
+        while i < st_llen("rsel") {
+            bind ni = st_lget("rsel", i)
+            daw_note_set(list_get(tc, 0), list_get(tc, 1), ni, "start", max(0.0, list_get(notes, ni * 7.0) + dir * roll_snap_val()))
+            bind i = i + 1.0
+        }
+    } else if st_llen("selclips") > 0.5 {
+        daw_undo_push()
+        bind step = max(0.25, snap_step())
+        bind i = 0.0
+        while i < st_llen("selclips") {
+            bind k = st_lget("selclips", i)
+            bind t = floor(k / 10000.0)
+            bind c = k - t * 10000.0
+            daw_clip_set(t, c, "start", max(0.0, daw_clip_get(t, c, "start") + dir * step))
+            bind i = i + 1.0
+        }
+    }
+}
+
+# ── panels layout ──
+fn center_view(x, y, w, h) {
+    bind tab = st_get("tab", 0.0)
+    if tab == 0.0 { arranger_view(x, y, w, h) }
+    else if tab == 1.0 { roll_view(x, y, w, h, true) }
+    else if tab == 2.0 { roll_view(x, y, w, h, false) }
+    else if tab == 3.0 { nodes_view(x, y, w, h) }
+    else { perf_view(x, y, w, h) }
+}
+
+fn draw_frame() {
+    plugin_swap_apply()
+    cmp_ai_tick()
+    derive_tick()
+    vx_tick()
+    bind W = get_width()
+    bind H = get_height()
+    g_rect(0.0, 0.0, W, H, C_BG_APP)
+    bind top = MENU_H + TABS_H + sel(st_get("show_transport", 1.0) > 0.5, TOOL_H, 0.0)
+    bind left = 0.0
+    if st_get("show_sidebar", 1.0) > 0.5 {
+        bind sw = st_get("sb_w", 220.0)
+        sidebar(0.0, top, sw, H - top)
+        bind left = sw
+    }
+    bind right = W
+    if st_get("show_mixer", 1.0) > 0.5 {
+        bind mw = st_get("mixer_w", 210.0)
+        bind right = W - mw
+        mixer_panel(right, top, mw, H - top)
+        # resize handle on the mixer's left edge
+        bind hot = u_hot(right - 3.0, top, 6.0, H - top)
+        if hot && u_pressed() { u_set_active("mx_resize") }
+        if u_active() == "mx_resize" && u_down() { st_set("mixer_w", clampf(W - u_mx(), 200.0, 350.0)) }
+        if hot || u_active() == "mx_resize" { g_rect(right - 1.0, top, 2.0, H - top, C_SEL) }
+    }
+    if st_get("show_info", 0.0) > 0.5 {
+        bind iw = 260.0
+        bind right = right - iw
+        info_panel(right, top, iw, H - top)
+    }
+    center_view(left, top, right - left, H - top)
+    view_tabs()
+    toolbar()
+}
+
+# dragged file ghost + tooltips
+fn draw_floating() {
+    if st_get("drag_path", "") != "" {
+        bind dx = st_get("drag_x", 0.0)
+        bind dy = st_get("drag_y", 0.0)
+        if u_down() && (abs(u_mx() - dx) > 5.0 || abs(u_my() - dy) > 5.0) { st_set("drag_live", 1.0) }
+        if st_get("drag_live", 0.0) > 0.5 && u_down() {
+            bind nm = path_base(st_get("drag_path", ""))
+            bind w = g_text_w(12.0, nm) + 24.0
+            g_rrect_a(u_mx() + 12.0, u_my() + 6.0, w, 22.0, 4.0, C_SEL, 0.9)
+            g_text(u_mx() + 22.0, u_my() + 11.0, 12.0, C_TEXT_STRONG, nm)
+        }
+        if u_released() || (!u_down() && st_get("drag_live", 0.0) < 0.5) {
+            st_set("drag_path", "")
+            st_set("drag_live", 0.0)
+        }
+    }
+    bind tip = st_get("tip", "")
+    if tip != "" {
+        bind w = g_text_w(11.0, tip) + 14.0
+        bind tx = min(u_mx() + 14.0, get_width() - w - 4.0)
+        g_rrect(tx, u_my() + 18.0, w, 20.0, 4.0, C_POPUP)
+        g_rframe(tx, u_my() + 18.0, w, 20.0, 4.0, C_POPUP_LINE)
+        g_text(tx + 7.0, u_my() + 22.0, 11.0, C_TEXT, tip)
+    }
+}
+
+fn engine_sync() {
+    # pausing/stopping the transport ends recording (Stop already clears it)
+    if st_get("rec", 0.0) > 0.5 && st_get("rec_play_seen", 0.0) > 0.5 && daw_playing() < 0.5 { st_set("rec", 0.0) }
+    st_set("rec_play_seen", sel(daw_playing() > 0.5, 1.0, 0.0))
+    # starting an audio recording: make sure there is an audio track to record onto
+    if st_get("rec", 0.0) > 0.5 && st_get("rec_prev", 0.0) < 0.5 && st_get("recmode0", 0.0) > 0.5 && daw_track_count() > 0.0 && daw_track_get(st_get("sel_t", 0.0), "audio") < 0.5 {
+        bind at = 0.0 - 1.0
+        bind ti = 0.0
+        while ti < daw_track_count() {
+            if at < 0.0 && daw_track_get(ti, "audio") > 0.5 { bind at = ti }
+            bind ti = ti + 1.0
+        }
+        if at < 0.0 {
+            daw_undo_push()
+            daw_track_add("audio", "")
+            bind at = daw_track_count() - 1.0
+        }
+        st_set("sel_t", at)
+        st_set("status", "Audio recording goes to the audio track: " + daw_track_name(at))
+    }
+    st_set("rec_prev", st_get("rec", 0.0))
+    bind rec = st_get("rec", 0.0) > 0.5
+    bind midi_on = st_get("recmode1", 1.0) > 0.5
+    bind t = st_get("sel_t", 0.0)
+    daw_midi_target(t)
+    if rec && midi_on && daw_track_count() > 0.0 && daw_track_get(t, "audio") < 0.5 { daw_rec_arm(t) } else { daw_rec_arm(0.0 - 1.0) }
+    daw_auto_rec(sel(rec && st_get("recmode2", 0.0) > 0.5, 1.0, 0.0))
+    daw_perf_rec(sel(rec && st_get("recmode3", 0.0) > 0.5, 1.0, 0.0))
+    # audio recording from the input device onto the selected audio track
+    bind want_audio = rec && st_get("recmode0", 0.0) > 0.5 && daw_track_count() > 0.0 && daw_track_get(t, "audio") > 0.5
+    bind active = daw_audio_rec_active() > 0.5
+    if want_audio && !active {
+        if daw_audio_rec_start(t, "") > 0.5 {
+            st_set("audio_rec_t", t)
+        } else {
+            st_set("rec", 0.0)
+            st_set("status", daw_status())
+        }
+    }
+    if !want_audio && active {
+        bind c = daw_audio_rec_stop()
+        st_set("status", daw_status())
+        if c >= 0.0 {
+            sel_clear()
+            sel_add(st_get("audio_rec_t", 0.0), c)
+            st_set("sel_c", c)
+        }
+    }
+}
+
+# write the autosave copy and remember where it is (recover.txt: autosave file, then the project it belongs to)
+fn autosave_now() {
+    bind target = sel(daw_project_path() != "", fs_join(fs_parent(daw_project_path()), "autosave.json"), fs_join(st_get("default_root", "."), "autosave_untitled.json"))
+    daw_project_save_copy(target)
+    write_file(fs_join(st_get("default_root", "."), "recover.txt"), target + "\n" + daw_project_path() + "\n")
+}
+# called when the window closes: keep a recovery copy when there is unsaved work, otherwise drop the marker
+fn on_exit() {
+    if daw_dirty() > 0.5 && daw_track_count() > 0.5 { autosave_now() } else {
+        bind rp = fs_join(st_get("default_root", "."), "recover.txt")
+        if file_exists(rp) { fs_delete(rp) }
+    }
+}
+fn autosave_tick() {
+    bind mins = st_get("autosave", 5.0)
+    if mins < 0.5 { return 0.0 }
+    bind now = st_get("now", 0.0)
+    if now - st_get("autosave_t", now) > mins * 60.0 {
+        st_set("autosave_t", now)
+        if daw_dirty() > 0.5 { autosave_now() }
+    }
+    if st_has("autosave_t") < 0.5 { st_set("autosave_t", now) }
+}
+
+bind start = do {
+    open_window(1360, 820, "LingStationX", 1)
+    px_flat()
+    ul_theme()
+    bind f = font_load("assets/font.ttf")
+    if f < 0.0 { bind f = font_load("../assets/font.ttf") }
+    st_set("font", f)
+    lyr_fonts_load()
+    st_set("default_root", fs_cwd())
+    settings_load()
+    bind pd = st_get("pref_device", "")
+    if st_has("pref_buffer") || st_has("pref_latency") || st_has("pref_rate") {
+        # options first, on the device that will be used (one restart)
+        if pd != "" && pd != daw_device() { daw_set_device(pd) }
+        daw_audio_config(st_get("pref_buffer", 0.0), st_get("pref_latency", 60.0), st_get("pref_rate", 0.0))
+    } else if pd != "" && pd != daw_device() { daw_set_device(pd) }
+    daw_audio_input_set(st_get("pref_in", ""))
+    daw_audio_gain_set(st_get("pref_ingain", 0.0))
+    daw_audio_norm_set(st_get("pref_innorm", 1.0))
+    # soundfont for MIDI import: the saved choice, or the bundled one on first run
+    bind sfp0 = sel(st_has("pref_sf2") > 0.5, st_get("pref_sf2", ""), "assets/soundfonts/Ling.sf2")
+    if sfp0 != "" && file_exists(sfp0) { daw_gm_sf2_set(sfp0) }
+    daw_midi_channel(st_get("pref_mch", 0.0))
+    bind pm = st_get("pref_midi", "")
+    if st_has("pref_midi") < 0.5 {
+        # nothing remembered yet: use the first MIDI keyboard that is plugged in
+        if len(daw_midi_inputs()) > 0.5 { daw_midi_open(0.0) }
+    }
+    if pm != "" {
+        bind mins = daw_midi_inputs()
+        bind mi = 0.0
+        while mi < len(mins) {
+            if list_get(mins, mi) == pm { daw_midi_open(mi) }
+            bind mi = mi + 1.0
+        }
+    }
+    templates_scan()
+    st_set("show_sidebar", 1.0)
+    st_set("show_mixer", 1.0)
+    st_set("show_transport", 1.0)
+    st_set("tab", 0.0)
+    st_set("sel_t", 0.0)
+    st_set("sel_c", 0.0 - 1.0)
+    st_set("atool", 1.0)
+    st_set("status", "Ready")
+    # first run: open the starter template as an untitled project
+    if st_get("load_last", 0.0) > 0.5 && st_llen("recent") > 0.5 {
+        open_project(st_lget("recent", 0.0))
+    } else {
+        open_template("Anthem of Ling Country")
+    }
+    if st_get("startup_sound", 1.0) > 0.5 && file_exists("assets/startup.wav") {
+        bind ss = audio_sample_load("assets/startup.wav")
+        if ss >= 0.0 { audio_sample_play_flat(ss, 0.5, 0.0, 1.0) }
+    }
+    bind shot_at = 0.0 - 1.0
+    bind args = get_args()
+    bind ai = 0.0
+    while ai < len(args) {
+        if list_get(args, ai) == "--shot" { bind shot_at = to_number(list_get(args, ai + 1.0)) }
+        if list_get(args, ai) == "--tab" { st_set("tab", to_number(list_get(args, ai + 1.0))) }
+        if list_get(args, ai) == "--play" { daw_play() }
+        if list_get(args, ai) == "--name" { st_set("shot_name", list_get(args, ai + 1.0)) }
+        # scripted input:  --drive "frame,x,y,down,rdown;..."  --scroll "frame,amount;..."  --do "frame,action;..."
+        if list_get(args, ai) == "--drive" {
+            st_set("fake_on", 1.0)
+            bind evs = str_split(list_get(args, ai + 1.0), ";")
+            bind ei = 0.0
+            while ei < len(evs) {
+                bind f4 = str_split(list_get(evs, ei), ",")
+                st_lpush("dv_f", to_number(list_get(f4, 0)))
+                st_lpush("dv_x", to_number(list_get(f4, 1)))
+                st_lpush("dv_y", to_number(list_get(f4, 2)))
+                st_lpush("dv_d", to_number(list_get(f4, 3)))
+                st_lpush("dv_r", sel(len(f4) > 4.0, to_number(list_get(f4, 4)), 0.0))
+                bind ei = ei + 1.0
+            }
+        }
+        if list_get(args, ai) == "--scroll" {
+            st_set("fake_on", 1.0)
+            bind evs = str_split(list_get(args, ai + 1.0), ";")
+            bind ei = 0.0
+            while ei < len(evs) {
+                bind f2 = str_split(list_get(evs, ei), ",")
+                st_lpush("sv_f", to_number(list_get(f2, 0)))
+                st_lpush("sv_v", to_number(list_get(f2, 1)))
+                bind ei = ei + 1.0
+            }
+        }
+        if list_get(args, ai) == "--do" {
+            st_set("fake_on", 1.0)
+            bind evs = str_split(list_get(args, ai + 1.0), ";")
+            bind ei = 0.0
+            while ei < len(evs) {
+                bind f2 = str_split(list_get(evs, ei), ",")
+                st_lpush("do_f", to_number(list_get(f2, 0)))
+                st_lpush("do_a", list_get(f2, 1))
+                bind ei = ei + 1.0
+            }
+        }
+        bind ai = ai + 1.0
+    }
+    bind rp0 = fs_join(st_get("default_root", "."), "recover.txt")
+    if shot_at < 0.5 && file_exists(rp0) {
+        bind rl = str_split(read_file(rp0), "\n")
+        if len(rl) > 0.5 && file_exists(str_trim(list_get(rl, 0))) {
+            confirm_open("Recover session", "The last session ended with unsaved changes. Restore it?", "file.recover_go")
+        }
+    }
+    bind frame = 0.0
+    while window_is_open() && st_get("quit", 0.0) < 0.5 {
+        st_set("frame", frame)
+        px_theme(st_get("theme_black", 0.0))
+        u_begin()
+        bind overlay = st_get("menu_open", 0.0 - 1.0) >= 0.0 || st_get("ctx_open", 0.0) > 0.5 || st_get("modal", "") != "" || st_get("cb_open", "") != ""
+        st_set("blk", sel(overlay, 1.0, 0.0))
+        draw_frame()
+        # the menu bar stays interactive while its own popup is open
+        st_set("blk", sel(st_get("ctx_open", 0.0) > 0.5 || st_get("modal", "") != "", 1.0, 0.0))
+        menu_bar()
+        draw_floating()
+        st_set("blk", 0.0)
+        bind act = menu_overlay()
+        if act != "" { do_action(act) }
+        modal_overlay()
+        ctx_overlay()
+        combo_overlay()
+        if !overlay { keyboard() } else { keys_release_all() }
+        engine_sync()
+        autosave_tick()
+        u_end()
+        present()
+        bind frame = frame + 1.0
+        if frame == 5.0 { st_set("t_start", time_now()) }
+        if shot_at > 0.0 && frame == shot_at {
+            println("avg frame ms: ", (time_now() - st_get("t_start", 0.0)) / (shot_at - 5.0) * 1000.0)
+            screenshot(st_get("shot_name", "lsx"))
+            close_window()
+        }
+    }
+    if shot_at < 0.5 { on_exit() }
+}

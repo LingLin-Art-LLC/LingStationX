@@ -1,0 +1,8 @@
+# Ling Growl patch - edit freely; load from the Parameters tab
+name = "yoi"
+type = growl
+pos=0.600 ftype=1.000 cut=0.500 res=0.500 vow=0.080 drv=0.500 glid=0.200 l1_len=0.400
+l1_int=1.000 l1_loop=1.000 l1_trig=1.000 l1_p0=0.000 l1_p1=0.150 l1_p2=0.400 l1_p3=0.750
+l1_p4=1.000 l1_p5=1.000 l1_p6=0.900 l1_p7=0.700 l1_p8=0.450 l1_p9=0.250 l1_p10=0.100
+l1_p11=0.000 l1_p12=0.000 l1_p13=0.000 l1_p14=0.000 l1_p15=0.000 m_l1v=1.000 m_l1c=0.625
+m_envd=0.750 m_whlv=0.875

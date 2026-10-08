@@ -1,0 +1,11 @@
+# Ling Growl patch - edit freely; load from the Parameters tab
+name = "growl"
+type = growl
+table=0.333 pos=0.300 detn=0.150 b_fm=0.300 sub=0.550 ftype=0.250 cut=0.500 res=0.400
+shaper=0.500 drv=0.350 l1_len=0.400 l1_int=0.500 l1_loop=1.000 l1_trig=0.000 l1_p0=0.000
+l1_p1=0.250 l1_p2=0.500 l1_p3=0.750 l1_p4=0.000 l1_p5=0.250 l1_p6=0.500 l1_p7=0.750
+l1_p8=0.000 l1_p9=0.250 l1_p10=0.500 l1_p11=0.750 l1_p12=0.000 l1_p13=0.250 l1_p14=0.500
+l1_p15=0.750 l2_len=0.600 l2_int=1.000 l2_loop=1.000 l2_trig=0.000 l2_p0=0.000
+l2_p1=0.062 l2_p2=0.125 l2_p3=0.312 l2_p4=0.500 l2_p5=0.688 l2_p6=0.875 l2_p7=0.938
+l2_p8=1.000 l2_p9=0.938 l2_p10=0.875 l2_p11=0.688 l2_p12=0.500 l2_p13=0.312 l2_p14=0.125
+l2_p15=0.062 m_l1w=1.000 m_l1f=0.875 m_l2c=0.875 m_whld=0.750

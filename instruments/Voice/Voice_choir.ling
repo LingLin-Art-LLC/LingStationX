@@ -1,0 +1,4 @@
+# Ling Voice patch - a formant singer; give notes IPA lyrics in the Piano Roll
+name = "choir"
+type = voice
+gender=0.600 bright=0.500 breath=0.150 vib_rate=0.400 vib_depth=0.100 vib_delay=0.300 attack=0.350 release=0.450 glide=0.150 cons=0.400

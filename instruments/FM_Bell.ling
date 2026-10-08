@@ -1,0 +1,7 @@
+# Ling Synth X patch — edit freely; load from the Instrument tab
+name = "FM Bell"
+type = synth
+wave=0.660 sub=0.000 add=0.000 fm=1.000 cutoff=1.000 reso=0.200 filt_env=0.000
+partials=0.500 rolloff=0.500 odd/even=0.500 fm_ratio=0.580 fm_index=0.500 detune=0.150
+noise=0.000 attack=0.032 decay=0.730 sustain=0.000 release=0.447 lfo_rate=0.300
+lfo_cut=0.000

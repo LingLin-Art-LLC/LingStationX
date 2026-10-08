@@ -1,0 +1,311 @@
+# ━━━ fixall.ling — "Fix all scores": a sidebar of the Arranger that fixes every melodic clip until nothing is left to fix,
+# lines up the arrangement (clip onsets, durations, overlaps, gaps) and suggests section tags (intro, verse, build, chorus / drop,
+# bridge / breakdown, fill, outro) that are drawn on the ruler.
+
+fn fa_open() { return st_get("fa_open", 0.0) > 0.5 }
+fn fa_width() { return 344.0 }
+
+fn fa_note_mask() {
+    bind m = 0.0
+    if st_get("fa_k", 1.0) > 0.5 { bind m = m + 1.0 }
+    if st_get("fa_t", 1.0) > 0.5 { bind m = m + 2.0 }
+    if st_get("fa_tim", 1.0) > 0.5 { bind m = m + 4.0 }
+    if st_get("fa_d", 1.0) > 0.5 { bind m = m + 8.0 }
+    if st_get("fa_p", 0.0) > 0.5 { bind m = m + 16.0 }
+    return m
+}
+fn fa_arr_mask() {
+    bind m = 0.0
+    if st_get("fa_aon", 1.0) > 0.5 { bind m = m + 1.0 }
+    if st_get("fa_alen", 1.0) > 0.5 { bind m = m + 2.0 }
+    if st_get("fa_aov", 1.0) > 0.5 { bind m = m + 4.0 }
+    if st_get("fa_agap", 0.0) > 0.5 { bind m = m + 8.0 }
+    return m
+}
+
+# 0 = chaotic (jazz, breakcore: stray colour and off-grid notes are left alone) .. 1 = strict order (everything lines up)
+fn fa_order() { return st_get("fa_order", 0.75) }
+
+# bits for the structure conformer: 1 = backing parts become one repeating page, 2 = prominent riffs are stated twice (max 32 bars)
+fn fa_struct_mask() {
+    bind m = 0.0
+    if st_get("fa_stp", 0.0) > 0.5 { bind m = m + 1.0 }
+    if st_get("fa_str", 0.0) > 0.5 { bind m = m + 2.0 }
+    return m
+}
+# how many parts the structure scan would change (skips do not count)
+fn fa_struct_count(st) {
+    bind n = len(st) / 5.0
+    bind c = 0.0
+    bind i = 0.0
+    while i < n {
+        if list_get(st, i * 5.0 + 3.0) != "skip" { bind c = c + 1.0 }
+        bind i = i + 1.0
+    }
+    return c
+}
+
+# count one column of the per-clip scan (3 = total, 4 = out of key, 5 = clashes, 6 = timing, 7 = doubles, 8 = passing)
+fn fa_col(scan, col) {
+    bind n = len(scan) / 9.0
+    bind s = 0.0
+    bind i = 0.0
+    while i < n {
+        bind s = s + list_get(scan, i * 9.0 + col)
+        bind i = i + 1.0
+    }
+    return s
+}
+# how many clips the arrangement scan would change for one kind of change (bit)
+fn fa_arr_count(plan, bit) {
+    bind n = len(plan) / 8.0
+    bind c = 0.0
+    bind i = 0.0
+    while i < n {
+        bind w = list_get(plan, i * 8.0 + 3.0)
+        if floor(w / bit) % 2.0 > 0.5 { bind c = c + 1.0 }
+        bind i = i + 1.0
+    }
+    return c
+}
+
+# look at the project without changing it (the first pass of the note fixer, and what the arrangement fixer would do)
+fn fa_rescan() {
+    st_set("fa_scan", daw_fix_scan(31.0, fa_order()))
+    st_set("fa_plan", daw_arr_scan(15.0))
+    st_set("fa_st", daw_arr_struct_scan(fa_struct_mask()))
+    st_set("fa_sc", sel(st_get("fa_sl", 1.0) > 0.5, daw_arr_slice_scan(8.0), []))
+}
+
+fn fa_start() {
+    st_set("fa_open", 1.0)
+    st_set("fa_msg", "")
+    fa_rescan()
+}
+
+fn fa_run() {
+    daw_undo_push()
+    bind nm = fa_note_mask()
+    bind am = fa_arr_mask()
+    bind msg = ""
+    if st_get("fa_sl", 1.0) > 0.5 {
+        # long solid clips are cut into patterns before anything else touches the arrangement
+        bind nsl = daw_arr_slice_apply(8.0)
+        if nsl > 0.5 { bind msg = "Slices: " + num_str(nsl) + " pattern clip(s) made.  " }
+    }
+    bind sm = fa_struct_mask()
+    if sm > 0.5 {
+        # repetition first: the notes are fixed afterwards, so the pages that were built are tuned to the key too
+        bind sn = daw_arr_struct_apply(sm)
+        bind msg = msg + "Structure: " + num_str(sn) + " part(s) conformed.  "
+    }
+    if nm > 0.5 {
+        bind r = daw_fix_run(nm, 8.0, fa_order())
+        bind passes = list_get(r, 1)
+        bind steps = ""
+        bind i = 0.0
+        while i < passes {
+            bind steps = steps + sel(i > 0.5, " > ", "") + num_str(list_get(r, 3.0 + i))
+            bind i = i + 1.0
+        }
+        if list_get(r, 2) < 0.5 { bind msg = msg + "Notes: nothing to fix." }
+        else { bind msg = msg + "Notes: " + num_str(list_get(r, 2)) + " fixes in " + num_str(passes) + " passes (" + steps + ")" + sel(list_get(r, 0) > 0.5, " - clean.", " - stopped before it was clean.") }
+        st_set("fa_report", daw_fix_report())
+    }
+    if am > 0.5 {
+        bind moved = daw_arr_fix(am)
+        bind msg = msg + "  Arrangement: " + num_str(moved) + " clips lined up."
+    }
+    st_set("fa_msg", msg)
+    st_set("status", msg)
+    on_tracks_changed()
+    fa_rescan()
+}
+
+fn fa_check(id, x, y, label, key, dflt, count) {
+    if u_check(id, x, y, label, st_get(key, dflt) > 0.5) {
+        st_set(key, sel(st_get(key, dflt) > 0.5, 0.0, 1.0))
+        fa_rescan()
+    }
+    if count > 0.5 { g_text_r(x + fa_width() - 36.0, y + 1.0, 11.0, C_YELLOW, num_str(count)) }
+}
+
+fn fa_tag_names() { return ["intro", "verse", "build", "chorus", "drop", "bridge", "breakdown", "fill", "outro", "main"] }
+
+fn fa_tag_color(tag) {
+    if tag == "intro" { return c_rgb(110.0, 150.0, 200.0) }
+    if tag == "verse" { return c_rgb(90.0, 190.0, 120.0) }
+    if tag == "build" { return c_rgb(240.0, 160.0, 60.0) }
+    if tag == "chorus" || tag == "drop" { return c_rgb(235.0, 90.0, 120.0) }
+    if tag == "bridge" || tag == "breakdown" { return c_rgb(160.0, 110.0, 230.0) }
+    if tag == "fill" { return c_rgb(235.0, 215.0, 80.0) }
+    return c_rgb(130.0, 140.0, 160.0)
+}
+
+# the section tags in the project, as little labels along the bottom of the ruler
+fn arr_tags_draw(gx, y, gw, rh, ax, bw) {
+    bind tags = daw_arr_tags()
+    if len(tags) < 3.0 { return 0.0 }
+    u_clip(gx, y, gw, rh)
+    bind n = len(tags) / 3.0
+    bind i = 0.0
+    while i < n {
+        bind s = list_get(tags, i * 3.0)
+        bind e = list_get(tags, i * 3.0 + 1.0)
+        bind tg = list_get(tags, i * 3.0 + 2.0)
+        bind x0 = gx + (s - ax) * bw
+        bind x1 = gx + (e - ax) * bw
+        if x1 > gx && x0 < gx + gw {
+            bind col = fa_tag_color(tg)
+            g_rect_a(x0, y + rh - 10.0, max(2.0, x1 - x0 - 1.0), 10.0, col, 0.85)
+            if x1 - x0 > 26.0 { g_text_fit(max(x0, gx) + 3.0, y + rh - 10.0, x1 - max(x0, gx) - 6.0, 9.0, 1053720.0, tg) }
+            if u_hot(x0, y + rh - 10.0, x1 - x0, 10.0) { u_tip(tg + ": bar " + num_str(floor(s / 4.0) + 1.0) + " to " + num_str(floor(e / 4.0))) }
+        }
+        bind i = i + 1.0
+    }
+    u_unclip()
+}
+
+fn fa_suggest() {
+    bind r = daw_arr_sections()
+    st_set("fa_secs", r)
+    st_set("fa_msg", sel(len(r) > 3.0, num_str(len(r) / 4.0) + " sections suggested - click a tag to change it, then apply.", "There is not enough music to find sections yet."))
+}
+
+fn fa_apply_tags() {
+    bind r = st_get("fa_secs", [])
+    bind txt = ""
+    bind n = len(r) / 4.0
+    bind i = 0.0
+    while i < n {
+        bind txt = txt + sel(i > 0.5, ";", "") + num_str(list_get(r, i * 4.0)) + ":" + num_str(list_get(r, i * 4.0 + 1.0)) + ":" + list_get(r, i * 4.0 + 2.0)
+        bind i = i + 1.0
+    }
+    daw_undo_push()
+    daw_arr_tags_set(txt)
+    st_set("fa_msg", "Section tags are on the ruler.")
+}
+
+# the sidebar (x, y, w, h = the whole docked panel)
+fn fixall_panel(x, y, w, h) {
+    g_rect(x, y, w, h, C_BG_PANEL)
+    u_vsep(x, y, h)
+    g_text(x + 12.0, y + 10.0, 14.0, C_TEXT_STRONG, "Fix all scores")
+    if u_button("fa_close", x + w - 34.0, y + 6.0, 24.0, 22.0, "x", 0.0) { st_set("fa_open", 0.0) }
+    g_text(x + 12.0, y + 32.0, 10.0, C_TEXT_DIM, "Repeats over every melodic clip until nothing is left to fix.")
+    bind scan = st_get("fa_scan", [])
+    bind plan = st_get("fa_plan", [])
+    bind cy = y + 54.0
+    g_text(x + 12.0, cy, 12.0, C_TEXT_STRONG, "Notes")
+    fa_check("fa_c1", x + 12.0, cy + 20.0, "Tune notes into the key", "fa_k", 1.0, fa_col(scan, 4.0))
+    fa_check("fa_c2", x + 12.0, cy + 40.0, "Resolve clashes with the chord", "fa_t", 1.0, fa_col(scan, 5.0))
+    fa_check("fa_c3", x + 12.0, cy + 60.0, "Straighten chromatic passing notes", "fa_p", 0.0, fa_col(scan, 8.0))
+    fa_check("fa_c4", x + 12.0, cy + 80.0, "Snap note timing to each clip's grid", "fa_tim", 1.0, fa_col(scan, 6.0))
+    fa_check("fa_c5", x + 12.0, cy + 100.0, "Remove doubled and overlapping notes", "fa_d", 1.0, fa_col(scan, 7.0))
+    # how strict: chaos (jazz / breakcore) .. order (structure and predictability)
+    g_text(x + 12.0, cy + 126.0, 11.0, C_TEXT_DIM, "Chaos" )
+    g_text_r(x + w - 14.0, cy + 126.0, 11.0, C_TEXT_DIM, "Order")
+    g_text_c(x + w * 0.5, cy + 126.0, 11.0, C_TEXT, sel(fa_order() < 0.4, "loose: leaves colour and swing alone", sel(fa_order() > 0.82, "strict: everything lines up", "balanced")))
+    bind ov = u_dragval("fa_order_d", x + 12.0, cy + 142.0, w - 24.0, 22.0, round(fa_order() * 100.0), 0.0, 100.0, 0.1, "Order " + num_str(round(fa_order() * 100.0)) + "%")
+    if u_has(ov) {
+        st_set("fa_order", round(ov) / 100.0)
+        st_set("fa_dirty", 1.0)
+    }
+    if st_get("fa_dirty", 0.0) > 0.5 && !u_down() {
+        st_set("fa_dirty", 0.0)
+        fa_rescan()
+    }
+    if u_button("fa_o1", x + 12.0, cy + 170.0, 100.0, 22.0, "Jazz / Breakcore", 0.0) { st_set("fa_order", 0.25)
+        fa_rescan() }
+    if u_button("fa_o2", x + 118.0, cy + 170.0, 100.0, 22.0, "Balanced", 0.0) { st_set("fa_order", 0.6)
+        fa_rescan() }
+    if u_button("fa_o3", x + 224.0, cy + 170.0, w - 236.0, 22.0, "Strict", 0.0) { st_set("fa_order", 0.9)
+        fa_rescan() }
+    bind cy = cy + 204.0
+    g_text(x + 12.0, cy, 12.0, C_TEXT_STRONG, "Arrangement")
+    fa_check("fa_a1", x + 12.0, cy + 20.0, "Line clip starts up on the grid", "fa_aon", 1.0, fa_arr_count(plan, 1.0))
+    fa_check("fa_a2", x + 12.0, cy + 40.0, "Round clip durations (never cutting notes)", "fa_alen", 1.0, fa_arr_count(plan, 2.0))
+    fa_check("fa_a3", x + 12.0, cy + 60.0, "Trim small overlaps on a track", "fa_aov", 1.0, fa_arr_count(plan, 4.0))
+    fa_check("fa_a4", x + 12.0, cy + 80.0, "Close small gaps between clips", "fa_agap", 0.0, fa_arr_count(plan, 8.0))
+    # repetition: "page by page, book by book"
+    bind stl = st_get("fa_st", [])
+    fa_check("fa_s0", x + 12.0, cy + 100.0, "Slice long clips into patterns (repeats fold)", "fa_sl", 1.0, len(st_get("fa_sc", [])) / 5.0)
+    fa_check("fa_s1", x + 12.0, cy + 120.0, "Backing parts: one repeating page", "fa_stp", 0.0, 0.0)
+    fa_check("fa_s2", x + 12.0, cy + 140.0, "Loud riffs: stated twice, up to 32 bars", "fa_str", 0.0, 0.0)
+    bind ns = len(stl) / 5.0
+    bind sk = 0.0
+    bind sl = 0.0
+    while sk < ns && sl < 3.0 {
+        if list_get(stl, sk * 5.0 + 3.0) != "skip" {
+            g_text_fit(x + 12.0, cy + 162.0 + sl * 13.0, w - 24.0, 10.0, C_TEXT_DIM, list_get(stl, sk * 5.0 + 2.0) + ": " + list_get(stl, sk * 5.0 + 4.0))
+            bind sl = sl + 1.0
+        }
+        bind sk = sk + 1.0
+    }
+    if fa_struct_mask() > 0.5 && fa_struct_count(stl) > 3.5 { g_text(x + 12.0, cy + 162.0 + 3.0 * 13.0, 10.0, C_TEXT_DIM, "... and " + num_str(fa_struct_count(stl) - 3.0) + " more") }
+    bind cy = cy + 216.0
+    bind total = fa_col(scan, 3.0) + len(plan) / 8.0 + fa_struct_count(stl) + len(st_get("fa_sc", [])) / 5.0
+    if u_button("fa_go", x + 12.0, cy, w - 24.0, 30.0, sel(total > 0.5, "Fix everything (" + num_str(total) + " found)", "Fix everything - nothing found yet"), C_SEL) { fa_run() }
+    if u_button("fa_re", x + 12.0, cy + 36.0, 110.0, 22.0, "Check again", 0.0) {
+        fa_rescan()
+        st_set("fa_msg", "Checked.")
+    }
+    bind msg = st_get("fa_msg", "")
+    if msg != "" { th_wrap(x + 12.0, cy + 66.0, w - 24.0, 11.0, C_GREEN, msg, 4.0) }
+    # what was fixed, clip by clip
+    bind rep = st_get("fa_report", [])
+    bind ry = cy + 120.0
+    if len(rep) > 8.0 {
+        g_text(x + 12.0, ry, 11.0, C_TEXT_DIM, "Fixed by clip (notes: key / clash / timing / doubled / passing)")
+        bind n = len(rep) / 9.0
+        bind i = 0.0
+        while i < n && i < 5.0 {
+            bind b = i * 9.0
+            g_text_fit(x + 12.0, ry + 16.0 + i * 15.0, w - 24.0, 10.0, C_TEXT, list_get(rep, b + 2.0) + ":  " + num_str(list_get(rep, b + 3.0)) + "  (" + num_str(list_get(rep, b + 4.0)) + " / " + num_str(list_get(rep, b + 5.0)) + " / " + num_str(list_get(rep, b + 6.0)) + " / " + num_str(list_get(rep, b + 7.0)) + " / " + num_str(list_get(rep, b + 8.0)) + ")")
+            bind i = i + 1.0
+        }
+        if n > 5.0 { g_text(x + 12.0, ry + 16.0 + 5.0 * 15.0, 10.0, C_TEXT_DIM, "... and " + num_str(n - 5.0) + " more clips") }
+        bind ry = ry + 16.0 + min(n, 6.0) * 15.0 + 10.0
+    }
+    # section tags
+    u_hsep(x, ry, w)
+    g_text(x + 12.0, ry + 10.0, 12.0, C_TEXT_STRONG, "Section tags")
+    if u_button("fa_sug", x + 12.0, ry + 30.0, 130.0, 24.0, "Suggest sections", 0.0) { fa_suggest() }
+    bind secs = st_get("fa_secs", [])
+    if len(secs) > 3.0 {
+        if u_button("fa_apply", x + 148.0, ry + 30.0, 100.0, 24.0, "Apply tags", C_SEL) { fa_apply_tags() }
+    }
+    if len(daw_arr_tags()) > 2.0 {
+        if u_button("fa_clear", x + 254.0, ry + 30.0, w - 266.0, 24.0, "Clear", 0.0) {
+            daw_undo_push()
+            daw_arr_tags_set("")
+        }
+    }
+    bind n = len(secs) / 4.0
+    bind i = 0.0
+    bind sy = ry + 62.0
+    while i < n && sy + 20.0 < y + h - 6.0 {
+        bind s = list_get(secs, i * 4.0)
+        bind e = list_get(secs, i * 4.0 + 1.0)
+        bind tg = list_get(secs, i * 4.0 + 2.0)
+        g_text(x + 12.0, sy + 4.0, 11.0, C_TEXT_DIM, "bar " + num_str(floor(s / 4.0) + 1.0) + sel(e - s > 4.5, " - " + num_str(floor(e / 4.0)), ""))
+        bind col = fa_tag_color(tg)
+        bind hot = u_hot(x + 110.0, sy, 110.0, 20.0)
+        g_rrect_a(x + 110.0, sy, 110.0, 20.0, 3.0, col, sel(hot, 0.95, 0.75))
+        g_text_c(x + 165.0, sy + 4.0, 11.0, 1053720.0, tg)
+        if hot {
+            u_tip("Click to change the tag")
+            if u_pressed() {
+                # the next tag in the list
+                bind names = fa_tag_names()
+                bind k = list_index(names, tg)
+                bind nk = (k + 1.0) % len(names)
+                bind secs2 = list_set(secs, i * 4.0 + 2.0, list_get(names, nk))
+                st_set("fa_secs", secs2)
+            }
+        }
+        g_text(x + 228.0, sy + 4.0, 10.0, C_TEXT_DIM, "energy " + num_str(round(list_get(secs, i * 4.0 + 3.0) * 100.0)) + "%")
+        bind sy = sy + 24.0
+        bind i = i + 1.0
+    }
+}

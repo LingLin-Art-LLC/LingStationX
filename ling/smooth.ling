@@ -1,0 +1,81 @@
+# ━━━ smooth.ling — springs for scrolling, panning and zooming ━━━
+# A view value `key` (a scroll position, a zoom factor) has a target `key~t` that the wheel pushes and a velocity `key~v`; every frame
+# the value follows its target like a weight on an elastic band: it glides, overshoots a hair and settles. Pushed past its limits it
+# stretches (with growing resistance) and then pulls back when the wheel stops. Code that writes the value directly (a scroll bar
+# drag, a key shortcut) is noticed and treated as a jump, so old code keeps working.
+
+fn sm_dt() { return clampf(st_get("dt", 0.016), 0.001, 0.05) }
+
+fn sm_target(key) { return st_get(key + "~t", st_get(key, 0.0)) }
+
+# jump straight there (a scroll bar drag, a programmatic move)
+fn sm_set(key, v) {
+    st_set(key, v)
+    st_set(key + "~t", v)
+    st_set(key + "~v", 0.0)
+    st_set(key + "~c", v)
+}
+
+# glide to a value
+fn sm_to(key, v) {
+    st_set(key + "~t", v)
+    st_set(key + "~i", st_get("now", 0.0))
+}
+
+# push the target by `delta` with rubber-band resistance outside [lo, hi] (at most `over` beyond)
+fn sm_push(key, delta, lo, hi, over) {
+    bind t = sm_target(key)
+    bind nt = t + delta
+    if nt < lo {
+        if t < lo { bind nt = t + delta * 0.4 } else { bind nt = lo - min(over, (lo - nt) * 0.4) }
+        bind nt = max(nt, lo - over)
+    }
+    if nt > hi {
+        if t > hi { bind nt = t + delta * 0.4 } else { bind nt = hi + min(over, (nt - hi) * 0.4) }
+        bind nt = min(nt, hi + over)
+    }
+    st_set(key + "~t", nt)
+    st_set(key + "~i", st_get("now", 0.0))
+}
+
+# multiply a zoom factor, with the same rubber band in log space
+fn sm_zoom(key, factor, lo, hi) {
+    bind t = sm_target(key)
+    bind nt = t * factor
+    if nt < lo { bind nt = max(lo * 0.82, lo * pow(nt / lo, 0.4)) }
+    if nt > hi { bind nt = min(hi * 1.18, hi * pow(nt / hi, 0.4)) }
+    st_set(key + "~t", nt)
+    st_set(key + "~i", st_get("now", 0.0))
+}
+
+# advance the spring one frame and return the current value; `lo` / `hi` are where it comes to rest
+fn sm_tick(key, lo, hi) {
+    bind cur = st_get(key, 0.0)
+    # somebody else wrote the value: jump there
+    if st_has(key + "~c") > 0.5 && abs(cur - st_get(key + "~c", cur)) > 0.00001 {
+        st_set(key + "~t", cur)
+        st_set(key + "~v", 0.0)
+    }
+    bind t = sm_target(key)
+    # when the wheel has been quiet, the band pulls the target back inside the limits
+    if st_get("now", 0.0) - st_get(key + "~i", 0.0) > 0.09 { bind t = clampf(t, lo, hi) }
+    bind v = st_get(key + "~v", 0.0)
+    bind dt = sm_dt() * 0.5
+    bind s = 0.0
+    while s < 2.0 {
+        # a lightly under-damped spring: a little spring in the glide, no ringing
+        bind a = 300.0 * (t - cur) - 29.0 * v
+        bind v = v + a * dt
+        bind cur = cur + v * dt
+        bind s = s + 1.0
+    }
+    if abs(t - cur) < 0.0005 && abs(v) < 0.01 {
+        bind cur = t
+        bind v = 0.0
+    }
+    st_set(key, cur)
+    st_set(key + "~t", t)
+    st_set(key + "~v", v)
+    st_set(key + "~c", cur)
+    return cur
+}

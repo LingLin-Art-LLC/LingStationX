@@ -1,0 +1,184 @@
+# One preset chooser for every instrument: the instrument's built-in presets followed by the patch files that suit it
+# (instruments/*.ling by type, GM, Electronic GM, Growl, Voice). Pick one and the sound loads onto the track.
+
+# patch files that belong with an instrument kind: [dir, label prefix, only-this-type-or-""]
+fn pc_sources(kind) {
+    # presets you saved yourself (the + next to the chooser) live in instruments/User, typed by the instrument they belong to
+    bind mine = ["instruments/User", "User: ", sel(kind == "sf2", "synth", kind)]
+    if kind == "growl" { return [mine, ["instruments/Growl", "", "growl"]] }
+    if kind == "voice" { return [mine, ["instruments/Voice", "", "voice"]] }
+    if kind == "prism" { return [mine, ["instruments/Prism", "", "prism"]] }
+    if kind == "drums" { return [mine, ["instruments", "", "drums"]] }
+    return [mine, ["instruments", "", "synth"], ["instruments/Electronic GM", "Electronic: ", "synth"], ["instruments/GM", "GM: ", "synth"]]
+}
+
+fn pc_clean(nm, prefix) {
+    bind label = str_replace(nm, ".ling", "")
+    bind label = str_replace(label, "_", " ")
+    if str_starts_with(label, "Growl ") { bind label = str_slice(label, 6.0, str_len(label)) }
+    if str_starts_with(label, "Voice ") { bind label = str_slice(label, 6.0, str_len(label)) }
+    if str_starts_with(label, "Prism ") { bind label = str_slice(label, 6.0, str_len(label)) }
+    return prefix + label
+}
+
+# scan once per kind (names and paths in two lists)
+fn pc_build(kind) {
+    st_lclear("pc_n_" + kind)
+    st_lclear("pc_v_" + kind)
+    bind src = pc_sources(kind)
+    bind sj = 0.0
+    while sj < len(src) {
+        bind dn = list_get(list_get(src, sj), 0)
+        bind prefix = list_get(list_get(src, sj), 1)
+        bind want = list_get(list_get(src, sj), 2)
+        bind items = fs_list(dn)
+        bind n = len(items) / 3.0
+        bind i = 0.0
+        while i < n {
+            bind nm = list_get(items, i * 3.0)
+            if list_get(items, i * 3.0 + 1.0) < 0.5 && ext_of(nm) == "ling" {
+                bind pth = fs_join(dn, nm)
+                # top-level files mix kinds: read the type; the sub folders are known
+                bind ok_kind = true
+                if dn == "instruments" || dn == "instruments/User" { bind ok_kind = patch_kind(read_file(pth)) == want }
+                if ok_kind {
+                    st_lpush("pc_n_" + kind, pc_clean(nm, prefix))
+                    st_lpush("pc_v_" + kind, pth)
+                }
+            }
+            bind i = i + 1.0
+        }
+        bind sj = sj + 1.0
+    }
+    st_set("pc_built_" + kind, 1.0)
+}
+
+# a combo showing the current sound; returns nothing, loads the choice
+fn preset_chooser(t, id, x, y, w) {
+    bind kind = daw_track_kind(t)
+    if st_get("pc_built_" + kind, 0.0) < 0.5 { pc_build(kind) }
+    bind built = daw_inst_presets(t)
+    bind cur = st_get("pc_cur" + num_str(t), "")
+    # a track made from a patch file shows that patch until another is chosen
+    if cur == "" && daw_track_patch(t) != "" { bind cur = pc_clean(path_base(daw_track_patch(t)), "") }
+    bind names = [sel(cur == "", "Choose a preset...", cur)]
+    bind i = 0.0
+    while i < len(built) {
+        bind names = list_push(names, list_get(built, i))
+        bind i = i + 1.0
+    }
+    bind nb = len(built)
+    # patch files whose name is already a built-in preset (the Growl / Voice presets) are not listed twice
+    bind fidx = []
+    bind i = 0.0
+    while i < st_llen("pc_n_" + kind) {
+        bind fname = st_lget("pc_n_" + kind, i)
+        bind dup = false
+        bind j = 0.0
+        while j < nb {
+            if str_lower(list_get(built, j)) == str_lower(fname) { bind dup = true }
+            bind j = j + 1.0
+        }
+        if !dup {
+            bind names = list_push(names, fname)
+            bind fidx = list_push(fidx, i)
+        }
+        bind i = i + 1.0
+    }
+    # "~" asks Qwen for a similar but different sound, "+" saves the current sound as a user preset
+    if u_button("pcd_" + id, x + w - 52.0, y, 24.0, 24.0, "~", 0.0) { derive_open(t) }
+    if u_hot(x + w - 52.0, y, 24.0, 24.0) { u_tip("Derive: describe this sound to Qwen and get a similar but different one") }
+    if u_button("pcs_" + id, x + w - 24.0, y, 24.0, 24.0, "+", 0.0) {
+        st_set("psv_t", t)
+        modal_text("Save as a user preset", "preset_save", sel(cur != "", cur, daw_track_name(t)))
+    }
+    if u_hot(x + w - 24.0, y, 24.0, 24.0) { u_tip("Save this sound as a user preset") }
+    bind r = u_combo(id, x, y, w - 56.0, 24.0, names, 0.0)
+    if r > 0.5 {
+        daw_undo_push()
+        bind pick = r - 1.0
+        if pick < nb {
+            daw_inst_preset(t, list_get(built, pick))
+            st_set("pc_cur" + num_str(t), list_get(built, pick))
+        } else {
+            bind k = list_get(fidx, pick - nb)
+            daw_inst_load(t, st_lget("pc_v_" + kind, k), 1.0)
+            st_set("pc_cur" + num_str(t), st_lget("pc_n_" + kind, k))
+            on_tracks_changed()
+        }
+        st_set("status", "Preset: " + st_get("pc_cur" + num_str(t), ""))
+    }
+}
+
+# ── plugin (instrument type) chooser ────────────────────────────────────────
+fn plugin_kinds() { return ["synth", "drums", "growl", "voice", "prism", "sf2"] }
+fn plugin_names() { return ["Ling Synth X", "Ling Membrane (drums)", "Ling Growl", "Ling Voice", "Ling Prism", "SoundFont (.sf2)..."] }
+
+# swap the instrument of a track; clips, mixer, effects and automation stay.
+# The swap is queued and done at the start of the next frame: the panel being drawn still reads the old instrument's parameters.
+fn plugin_swap(t, kind) {
+    bind path = ""
+    if kind == "sf2" {
+        bind path = dlg_open("Choose a SoundFont", "sf2,sf3", "assets/soundfonts")
+        if path == "" { return 0.0 }
+    }
+    st_set("swap_t", t)
+    st_set("swap_kind", kind)
+    st_set("swap_path", path)
+}
+
+fn plugin_swap_apply() {
+    bind kind = st_get("swap_kind", "")
+    if kind == "" { return 0.0 }
+    bind t = st_get("swap_t", 0.0)
+    bind path = st_get("swap_path", "")
+    st_set("swap_kind", "")
+    daw_undo_push()
+    if daw_track_set_kind(t, kind, path) > 0.5 {
+        st_set("pc_cur" + num_str(t), "")
+        st_set("par_scroll", 0.0)
+        st_set("gr_scroll", 0.0)
+        on_tracks_changed()
+        st_set("status", "Plugin: " + list_get(plugin_names(), list_index(plugin_kinds(), kind)))
+    } else { st_set("status", "Could not switch the plugin") }
+}
+
+fn list_index(l, v) {
+    bind i = 0.0
+    while i < len(l) {
+        if list_get(l, i) == v { return i }
+        bind i = i + 1.0
+    }
+    return 0.0
+}
+
+# a combo showing the track's current plugin; picking another swaps it
+fn plugin_chooser(t, id, x, y, w) {
+    bind cur = list_index(plugin_kinds(), daw_track_kind(t))
+    bind r = u_combo(id, x, y, w, 24.0, plugin_names(), cur)
+    if r >= 0.0 && r != cur { plugin_swap(t, list_get(plugin_kinds(), r)) }
+}
+
+# write the track's current sound to instruments/User/<name>.ling so it shows up in every preset chooser of that instrument
+fn user_preset_save(t, name) {
+    bind nm = str_trim(name)
+    if nm == "" {
+        st_set("status", "Give the preset a name")
+        return 0.0
+    }
+    bind dir = "instruments/User"
+    fs_mkdir("instruments")
+    fs_mkdir(dir)
+    bind path = fs_join(dir, safe_folder_name(nm) + ".ling")
+    if daw_inst_save(t, path) > 0.5 {
+        # rebuild every chooser list so the new preset appears
+        bind ks = plugin_kinds()
+        bind i = 0.0
+        while i < len(ks) {
+            st_set("pc_built_" + list_get(ks, i), 0.0)
+            bind i = i + 1.0
+        }
+        st_set("pc_cur" + num_str(t), "User: " + nm)
+        st_set("status", "Saved user preset " + nm)
+    } else { st_set("status", "Could not save the preset") }
+}

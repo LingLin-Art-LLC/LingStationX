@@ -1,0 +1,672 @@
+# Ling Prism panel (polyphonic analog-style synth), in the Ling design system.
+# Knobs / selectors come from growl.ling (they work on any instrument by parameter name); this file adds the pieces
+# Prism needs: the multi-point envelope editor, the 13 x 20 modulation matrix, scale / tuning controls and the randomizers.
+
+fn pr_names_scale() { return ["12 tet", "19 edo", "22 edo", "24 edo (quarter tones)", "31 edo", "17 edo", "53 edo", "just 5-limit", "pythagorean", "quarter-comma meantone", "bohlen-pierce (13 per tritave)", "slendro", "pelog", "harmonic series 8-16", "custom 12 (hand tuned)", "whole tone"] }
+fn pr_src() { return ["m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "l1", "l2", "vel", "key", "whl"] }
+fn pr_dst() { return ["pit", "awv", "awp", "alv", "bwv", "bwp", "blv", "amt", "cut", "res", "drv", "cmb", "sub", "nos", "pan", "det", "bpt", "amp", "hum", "spr"] }
+fn pr_dst_names() { return ["pitch", "osc A wave", "osc A warp", "osc A level", "osc B wave", "osc B warp", "osc B level", "mix amount", "cutoff", "resonance", "drive", "comb", "sub", "noise", "pan", "unison detune", "osc B pitch", "amp level", "hum", "stereo spread"] }
+
+# readouts that are not plain percentages
+fn pr_read(name, v) {
+    if name == "a uni" || name == "b uni" { return num_str(round(v * 6.0) + 1.0) }
+    if name == "a oct" || name == "b oct" { return num_str(round(v * 4.0) - 2.0) }
+    if name == "b semi" { return num_str(round((v - 0.5) * 48.0)) }
+    if name == "a fine" || name == "b fine" { return num_str(round((v - 0.5) * 200.0)) }
+    if name == "cut" { return num_str(round(20.0 * pow(2.0, v * 10.0))) }
+    return gr_read(name, v)
+}
+
+fn pr_knob(t, cx, cy, r, name, label, key, tip) {
+    bind v = gr_get(t, name)
+    bind nv = ds_knob("pk" + name, cx, cy, r, label, v, ds_col(key), pr_read(name, v), tip)
+    if u_has(nv) { gr_set(t, name, nv) }
+}
+
+# ── randomizers ──────────────────────────────────────────────────────────────
+fn pr_rset(t, name, v) { daw_inst_set(t, name, clampf(v, 0.0, 1.0)) }
+fn pr_pick(l) { return list_get(l, floor(rand() * len(l) * 0.999)) }
+
+fn pr_random_sound(t) {
+    pr_rset(t, "a wave", rand())
+    pr_rset(t, "a warp", rand() * rand() * 0.8)
+    pr_rset(t, "a uni", pr_pick([0.0, 0.17, 0.34, 0.5, 0.67, 0.83, 1.0]))
+    pr_rset(t, "a det", rand() * 0.8)
+    pr_rset(t, "a sprd", 0.3 + rand() * 0.7)
+    pr_rset(t, "b wave", rand())
+    pr_rset(t, "b warp", rand() * rand())
+    pr_rset(t, "b uni", pr_pick([0.0, 0.17, 0.34, 0.5, 0.83]))
+    pr_rset(t, "b det", rand() * 0.8)
+    pr_rset(t, "b oct", pr_pick([0.25, 0.5, 0.5, 0.5, 0.75]))
+    pr_rset(t, "b semi", 0.5 + pr_pick([0.0, 0.0, 7.0, 12.0, 5.0, 3.0, 19.0, 0.0 - 12.0, 0.0 - 5.0]) / 48.0)
+    pr_rset(t, "b fine", 0.5 + (rand() - 0.5) * 0.2)
+    pr_rset(t, "b lvl", sel(rand() < 0.35, 0.0, rand() * 0.8))
+    pr_rset(t, "mode", sel(rand() < 0.65, 0.0, pr_pick([0.2, 0.4, 0.6, 0.8, 1.0])))
+    pr_rset(t, "amt", rand())
+    pr_rset(t, "sub", rand() * 0.6)
+    pr_rset(t, "sub w", sel(rand() < 0.5, 0.0, 1.0))
+    pr_rset(t, "noise", sel(rand() < 0.75, 0.0, rand() * 0.3))
+    pr_rset(t, "noise c", rand())
+    pr_rset(t, "hum", sel(rand() < 0.7, 0.0, rand() * 0.5))
+    pr_rset(t, "ftype", pr_pick([0.0, 0.25, 0.25, 0.25, 0.5, 0.75, 1.0]))
+    pr_rset(t, "cut", 0.35 + rand() * 0.6)
+    pr_rset(t, "res", rand() * rand() * 0.8)
+    pr_rset(t, "drive", rand() * 0.45)
+    pr_rset(t, "fenv", 0.5 + (rand() - 0.3) * 0.7)
+    pr_rset(t, "comb", sel(rand() < 0.7, 0.0, rand() * 0.6))
+    pr_rset(t, "comb t", 0.5 + pr_pick([0.0, 12.0, 0.0 - 12.0, 7.0, 0.0]) / 48.0)
+    pr_rset(t, "comb fb", rand())
+    pr_rset(t, "amp a", pr_pick([0.0, 0.05, 0.1, 0.3, 0.5]))
+    pr_rset(t, "amp d", 0.2 + rand() * 0.6)
+    pr_rset(t, "amp s", pr_pick([0.0, 0.3, 0.7, 1.0, 1.0]))
+    pr_rset(t, "amp r", 0.15 + rand() * 0.5)
+    pr_rset(t, "flt d", 0.15 + rand() * 0.6)
+    pr_rset(t, "flt s", rand() * 0.6)
+}
+
+# a random breakpoint curve in MSEG slot m (1..8)
+fn pr_random_mseg(t, m) {
+    bind b = "m" + num_str(m) + " "
+    bind n = 3.0 + floor(rand() * 7.0)
+    pr_rset(t, b + "len", (n - 2.0) / 14.0)
+    pr_rset(t, b + "time", 0.15 + rand() * 0.55)
+    pr_rset(t, b + "loop", sel(rand() < 0.35, 0.5, 0.0))
+    pr_rset(t, b + "int", pr_pick([0.0, 0.5, 0.5, 1.0]))
+    bind x = 0.0
+    bind k = 0.0
+    while k < n {
+        pr_rset(t, b + "x" + num_str(k), sel(k > n - 1.5, 1.0, x))
+        pr_rset(t, b + "y" + num_str(k), rand())
+        bind x = min(1.0, x + (1.0 - x) * (0.2 + rand() * 0.5))
+        bind k = k + 1.0
+    }
+}
+
+fn pr_random_mod(t) {
+    # clear every route, then wire a few at random
+    bind s = 0.0
+    while s < 13.0 {
+        bind d = 0.0
+        while d < 20.0 {
+            daw_inst_set(t, "x " + list_get(pr_src(), s) + list_get(pr_dst(), d), 0.5)
+            bind d = d + 1.0
+        }
+        bind s = s + 1.0
+    }
+    bind n = 3.0 + floor(rand() * 5.0)
+    bind i = 0.0
+    while i < n {
+        bind sr = floor(rand() * 8.999)
+        if rand() < 0.25 { bind sr = 8.0 + floor(rand() * 1.999) }
+        bind ds = pr_pick(["cut", "cut", "awv", "bwv", "awp", "det", "amt", "pan", "res", "cmb", "pit", "amp", "alv", "blv"])
+        bind amt = (0.25 + rand() * 0.6) * sel(rand() < 0.3, 0.0 - 1.0, 1.0)
+        if ds == "pit" { bind amt = amt * 0.06 }
+        if ds == "amp" { bind amt = amt * 0.5 }
+        daw_inst_set(t, "x " + list_get(pr_src(), sr) + ds, 0.5 + amt * 0.5)
+        if sr < 8.0 { pr_random_mseg(t, sr + 1.0) }
+        bind i = i + 1.0
+    }
+}
+
+fn pr_random_fx(t) {
+    pr_rset(t, "hz mix", sel(rand() < 0.5, 0.0, rand() * 0.6))
+    pr_rset(t, "hz 1", 0.5 + pr_pick([12.0, 7.0, 0.0 - 12.0, 19.0, 5.0, 24.0]) / 48.0)
+    pr_rset(t, "hz 2", 0.5 + pr_pick([7.0, 4.0, 0.0 - 5.0, 12.0, 0.0 - 12.0]) / 48.0)
+    pr_rset(t, "ph mix", sel(rand() < 0.5, 0.0, rand() * 0.7))
+    pr_rset(t, "ph rate", rand() * 0.6)
+    pr_rset(t, "ph dep", 0.3 + rand() * 0.6)
+    pr_rset(t, "ph fb", rand() * 0.8)
+    pr_rset(t, "ph st", rand())
+    pr_rset(t, "ch mix", sel(rand() < 0.4, 0.0, rand() * 0.7))
+    pr_rset(t, "dl mix", sel(rand() < 0.5, 0.0, rand() * 0.5))
+    pr_rset(t, "dl time", rand())
+    pr_rset(t, "dl fb", rand() * 0.7)
+    pr_rset(t, "rv mix", 0.05 + rand() * 0.4)
+    pr_rset(t, "rv size", 0.3 + rand() * 0.6)
+}
+
+# nudge every sound parameter a little: step through variations of the current patch
+fn pr_mutate(t) {
+    bind names = ["a wave", "a warp", "a det", "b wave", "b warp", "b det", "b lvl", "amt", "sub", "cut", "res", "drive", "comb", "comb fb", "amp d", "flt d", "hz mix", "ph mix", "ch mix", "dl mix", "rv mix"]
+    bind i = 0.0
+    while i < len(names) {
+        bind nm = list_get(names, i)
+        bind v = gr_get(t, nm)
+        if v >= 0.0 { pr_rset(t, nm, v + (rand() - 0.5) * 0.24) }
+        bind i = i + 1.0
+    }
+}
+
+fn pr_dice(t, x, y, label, tip, what) {
+    bind hot = u_hot(x, y, 54.0, 20.0)
+    px_outline(x, y, 54.0, 20.0, ds_col("bind"), sel(hot, 1.0, 0.6))
+    ds_brackets(x, y, 54.0, 20.0, 4.0, ds_col("bind"))
+    if hot { ds_cross(x + 1.0, y + 1.0, 52.0, 18.0, ds_col("bind"), 5.0, 0.35) }
+    ds_word(x + 4.0, y + 4.0, 12.0, label, ds_col("bind"), false)
+    if hot {
+        u_tip(tip)
+        if u_pressed() {
+            daw_undo_push()
+            if what == "sound" { pr_random_sound(t) }
+            else if what == "mod" { pr_random_mod(t) }
+            else if what == "fx" { pr_random_fx(t) }
+            else if what == "mutate" { pr_mutate(t) }
+            else if what == "mseg" { pr_random_mseg(t, st_get("pr_ms", 1.0)) }
+            else if what == "derive" { derive_open(t) }
+            else { pr_random_sound(t) pr_random_mod(t) pr_random_fx(t) }
+        }
+    }
+}
+
+# ── header ───────────────────────────────────────────────────────────────────
+fn prism_header(t, x, y, w) {
+    bind mc = ds_col("mod")
+    ds_frame(x, y + 4.0, 118.0, 64.0, mc, "")
+    ds_word(x + 14.0, y + 14.0, 18.0, "LING", mc, false)
+    ds_word(x + 14.0, y + 40.0, 14.0, "prism", mc, true)
+    bind bc = ds_col("bind")
+    bind px = x + 138.0
+    ds_word(px, y + 6.0, 9.0, "preset", bc, false)
+    preset_chooser(t, "pc_panel", px, y + 18.0, 210.0)
+    bind snd = daw_track_get(t, "mute") < 0.5
+    bind r = ds_switch("gr_snd", px, y + 48.0, 16.0, "snd", snd, ds_col("call"), "Sound on or off for this track")
+    if r >= 0.0 { daw_undo_push() daw_track_set(t, "mute", sel(r > 0.5, 0.0, 1.0)) }
+    # randomizers
+    bind rx = px + 232.0
+    ds_word(rx, y + 6.0, 9.0, "randomize", bc, false)
+    pr_dice(t, rx, y + 18.0, "all", "Randomize everything: sound, modulation and effects", "all")
+    pr_dice(t, rx + 58.0, y + 18.0, "snd", "Randomize the oscillators, filter and envelopes", "sound")
+    pr_dice(t, rx + 116.0, y + 18.0, "mod", "Randomize which envelopes and LFOs move which knobs", "mod")
+    pr_dice(t, rx + 174.0, y + 18.0, "fx", "Randomize the effects", "fx")
+    pr_dice(t, rx + 58.0, y + 44.0, "mut", "Mutate: nudge every sound parameter a little, press again and again to wander", "mutate")
+    pr_dice(t, rx + 116.0, y + 44.0, "env", "Randomize the envelope you are editing", "mseg")
+    pr_dice(t, rx + 174.0, y + 44.0, "derive", "Derive: describe this sound to Qwen and get a similar but different one", "derive")
+    pr_knob(t, rx + 250.0 + 40.0, y + 32.0, 15.0, "out", "out", "call", "Output level")
+    pr_knob(t, rx + 250.0 + 104.0, y + 32.0, 15.0, "tempo", "bpm", "ctl", "Tempo for the delay and the LFO-free effects")
+    bind mx = rx + 250.0 + 150.0
+    bind lv = m_level(daw_track_get(t, "meter_l"))
+    bind rv = m_level(daw_track_get(t, "meter_r"))
+    bind k = 0.0
+    while k < 12.0 {
+        bind cy = y + 58.0 - k * 4.0
+        px_outline(mx, cy, 40.0, 4.0, ds_col("call"), 0.3)
+        if lv * 12.0 > k { ds_hatch(mx + 1.0, cy, 18.0, 4.0, ds_col("call"), 45.0, 2.0, 0.9) }
+        if rv * 12.0 > k { ds_hatch(mx + 21.0, cy, 18.0, 4.0, ds_col("call"), 45.0, 2.0, 0.9) }
+        bind k = k + 1.0
+    }
+    plugin_chooser(t, "pl_panel", px + 70.0, y + 44.0, 140.0)
+    return 72.0
+}
+
+# ── oscillators ──────────────────────────────────────────────────────────────
+fn pr_plot_list(pk) {
+    bind hts = []
+    bind i = 0.0
+    while i < len(pk) {
+        bind hts = list_push(hts, clampf(list_get(pk, i) * 0.5 + 0.5, 0.0, 1.0))
+        bind i = i + 1.0
+    }
+    return hts
+}
+
+fn prism_osc(t, x, y, w, which) {
+    bind p = sel(which == "a", "a ", "b ")
+    ds_frame(x, y, w, 214.0, ds_col("asm"), "osc " + which)
+    bind pk = daw_inst_plot(t, sel(which == "a", "wave", "wave_b"), 96.0)
+    ds_area(x + 12.0, y + 16.0, w - 24.0, 46.0, pr_plot_list(pk), ds_col("asm"), sel(which == "a", 45.0, 135.0), 6.0, "One cycle of the oscillator at the current wave and warp")
+    bind kx = x + 34.0
+    bind sp = (w - 50.0) / 5.0
+    pr_knob(t, kx, y + 90.0, 13.0, p + "wave", "wave", "asm", "Wave: morphs through sine, triangle, saw, square, pulse, organ, bell and spectral")
+    pr_knob(t, kx + sp, y + 90.0, 13.0, p + "warp", "warp", "asm", "Warp: bends the cycle for pulse-width and skew colours")
+    pr_knob(t, kx + sp * 2.0, y + 90.0, 13.0, p + "uni", "uni", "asm", "Unison voices, 1 to 7")
+    pr_knob(t, kx + sp * 3.0, y + 90.0, 13.0, p + "det", "det", "asm", "Unison detune")
+    pr_knob(t, kx + sp * 4.0, y + 90.0, 13.0, p + "lvl", "lvl", "asm", "Level")
+    pr_knob(t, kx, y + 156.0, 13.0, p + "sprd", "sprd", "asm", "Stereo spread of the unison voices")
+    pr_knob(t, kx + sp, y + 156.0, 13.0, p + "oct", "oct", "asm", "Octave")
+    if which == "b" { pr_knob(t, kx + sp * 2.0, y + 156.0, 13.0, "b semi", "semi", "asm", "Semitones, up to two octaves either way") }
+    pr_knob(t, kx + sp * sel(which == "b", 3.0, 2.0), y + 156.0, 13.0, p + "fine", "fine", "asm", "Fine tune in cents")
+}
+
+fn prism_mix(t, x, y, w) {
+    ds_frame(x, y, w, 214.0, ds_col("asm"), "mix")
+    gr_select(t, x + 12.0, y + 18.0, 10.0, "mode", ["add", "ring", "pm", "sync", "xor", "min"], "asm", "How A and B interact")
+    bind kx = x + 34.0
+    bind sp = (w - 50.0) / 5.0
+    pr_knob(t, kx, y + 78.0, 13.0, "amt", "amt", "asm", "How strongly A and B interact (ring, phase mod, sync, xor, min)")
+    pr_knob(t, kx + sp, y + 78.0, 13.0, "sub", "sub", "asm", "Sub oscillator, one octave below A")
+    bind sw = gr_get(t, "sub w") > 0.5
+    bind rr = ds_switch("prsubw", kx + sp * 2.0 - 12.0, y + 62.0, 14.0, "tri", sw, ds_col("asm"), "Sub wave: sine or triangle")
+    if rr >= 0.0 { gr_set(t, "sub w", rr) }
+    pr_knob(t, kx + sp * 3.0, y + 78.0, 13.0, "noise", "nois", "asm", "Noise level")
+    pr_knob(t, kx + sp * 4.0, y + 78.0, 13.0, "noise c", "colr", "asm", "Noise colour: white, pink, brown")
+    pr_knob(t, kx, y + 144.0, 13.0, "hum", "hum", "asm", "Analog hum: a beating drone of detuned partials that follows the note")
+    pr_knob(t, kx + sp, y + 144.0, 13.0, "hum d", "beat", "asm", "How fast the hum partials beat against each other")
+    pr_knob(t, kx + sp * 2.0, y + 144.0, 13.0, "drift", "drft", "asm", "Analog drift: every voice wanders in pitch and cutoff")
+    pr_knob(t, kx + sp * 3.0, y + 144.0, 13.0, "glide", "glid", "ctl", "Glide between notes")
+    pr_knob(t, kx + sp * 4.0, y + 144.0, 13.0, "vel", "vel", "call", "How much the key velocity changes the loudness")
+}
+
+# ── filter and envelopes ─────────────────────────────────────────────────────
+fn prism_filter(t, x, y, w) {
+    ds_frame(x, y, w, 214.0, ds_col("func"), "filter")
+    gr_select(t, x + 12.0, y + 16.0, 12.0, "ftype", ["lp12", "lp24", "bp", "hp", "notch"], "func", "Filter type")
+    ds_area(x + 12.0, y + 40.0, w - 24.0, 44.0, daw_inst_plot(t, "filter", 64.0), ds_col("func"), 45.0, 6.0, "Filter response")
+    bind kx = x + 34.0
+    bind sp = (w - 50.0) / 5.0
+    pr_knob(t, kx, y + 118.0, 13.0, "cut", "cut", "func", "Cutoff")
+    pr_knob(t, kx + sp, y + 118.0, 13.0, "res", "res", "func", "Resonance")
+    pr_knob(t, kx + sp * 2.0, y + 118.0, 13.0, "drive", "drv", "func", "Drive before the filter")
+    pr_knob(t, kx + sp * 3.0, y + 118.0, 13.0, "keytr", "key", "func", "Key tracking: the cutoff follows the note")
+    pr_knob(t, kx + sp * 4.0, y + 118.0, 13.0, "fenv", "env", "func", "How much the filter envelope opens (or closes) the cutoff")
+    pr_knob(t, kx, y + 178.0, 13.0, "comb", "comb", "func", "Comb resonator tuned to the note: metallic, plucked, hollow")
+    pr_knob(t, kx + sp, y + 178.0, 13.0, "comb t", "tune", "func", "Comb pitch relative to the note, in semitones")
+    pr_knob(t, kx + sp * 2.0, y + 178.0, 13.0, "comb fb", "fb", "func", "Comb feedback")
+}
+
+fn prism_env(t, x, y, w, pre, title) {
+    ds_frame(x, y, w, 214.0, ds_col("ctl"), title)
+    bind a = 0.002 + pow(gr_get(t, pre + " a"), 2.0) * 3.0
+    bind d = 0.01 + pow(gr_get(t, pre + " d"), 2.0) * 4.0
+    bind s = gr_get(t, pre + " s")
+    bind r = 0.01 + pow(gr_get(t, pre + " r"), 2.0) * 5.0
+    bind tot = a + d + 0.7 + r
+    bind px = x + 12.0
+    bind pw = w - 24.0
+    bind wa = max(8.0, pw * a / tot)
+    bind wd = max(8.0, pw * d / tot)
+    bind wr = max(8.0, pw * r / tot)
+    bind ws = max(8.0, pw - wa - wd - wr)
+    px_outline(px, y + 16.0, pw, 70.0, ds_col("ink"), 0.5)
+    ds_area(px, y + 16.0, wa, 70.0, [0.0, 1.0], ds_col("ctl"), 45.0, 4.0, "")
+    bind dh = []
+    bind i = 0.0
+    while i < 10.0 {
+        bind dh = list_push(dh, s + (1.0 - s) * exp(0.0 - 4.0 * i / 9.0))
+        bind i = i + 1.0
+    }
+    ds_area(px + wa, y + 16.0, wd, 70.0, dh, ds_col("ctl"), 135.0, 4.0, "")
+    ds_area(px + wa + wd, y + 16.0, ws, 70.0, [s, s], ds_col("ctl"), 45.0, 4.0, "")
+    bind rh = []
+    bind i = 0.0
+    while i < 10.0 {
+        bind rh = list_push(rh, s * exp(0.0 - 4.0 * i / 9.0))
+        bind i = i + 1.0
+    }
+    ds_area(px + wa + wd + ws, y + 16.0, wr, 70.0, rh, ds_col("ctl"), 135.0, 4.0, "")
+    if u_hot(px, y + 16.0, pw, 70.0) { u_tip(title + " envelope") }
+    bind k = 0.0
+    while k < 4.0 {
+        bind nm = list_get(["a", "d", "s", "r"], k)
+        pr_knob(t, x + 40.0 + k * ((w - 70.0) / 3.0), y + 128.0, 14.0, pre + " " + nm, nm, "ctl", title + " " + list_get(["attack", "decay", "sustain", "release"], k))
+        bind k = k + 1.0
+    }
+}
+
+# ── LFOs and performance ─────────────────────────────────────────────────────
+fn prism_lfo(t, x, y, w) {
+    ds_frame(x, y, w, 120.0, ds_col("ctl"), "lfo")
+    bind l = 1.0
+    while l <= 2.0 {
+        bind ry = y + 14.0 + (l - 1.0) * 52.0
+        ds_word(x + 12.0, ry + 4.0, 11.0, "l" + num_str(l), ds_col("ctl"), false)
+        gr_select(t, x + 44.0, ry + 4.0, 9.0, "l" + num_str(l) + " shp", ["sin", "tri", "saw", "sqr", "s&h"], "ctl", "LFO shape")
+        pr_knob(t, x + w - 34.0, ry + 20.0, 12.0, "l" + num_str(l) + " rate", "rate", "ctl", "LFO speed")
+        bind l = l + 1.0
+    }
+}
+
+fn prism_tuning(t, x, y, w) {
+    ds_frame(x, y, w, 120.0, ds_col("lit"), "tuning")
+    bind cur = round(gr_get(t, "scale") * 15.0)
+    bind r = u_combo("prscale", x + 12.0, y + 16.0, w - 24.0, 24.0, pr_names_scale(), cur)
+    if r >= 0.0 { gr_set(t, "scale", r / 15.0) }
+    bind notes = ["c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b"]
+    bind rr = ds_selector("prroot", x + 12.0, y + 46.0, 9.0, notes, round(gr_get(t, "root") * 11.0), ds_col("lit"), "Where the scale starts")
+    if rr >= 0.0 { gr_set(t, "root", rr / 11.0) }
+    pr_knob(t, x + w - 30.0, y + 88.0, 11.0, "stretch", "strt", "lit", "Stretch the octave in cents: wider or narrower than 2:1")
+    # the scale as ticks along one period
+    bind sc = daw_inst_plot(t, "scale", 64.0)
+    bind tx = x + 12.0
+    bind tw = w - 64.0
+    px_outline(tx, y + 76.0, tw, 30.0, ds_col("ink"), 0.5)
+    bind i = 0.0
+    while i < len(sc) {
+        bind px = tx + 3.0 + list_get(sc, i) * (tw - 6.0)
+        px_vline(px, y + 80.0, 22.0, ds_col("lit"), 0.95)
+        bind i = i + 1.0
+    }
+    ds_word(tx + 2.0, y + 106.0 - 1.0, 8.0, num_str(len(sc)) + " notes", ds_col("lit"), false)
+    if u_hot(tx, y + 76.0, tw, 30.0) { u_tip("The scale: one tick per note across one period") }
+}
+
+fn prism_custom(t, x, y, w) {
+    ds_frame(x, y, w, 120.0, ds_col("lit"), "custom 12")
+    bind names = ["c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b"]
+    bind sp = (w - 40.0) / 6.0
+    bind i = 0.0
+    while i < 12.0 {
+        bind rowi = floor(i / 6.0)
+        bind cx = x + 26.0 + (i % 6.0) * sp
+        bind v = gr_get(t, "t" + num_str(i))
+        bind nv = ds_knob("pkt" + num_str(i), cx, y + 36.0 + rowi * 52.0, 11.0, list_get(names, i), v, ds_col("lit"), num_str(round((v - 0.5) * 100.0)) + "c", "Cents offset of " + list_get(names, i) + " (used by the 'custom 12' scale)")
+        if u_has(nv) { gr_set(t, "t" + num_str(i), nv) }
+        bind i = i + 1.0
+    }
+}
+
+# ── multi-point envelope editor ──────────────────────────────────────────────
+fn prism_mseg(t, x, y, w) {
+    bind yc = ds_col("ctl")
+    ds_frame(x, y, w, 270.0, yc, "envelopes")
+    bind m = st_get("pr_ms", 1.0)
+    bind rr = ds_selector("prms", x + 12.0, y + 16.0, 14.0, ["1", "2", "3", "4", "5", "6", "7", "8"], m - 1.0, yc, "Choose an envelope to edit")
+    if rr >= 0.0 { st_set("pr_ms", rr + 1.0) bind m = rr + 1.0 }
+    bind b = "m" + num_str(m) + " "
+    bind n = round(gr_get(t, b + "len") * 14.0) + 2.0
+    bind total = 0.05 * pow(2.0, gr_get(t, b + "time") * 8.3)
+    bind loopm = round(gr_get(t, b + "loop") * 2.0)
+    bind intm = round(gr_get(t, b + "int") * 2.0)
+    # which knobs this envelope drives
+    bind uses = ""
+    bind d = 0.0
+    while d < 20.0 {
+        if abs(gr_get(t, "x m" + num_str(m) + list_get(pr_dst(), d)) - 0.5) > 0.004 { bind uses = uses + list_get(pr_dst(), d) + " " }
+        bind d = d + 1.0
+    }
+    g_text(x + 206.0, y + 19.0, 11.0, C_TEXT_DIM, sel(uses == "", "drives nothing yet: set a route in the matrix ->", "drives: " + uses))
+    # the editor
+    bind ex = x + 16.0
+    bind ey = y + 44.0
+    bind ew = w - 32.0
+    bind eh = 130.0
+    px_outline(ex, ey, ew, eh, ds_col("ink"), 0.6)
+    bind g = 1.0
+    while g < 8.0 {
+        px_vline(ex + ew * g / 8.0, ey, eh, ds_col("ink"), 0.18)
+        bind g = g + 1.0
+    }
+    px_hline(ex, ey + eh * 0.5, ew, ds_col("ink"), 0.2)
+    bind xs = []
+    bind ys = []
+    bind k = 0.0
+    while k < n {
+        bind xs = list_push(xs, gr_get(t, b + "x" + num_str(k)))
+        bind ys = list_push(ys, gr_get(t, b + "y" + num_str(k)))
+        bind k = k + 1.0
+    }
+    bind xmax = max(0.001, list_get(xs, n - 1.0))
+    # area under the curve
+    bind hts = []
+    bind s = 0.0
+    while s < 96.0 {
+        bind u = s / 95.0
+        bind i = 0.0
+        while i + 2.0 < n && u >= list_get(xs, i + 1.0) / xmax { bind i = i + 1.0 }
+        bind x0 = list_get(xs, i) / xmax
+        bind x1 = list_get(xs, i + 1.0) / xmax
+        bind f = sel(x1 > x0, clampf((u - x0) / (x1 - x0), 0.0, 1.0), 1.0)
+        if intm == 2.0 { bind f = (1.0 - cos(f * 3.14159265)) * 0.5 }
+        if intm == 0.0 { bind f = 0.0 }
+        bind hts = list_push(hts, list_get(ys, i) + (list_get(ys, i + 1.0) - list_get(ys, i)) * f)
+        bind s = s + 1.0
+    }
+    ds_area(ex, ey, ew, eh, hts, yc, 45.0, 6.0, "")
+    # points
+    bind near = 0.0 - 1.0
+    bind k = 0.0
+    while k < n {
+        bind px = ex + list_get(xs, k) / xmax * (ew - 1.0)
+        bind py = ey + eh - 1.0 - list_get(ys, k) * (eh - 2.0)
+        bind hotp = abs(u_mx() - px) < 8.0 && abs(u_my() - py) < 8.0
+        if hotp { bind near = k }
+        px_outline(px - 3.0, py - 3.0, 7.0, 7.0, sel(hotp || st_get("pr_pt", 0.0 - 1.0) == k, 16777215.0, yc), 1.0)
+        bind k = k + 1.0
+    }
+    # editing: drag a point, shift+click adds one, right click removes one
+    bind inside = u_hot(ex - 6.0, ey - 6.0, ew + 12.0, eh + 12.0)
+    if inside { u_tip("Drag points. Shift+click adds a point, right click removes one.") }
+    if inside && u_rpressed() && near > 0.5 && near < n - 1.5 && n > 2.5 {
+        daw_undo_push()
+        # shift the later points down one slot
+        bind kk = near
+        while kk < n - 1.0 {
+            daw_inst_set(t, b + "x" + num_str(kk), list_get(xs, kk + 1.0))
+            daw_inst_set(t, b + "y" + num_str(kk), list_get(ys, kk + 1.0))
+            bind kk = kk + 1.0
+        }
+        daw_inst_set(t, b + "len", (n - 3.0) / 14.0)
+    } else if inside && u_pressed() && near >= 0.0 {
+        daw_undo_push()
+        st_set("pr_pt", near)
+        u_set_active("prpt")
+    } else if inside && u_pressed() && u_shift() && n < 15.5 {
+        # insert a point where the pointer is
+        daw_undo_push()
+        bind nx = clampf((u_mx() - ex) / (ew - 1.0), 0.0, 1.0) * xmax
+        bind ip = 1.0
+        while ip < n - 1.0 && list_get(xs, ip) < nx { bind ip = ip + 1.0 }
+        bind kk = n
+        while kk > ip {
+            daw_inst_set(t, b + "x" + num_str(kk), list_get(xs, kk - 1.0))
+            daw_inst_set(t, b + "y" + num_str(kk), list_get(ys, kk - 1.0))
+            bind kk = kk - 1.0
+        }
+        daw_inst_set(t, b + "x" + num_str(ip), nx)
+        daw_inst_set(t, b + "y" + num_str(ip), clampf(1.0 - (u_my() - ey) / eh, 0.0, 1.0))
+        daw_inst_set(t, b + "len", (n - 1.0) / 14.0)
+    }
+    if u_active() == "prpt" {
+        bind pi = st_get("pr_pt", 0.0 - 1.0)
+        if u_down() && pi >= 0.0 {
+            daw_inst_set(t, b + "y" + num_str(pi), clampf(1.0 - (u_my() - ey) / eh, 0.0, 1.0))
+            if pi > 0.5 && pi < n - 1.5 {
+                bind lo = list_get(xs, pi - 1.0) + 0.005
+                bind hi = list_get(xs, pi + 1.0) - 0.005
+                daw_inst_set(t, b + "x" + num_str(pi), clampf((u_mx() - ex) / (ew - 1.0) * xmax, lo, hi))
+            }
+        } else { u_set_active("") st_set("pr_pt", 0.0 - 1.0) }
+    }
+    # time axis labels
+    g_text(ex, ey + eh + 4.0, 10.0, C_TEXT_DIM, "0")
+    g_text_r(ex + ew, ey + eh + 4.0, 10.0, C_TEXT_DIM, fmt2(total) + " s")
+    # controls under the editor
+    bind cy = y + 214.0
+    pr_knob(t, x + 40.0, cy + 22.0, 14.0, b + "time", "time", "ctl", "Length of the envelope: " + fmt2(total) + " seconds")
+    bind r1 = ds_selector("prml", x + 96.0, cy + 8.0, 12.0, ["once", "loop", "ping"], loopm, yc, "What happens at the end")
+    if r1 >= 0.0 { gr_set(t, b + "loop", r1 / 2.0) }
+    bind r2 = ds_selector("prmi", x + 96.0, cy + 30.0, 12.0, ["stp", "lin", "smo"], intm, yc, "How the points are joined")
+    if r2 >= 0.0 { gr_set(t, b + "int", r2 / 2.0) }
+    g_text(x + 330.0, cy + 12.0, 11.0, C_TEXT_DIM, num_str(n) + " points")
+}
+
+# ── modulation matrix ────────────────────────────────────────────────────────
+fn prism_matrix(t, x, y, w) {
+    bind yc = ds_col("bind")
+    ds_frame(x, y, w, 270.0, yc, "matrix")
+    bind cwid = min(21.0, (w - 70.0) / 20.0)
+    bind gx = x + 46.0
+    bind d = 0.0
+    while d < 20.0 {
+        ds_tile(gx + d * cwid, y + 14.0, cwid - 2.0, str_slice(list_get(pr_dst(), d), 0.0, 1.0), ds_col("ink"), false)
+        if u_hot(gx + d * cwid, y + 14.0, cwid - 2.0, cwid - 2.0) { u_tip("destination: " + list_get(pr_dst_names(), d)) }
+        bind d = d + 1.0
+    }
+    if st_get("pr_mnames_built", 0.0) < 0.5 {
+        bind mn = []
+        bind ss = 0.0
+        while ss < 13.0 {
+            bind dd = 0.0
+            while dd < 20.0 {
+                bind mn = list_push(mn, "x " + list_get(pr_src(), ss) + list_get(pr_dst(), dd))
+                bind dd = dd + 1.0
+            }
+            bind ss = ss + 1.0
+        }
+        st_set("pr_mnames", mn)
+        st_set("pr_mnames_built", 1.0)
+    }
+    bind mvals = daw_inst_get_many(t, st_get("pr_mnames", []))
+    bind s = 0.0
+    while s < 13.0 {
+        bind ry = y + 34.0 + s * 17.0
+        ds_word(x + 8.0, ry + 2.0, 11.0, list_get(pr_src(), s), yc, false)
+        bind d = 0.0
+        while d < 20.0 {
+            bind nm = "x " + list_get(pr_src(), s) + list_get(pr_dst(), d)
+            bind amt = (list_get(mvals, s * 20.0 + d) - 0.5) * 2.0
+            bind cx = gx + d * cwid
+            bind id = "prx" + num_str(s) + "_" + num_str(d)
+            if abs(amt) < 0.004 {
+                px_outline(cx, ry, cwid - 2.0, 15.0, ds_col("ink"), 0.3)
+            } else {
+                bind sp = 7.0 - abs(amt) * 4.0
+                if amt > 0.0 { ds_cross(cx + 1.0, ry + 1.0, cwid - 4.0, 13.0, yc, sp, 0.8) }
+                else {
+                    ds_hatch(cx + 1.0, ry + 1.0, cwid - 4.0, 13.0, yc, 30.0, sp, 0.8)
+                    ds_hatch(cx + 1.0, ry + 1.0, cwid - 4.0, 13.0, yc, 120.0, sp, 0.8)
+                    px_rect(cx + cwid * 0.5 - 4.0, ry + 7.0, 6.0, 2.0, 16777215.0, 0.95)
+                }
+                px_outline(cx, ry, cwid - 2.0, 15.0, yc, 0.95)
+            }
+            if u_hot(cx, ry, cwid - 2.0, 15.0) {
+                u_tip(list_get(pr_src(), s) + " to " + list_get(pr_dst_names(), d) + ": " + fmt2(amt) + "  (drag up / down, double-click clears)")
+                if u_pressed() {
+                    u_set_active(id)
+                    st_set("px_y0", u_my())
+                    st_set("px_a0", amt)
+                    daw_undo_push()
+                }
+                if u_double() { daw_inst_set(t, nm, 0.5) }
+            }
+            if u_active() == id {
+                if u_down() {
+                    bind na = clampf(st_get("px_a0", 0.0) + (st_get("px_y0", 0.0) - u_my()) / 50.0, 0.0 - 1.0, 1.0)
+                    if abs(na) < 0.03 { bind na = 0.0 }
+                    daw_inst_set(t, nm, 0.5 + na * 0.5)
+                } else { u_set_active("") }
+            }
+            bind d = d + 1.0
+        }
+        bind s = s + 1.0
+    }
+}
+
+# ── effects ──────────────────────────────────────────────────────────────────
+fn prism_fx(t, x, y, w) {
+    bind cc = ds_col("call")
+    bind fw = (w - 4.0 * 12.0) / 5.0
+    ds_frame(x, y, fw, 120.0, cc, "harmonizer")
+    pr_knob(t, x + 32.0, y + 40.0, 13.0, "hz mix", "mix", "call", "Harmonizer: two pitch-shifted copies of the sound")
+    pr_knob(t, x + 32.0 + fw * 0.33, y + 40.0, 13.0, "hz 1", "int1", "call", "First interval in semitones (fractions give microtonal harmonies)")
+    pr_knob(t, x + 32.0 + fw * 0.62, y + 40.0, 13.0, "hz 2", "int2", "call", "Second interval in semitones")
+    bind px = x + fw + 12.0
+    ds_frame(x + (fw + 12.0), y, fw, 120.0, cc, "phaser")
+    pr_knob(t, px + 32.0, y + 40.0, 13.0, "ph mix", "mix", "call", "Phaser amount")
+    pr_knob(t, px + 32.0 + fw * 0.33, y + 40.0, 13.0, "ph rate", "rate", "call", "Phaser speed")
+    pr_knob(t, px + 32.0 + fw * 0.62, y + 40.0, 13.0, "ph dep", "dep", "call", "Phaser sweep depth")
+    pr_knob(t, px + 32.0, y + 90.0, 13.0, "ph fb", "fb", "call", "Phaser feedback")
+    pr_knob(t, px + 32.0 + fw * 0.33, y + 90.0, 13.0, "ph st", "stg", "call", "Number of stages: 2, 4, 6 or 8")
+    bind cx = x + (fw + 12.0) * 2.0
+    ds_frame(cx, y, fw, 120.0, cc, "chorus")
+    pr_knob(t, cx + 32.0, y + 40.0, 13.0, "ch mix", "mix", "call", "Ensemble chorus amount")
+    pr_knob(t, cx + 32.0 + fw * 0.33, y + 40.0, 13.0, "ch rate", "rate", "call", "Chorus speed")
+    bind dx = x + (fw + 12.0) * 3.0
+    ds_frame(dx, y, fw, 120.0, cc, "delay")
+    pr_knob(t, dx + 32.0, y + 40.0, 13.0, "dl mix", "mix", "call", "Ping-pong delay amount")
+    pr_knob(t, dx + 32.0 + fw * 0.33, y + 40.0, 13.0, "dl time", "time", "call", "Delay time in beats")
+    pr_knob(t, dx + 32.0 + fw * 0.62, y + 40.0, 13.0, "dl fb", "fb", "call", "Delay feedback")
+    bind rx = x + (fw + 12.0) * 4.0
+    ds_frame(rx, y, fw, 120.0, cc, "reverb")
+    pr_knob(t, rx + 32.0, y + 40.0, 13.0, "rv mix", "mix", "call", "Reverb amount")
+    pr_knob(t, rx + 32.0 + fw * 0.33, y + 40.0, 13.0, "rv size", "size", "call", "Reverb size")
+}
+
+# ── the whole panel ──────────────────────────────────────────────────────────
+fn prism_panel(x, y, w, h) {
+    g_rect(x, y, w, h, 0.0)
+    bind t = st_get("sel_t", 0.0)
+    if !u_down() { st_set("gr_drag", "") }
+    bind cw = min(w - 32.0, 1240.0)
+    bind x0 = x + 16.0 + (w - 32.0 - cw) * 0.5
+    bind narrow = cw < 820.0
+    bind off = st_get("gr_scroll", 0.0)
+    u_clip(x, y, w, h)
+    bind yy = y + 18.0 - off
+    bind y_start = yy
+    bind yy = yy + prism_header(t, x0, yy, cw) + 18.0
+    bind colw = sel(narrow, cw, floor((cw - 32.0) / 3.0))
+    # sources
+    if narrow {
+        prism_osc(t, x0, yy, colw, "a")
+        bind yy = yy + 232.0
+        prism_osc(t, x0, yy, colw, "b")
+        bind yy = yy + 232.0
+        prism_mix(t, x0, yy, colw)
+        bind yy = yy + 232.0
+    } else {
+        prism_osc(t, x0, yy, colw, "a")
+        prism_osc(t, x0 + colw + 16.0, yy, colw, "b")
+        prism_mix(t, x0 + (colw + 16.0) * 2.0, yy, colw)
+        bind yy = yy + 232.0
+    }
+    # filter and envelopes
+    if narrow {
+        prism_filter(t, x0, yy, colw)
+        bind yy = yy + 232.0
+        prism_env(t, x0, yy, colw, "amp", "amp")
+        bind yy = yy + 232.0
+        prism_env(t, x0, yy, colw, "flt", "filter env")
+        bind yy = yy + 232.0
+    } else {
+        prism_filter(t, x0, yy, colw)
+        prism_env(t, x0 + colw + 16.0, yy, colw, "amp", "amp")
+        prism_env(t, x0 + (colw + 16.0) * 2.0, yy, colw, "flt", "filter env")
+        bind yy = yy + 232.0
+    }
+    # modulation: envelope editor + matrix
+    if narrow {
+        prism_mseg(t, x0, yy, cw)
+        bind yy = yy + 288.0
+        prism_matrix(t, x0, yy, cw)
+        bind yy = yy + 288.0
+    } else {
+        bind mw = floor((cw - 16.0) * 0.5)
+        prism_mseg(t, x0, yy, mw)
+        prism_matrix(t, x0 + mw + 16.0, yy, cw - mw - 16.0)
+        bind yy = yy + 288.0
+    }
+    # lfo, tuning, custom tuning
+    if narrow {
+        prism_lfo(t, x0, yy, cw)
+        bind yy = yy + 138.0
+        prism_tuning(t, x0, yy, cw)
+        bind yy = yy + 138.0
+        prism_custom(t, x0, yy, cw)
+        bind yy = yy + 138.0
+    } else {
+        prism_lfo(t, x0, yy, colw)
+        prism_tuning(t, x0 + colw + 16.0, yy, colw)
+        prism_custom(t, x0 + (colw + 16.0) * 2.0, yy, colw)
+        bind yy = yy + 138.0
+    }
+    # effects
+    if narrow {
+        prism_fx(t, x0, yy, cw)
+        bind yy = yy + 138.0
+    } else {
+        prism_fx(t, x0, yy, cw)
+        bind yy = yy + 138.0
+    }
+    # keys
+    ds_frame(x0, yy, cw, 150.0, ds_col("ink"), "play")
+    bind fy = yy + 18.0
+    bind r = ds_fader("grbend", x0 + 16.0, fy, 18.0, 84.0, "bend", gr_get(t, "bend"), ds_col("call"), 0.5, "Pitch bend, plus or minus 2 semitones; springs back")
+    if u_has(r) { gr_set(t, "bend", r) }
+    bind r = ds_fader("grwhl", x0 + 52.0, fy, 18.0, 84.0, "mod", gr_get(t, "whl"), ds_col("call"), 0.0 - 1.0, "Mod wheel: a source in the matrix")
+    if u_has(r) { gr_set(t, "whl", r) }
+    gr_keyboard(t, x0 + 90.0, fy, cw - 106.0, 84.0)
+    gr_legend(x0 + 90.0, yy + 112.0)
+    bind yy = yy + 170.0
+    u_unclip()
+    st_set("gr_scroll", u_scroll_y("gr_sb", x, y, w - 1.0, h, yy - y_start + 36.0, off))
+}

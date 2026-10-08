@@ -1,0 +1,184 @@
+# ━━━ sidebar.ling — Project / Browser file tree (left panel) ━━━
+
+fn proj_dir() {
+    bind p = daw_project_path()
+    if p != "" { return fs_parent(p) }
+    return st_get("default_root", ".")
+}
+
+fn ext_of(name) {
+    bind parts = str_split(name, ".")
+    if len(parts) < 2.0 { return "" }
+    return str_lower(list_get(parts, len(parts) - 1.0))
+}
+
+fn is_audio_ext(e) {
+    if e == "wav" || e == "ogg" || e == "flac" || e == "mp3" || e == "aiff" || e == "aif" || e == "aac" || e == "m4a" { return true }
+    return false
+}
+fn is_midi_ext(e) {
+    if e == "mid" || e == "midi" || e == "flp" { return true }
+    return false
+}
+
+fn dir_cached(path) {
+    bind key = "dc:" + path
+    bind tkey = "dct:" + path
+    bind now = st_get("now", 0.0)
+    if st_has(key) < 0.5 || now - st_get(tkey, 0.0) > 2.0 {
+        st_set(key, fs_list(path))
+        st_set(tkey, now)
+    }
+    return st_get(key, [])
+}
+
+fn sidebar(x, y, w, h) {
+    g_rect(x, y, w, h, C_BG_SIDE)
+    u_vsep(x + w - 1.0, y, h)
+    # tabs
+    bind sb = st_get("sb_tab", 0.0)
+    if u_tab("sb_proj", x + 8.0, y + 6.0, 70.0, 22.0, "Project", sb == 0.0, C_RED) { st_set("sb_tab", 0.0) }
+    if u_tab("sb_brow", x + 82.0, y + 6.0, 70.0, 22.0, "Browser", sb == 1.0, C_ORANGE) { st_set("sb_tab", 1.0) }
+    u_hsep(x + 6.0, y + 33.0, w - 12.0)
+    bind top = y + 38.0
+    bind vh = h - 42.0
+    bind sbv = st_get("sb_tab", 0.0)
+    bind off = st_get("tree_scroll", 0.0)
+    if sbv == 1.0 {
+        if u_button("addfolder", x + 8.0, top, 96.0, 22.0, "Add Folder", 0.0) {
+            bind d = dlg_folder("Add browser folder")
+            if d != "" {
+                st_lpush("browser_folders", d)
+                settings_save()
+            }
+        }
+        bind top = top + 28.0
+        bind vh = vh - 28.0
+    }
+    u_clip(x, top, w - 1.0, vh)
+    st_set("tree_y", top - off)
+    st_set("tree_x", x)
+    st_set("tree_w", w - 1.0)
+    st_set("tree_top", top)
+    st_set("tree_bot", top + vh)
+    if sbv == 0.0 {
+        tree_root(proj_dir(), 0.0)
+    } else {
+        bind n = st_llen("browser_folders")
+        if n < 0.5 { g_text(x + 12.0, top + 4.0, 12.0, C_TEXT_DIM, "(no folders)") }
+        bind i = 0.0
+        while i < n {
+            tree_root(st_lget("browser_folders", i), i + 1.0)
+            bind i = i + 1.0
+        }
+    }
+    bind total = st_get("tree_y", 0.0) - (top - off)
+    u_unclip()
+    bind off = u_scroll_y("tree_sb", x, top, w - 1.0, vh, total, off)
+    st_set("tree_scroll", off)
+    # resize handle
+    bind hot = u_hot(x + w - 4.0, y, 6.0, h)
+    if hot && u_pressed() { u_set_active("sb_resize") }
+    if u_active() == "sb_resize" && u_down() { st_set("sb_w", clampf(u_mx() - x, 160.0, 420.0)) }
+    if hot || u_active() == "sb_resize" { g_rect(x + w - 2.0, y, 2.0, h, C_SEL) }
+}
+
+fn tree_root(path, idx) {
+    bind y = st_get("tree_y", 0.0)
+    bind x = st_get("tree_x", 0.0)
+    bind w = st_get("tree_w", 200.0)
+    bind name = fs_basename(path)
+    if name == "" { bind name = path }
+    tree_row(path, name, 1.0, 0.0, "root" + num_str(idx))
+    if st_get("exp:" + path, 1.0) > 0.5 { tree_dir(path, 1.0) }
+    if idx > 0.5 && st_get("tree_rm", "") == path {
+        st_set("tree_rm", "")
+    }
+}
+
+fn fs_basename(p) {
+    bind q = str_replace(p, "\\", "/")
+    bind parts = str_split(q, "/")
+    bind i = len(parts) - 1.0
+    while i >= 0.0 {
+        if list_get(parts, i) != "" { return list_get(parts, i) }
+        bind i = i - 1.0
+    }
+    return ""
+}
+
+fn tree_dir(path, depth) {
+    bind items = dir_cached(path)
+    bind n = len(items) / 3.0
+    if n < 0.5 && depth < 1.5 {
+        bind y = st_get("tree_y", 0.0)
+        g_text(st_get("tree_x", 0.0) + 24.0, y + 3.0, 12.0, C_TEXT_DIM, "(no files)")
+        st_set("tree_y", y + 20.0)
+    }
+    bind i = 0.0
+    while i < n {
+        bind isdir = list_get(items, i * 3.0 + 1.0) > 0.5
+        bind ry = st_get("tree_y", 0.0)
+        if !isdir && (ry + 20.0 < st_get("tree_top", 0.0) || ry > st_get("tree_bot", 0.0)) {
+            # an off-screen file: just advance the row counter
+            st_set("tree_y", ry + 20.0)
+        } else {
+            bind name = list_get(items, i * 3.0)
+            bind full = fs_join(path, name)
+            tree_row(full, name, sel(isdir, 1.0, 0.0), depth, "n")
+            if isdir && st_get("exp:" + full, 0.0) > 0.5 { tree_dir(full, depth + 1.0) }
+        }
+        bind i = i + 1.0
+    }
+}
+
+# one 20px row; advances tree_y
+fn tree_row(path, name, isdir, depth, tag) {
+    bind y = st_get("tree_y", 0.0)
+    bind x = st_get("tree_x", 0.0)
+    bind w = st_get("tree_w", 200.0)
+    st_set("tree_y", y + 20.0)
+    if y + 20.0 < st_get("tree_top", 0.0) || y > st_get("tree_bot", 0.0) { return 0.0 }
+    bind selected = st_get("tree_sel", "") == path
+    bind hot = u_hot(x, y, w, 20.0)
+    if selected { g_rrect(x + 3.0, y, w - 10.0, 20.0, 4.0, C_SEL_ROW) }
+    else if hot { g_rrect(x + 3.0, y, w - 10.0, 20.0, 4.0, C_HOVER_ROW) }
+    bind ix = x + 8.0 + depth * 12.0
+    bind ext = ext_of(name)
+    if isdir > 0.5 {
+        bind open = st_get("exp:" + path, sel(depth < 0.5, 1.0, 0.0)) > 0.5
+        icon_draw(sel(open, "chev_d", "chev_r"), ix + 4.0, y + 10.0, 8.0, C_FOLDER)
+        g_rrect(ix + 12.0, y + 5.0, 10.0, 10.0, 2.0, C_FOLDER)
+    } else {
+        g_rrect(ix + 12.0, y + 5.0, 10.0, 10.0, 2.0, C_FILEICON)
+    }
+    bind tc = sel(selected, 14411500.0, 12568778.0)
+    bind avail = w - (ix + 28.0 - x) - 10.0
+    if isdir < 0.5 && ext != "" { bind avail = avail - (g_text_w(9.0, str_upper(ext)) + 14.0) }
+    g_text_fit(ix + 28.0, y + 4.0, avail, 12.0, tc, name)
+    if isdir < 0.5 && ext != "" {
+        bind bw = g_text_w(9.0, str_upper(ext)) + 10.0
+        bind bx = x + w - bw - 12.0
+        g_rrect(bx, y + 4.0, bw, 12.0, 6.0, 11189962.0)
+        g_text_c(bx + bw * 0.5, y + 5.0, 9.0, 2632752.0, str_upper(ext))
+    }
+    if hot && u_pressed() {
+        st_set("tree_sel", path)
+        if isdir > 0.5 {
+            bind open2 = st_get("exp:" + path, sel(depth < 0.5, 1.0, 0.0))
+            st_set("exp:" + path, 1.0 - open2)
+        } else {
+            if is_audio_ext(ext) || is_midi_ext(ext) {
+                st_set("drag_path", path)
+                st_set("drag_x", u_mx())
+                st_set("drag_y", u_my())
+                st_set("drag_live", 0.0)
+            }
+            if u_double() { import_file_at(path, daw_position()) }
+        }
+    }
+    if hot && u_rpressed() {
+        st_set("tree_sel", path)
+        ctx_open(sel(isdir > 0.5, "folder", "file"), path, u_mx(), u_my())
+    }
+}

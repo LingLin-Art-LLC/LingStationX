@@ -1,0 +1,351 @@
+# ━━━ shell.ling — menu bar, view-tab row, transport toolbar ━━━
+
+# ── menus ────────────────────────────────────────────────────────────────────
+# item format:  "Label|action|Shortcut|icon"   ("-" = separator, label ending in " >" opens a submenu)
+fn menu_titles() { return ["File", "Edit", "View", "Transport", "Help"] }
+fn menu_color(i) {
+    if i < 0.5 { return C_MENU_FILE }
+    if i < 1.5 { return C_MENU_EDIT }
+    if i < 2.5 { return C_MENU_VIEW }
+    if i < 3.5 { return C_MENU_TRANS }
+    return C_MENU_HELP
+}
+
+fn menu_def(m) {
+    if m == 0.0 {
+        return ["New Project|file.new|Ctrl+N|file", "New From Template >|sub:templates||layers", "Open Project...|file.open|Ctrl+O|folder", "Open Recent >|sub:recent||refresh", "Rename Project...|file.rename||edit", "Save Project|file.save|Ctrl+S|save", "Save Project As...|file.save_as|Ctrl+Shift+S|save", "Save New Version|file.save_version||save", "-", "Import Audio...|file.import_audio|Ctrl+I|folder", "Import MIDI / FL Studio...|file.import_midi||folder", "Export MIDI...|file.export_midi||save", "-", "Render Audio...|file.render|Ctrl+E|rec", "-", "Settings...|file.settings|Ctrl+P|gear", "Quit|file.quit||x"]
+    }
+    if m == 1.0 {
+        return ["Undo|edit.undo|Ctrl+Z|undo", "Redo|edit.redo|Ctrl+Y|redo", "-", "Cut|edit.cut|Ctrl+X|slice", "Copy|edit.copy|Ctrl+C|copy", "Paste|edit.paste|Ctrl+V|layers", "Delete|edit.delete|Del|trash", "Select All|edit.select_all|Ctrl+A|select", "-", "Auto Slice To Performance >|sub:autoslice||slice", "-", "Duplicate Track|track.dup|Ctrl+D|copy"]
+    }
+    if m == 2.0 {
+        return ["Sidebar|view.sidebar||folder", "Mixer|view.mixer||layers", "Transport|view.transport||play", "Project Info|view.info||info", "Metadata...|view.metadata||edit"]
+    }
+    if m == 3.0 {
+        return ["Play / Pause|transport.play|Space|play", "Stop|transport.stop|Home|stop", "Record|transport.rec|R|rec", "Loop|transport.loop|Ctrl+L|loop"]
+    }
+    return ["About LingStationX|help.about||info", "Shortcuts|help.shortcuts||bars", "Help|help.help|F1|help"]
+}
+
+fn menu_sub_def(name) {
+    if name == "templates" {
+        return st_get("templates_menu", ["(none)|none||"])
+    }
+    if name == "knobshape" { return knob_shape_items() }
+    if name == "trackcolor" {
+        return ["Red|tc:0||", "Orange|tc:1||", "Yellow|tc:2||", "Green|tc:3||", "Blue|tc:4||", "Indigo|tc:5||", "Violet|tc:6||"]
+    }
+    if name == "autoslice" {
+        return ["Smart|perf.auto_0||slice", "Bar|perf.auto_1||slice", "Phrase (4 bars)|perf.auto_2||slice", "By sections|perf.auto_3||slice"]
+    }
+    if name == "recent" {
+        bind r = st_get("recent_menu", ["(empty)|none||"])
+        return r
+    }
+    return []
+}
+
+# state of checkable menu items: 1 checked / 0 unchecked / -1 not checkable
+fn menu_check(action) {
+    if action == "view.sidebar" { return st_get("show_sidebar", 1.0) }
+    if action == "view.mixer" { return st_get("show_mixer", 1.0) }
+    if action == "view.transport" { return st_get("show_transport", 1.0) }
+    if action == "view.info" { return st_get("show_info", 0.0) }
+    if action == "transport.rec" { return st_get("rec", 0.0) }
+    if action == "transport.loop" { return sel(daw_loop_on() > 0.5, 1.0, 0.0) }
+    return 0.0 - 1.0
+}
+
+fn menu_item_h(s) {
+    if s == "-" { return 7.0 }
+    return 22.0
+}
+
+fn menu_field(item, k) {
+    bind parts = str_split(item, "|")
+    if k >= len(parts) { return "" }
+    return list_get(parts, k)
+}
+
+fn menu_bar() {
+    bind W = get_width()
+    g_rect(0.0, 0.0, W, MENU_H, C_BG_PANEL)
+    u_hsep(0.0, MENU_H - 1.0, W)
+    bind titles = menu_titles()
+    bind x = 6.0
+    bind open = st_get("menu_open", 0.0 - 1.0)
+    bind i = 0.0
+    while i < len(titles) {
+        bind t = list_get(titles, i)
+        bind w = g_text_w(12.0, t) + 18.0
+        bind hot = u_hot(x, 0.0, w, MENU_H - 1.0)
+        bind col = menu_color(i)
+        if open == i || hot { g_rrect_a(x, 2.0, w, MENU_H - 5.0, 3.0, col, 0.28) }
+        g_text(x + 9.0, 5.0, 12.0, sel(open == i, C_TEXT_STRONG, col), t)
+        if hot && u_pressed() {
+            if open == i {
+                st_set("menu_open", 0.0 - 1.0)
+                st_set("menu_sub", "")
+            } else {
+                st_set("menu_open", i)
+                st_set("menu_x", x)
+                st_set("menu_sub", "")
+            }
+            st_set("menu_click_eat", 1.0)
+        } else if hot && open >= 0.0 && open != i {
+            st_set("menu_open", i)
+            st_set("menu_x", x)
+            st_set("menu_sub", "")
+        }
+        bind x = x + w + 2.0
+        bind i = i + 1.0
+    }
+    # status text (the original shows it in the toolbar row; a slim right-aligned readout here)
+    bind p = daw_project_name()
+    if daw_dirty() > 0.5 { bind p = p + " *" }
+    g_text_r(W - 10.0, 5.0, 12.0, C_TEXT_DIM, "LingStation  -  " + p)
+    if st_get("piano_kbd", 0.0) > 0.5 {
+        g_rrect(W - 380.0, 3.0, 96.0, 18.0, 3.0, C_GREEN)
+        g_text_c(W - 332.0, 6.0, 11.0, C_BG_DEEP, "KEYS = PIANO")
+    }
+}
+
+# draws a popup list at (x,y); returns the clicked action or ""
+fn popup_list(items, x, y, mcol, level) {
+    bind w = st_get("popup_w", 236.0)
+    bind h = 8.0
+    bind i = 0.0
+    while i < len(items) {
+        bind h = h + menu_item_h(list_get(items, i))
+        bind i = i + 1.0
+    }
+    bind W = get_width()
+    bind H = get_height()
+    if x + w > W { bind x = W - w - 2.0 }
+    # a list taller than the window scrolls (wheel) inside a box that fits on the screen
+    bind full = h
+    bind vh = min(h, H - 8.0)
+    if y + vh > H - 2.0 { bind y = H - vh - 2.0 }
+    if y < 2.0 { bind y = 2.0 }
+    bind okey = "popup_off" + num_str(level)
+    bind off = 0.0
+    if full > vh {
+        bind off = clampf(st_get(okey, 0.0), 0.0, full - vh)
+        if u_mx() >= x && u_mx() < x + w && u_my() >= y && u_my() < y + vh && u_scroll() != 0.0 {
+            bind off = clampf(off - u_scroll() * 36.0, 0.0, full - vh)
+            st_set("wheel_used", 1.0)
+        }
+        st_set(okey, off)
+    } else { st_set(okey, 0.0) }
+    px_rrect(x + 2.0, y + 3.0, w, vh, 6.0, 0, 0.35)
+    g_rrect(x, y, w, vh, 5.0, C_POPUP)
+    g_rframe(x, y, w, vh, 5.0, C_POPUP_LINE)
+    if u_mx() >= x && u_mx() < x + w && u_my() >= y && u_my() < y + vh { st_set("popup_hit", 1.0) }
+    bind out = ""
+    bind cy = y + 4.0 - off
+    u_clip(x, y, w, vh)
+    bind i = 0.0
+    while i < len(items) {
+        bind it = list_get(items, i)
+        bind ih = menu_item_h(it)
+        bind vis = cy + ih >= y && cy <= y + vh
+        if vis && it == "-" {
+            g_rect(x + 8.0, cy + 3.0, w - 16.0, 1.0, C_LINE)
+        } else if vis && it != "-" {
+            bind label = menu_field(it, 0)
+            bind act = menu_field(it, 1)
+            bind shortcut = menu_field(it, 2)
+            bind icon = menu_field(it, 3)
+            bind hot = u_hot(x + 2.0, cy, w - 4.0, ih) && u_my() >= y && u_my() < y + vh
+            if hot { g_rrect_a(x + 3.0, cy, w - 6.0, ih, 3.0, mcol, 0.30) }
+            bind chk = menu_check(act)
+            if chk > 0.5 { g_rrect(x + 6.0, cy + 6.0, 10.0, 10.0, 2.0, mcol) }
+            else if icon != "" { icon_draw(icon, x + 15.0, cy + ih * 0.5, 11.0, mcol) }
+            bind is_sub = str_ends_with(label, " >")
+            bind shown = label
+            if is_sub { bind shown = str_slice(label, 0.0, str_len(label) - 2.0) }
+            g_text(x + 28.0, cy + 4.0, 12.0, C_TEXT, shown)
+            if is_sub { icon_draw("chev_r", x + w - 12.0, cy + ih * 0.5, 9.0, C_TEXT_DIM) }
+            else if shortcut != "" { g_text_r(x + w - 10.0, cy + 5.0, 11.0, C_TEXT_DIM, shortcut) }
+            if hot {
+                if is_sub {
+                    st_set("menu_sub", str_slice(act, 4.0, str_len(act)))
+                    st_set("menu_sub_x", x + w - 2.0)
+                    st_set("menu_sub_y", cy - 4.0)
+                } else if level < 0.5 {
+                    st_set("menu_sub", "")
+                }
+                if u_pressed() && !is_sub && act != "none" { bind out = act }
+            }
+        }
+        bind cy = cy + ih
+        bind i = i + 1.0
+    }
+    u_unclip()
+    if full > vh {
+        # a thin scroll bar and a hint that there is more
+        bind th = max(24.0, vh * vh / full)
+        bind ty = y + (vh - th) * off / (full - vh)
+        g_rrect_a(x + w - 6.0, ty, 4.0, th, 2.0, C_TEXT_DIM, 0.6)
+    }
+    return out
+}
+
+# menu overlay: call last each frame. returns action or ""
+fn menu_overlay() {
+    bind open = st_get("menu_open", 0.0 - 1.0)
+    if open < 0.0 { return "" }
+    st_set("blk", 0.0)
+    st_set("popup_hit", 0.0)
+    bind mcol = menu_color(open)
+    bind x = st_get("menu_x", 0.0)
+    bind items = menu_def(open)
+    bind act = popup_list(items, x, MENU_H - 2.0, mcol, 0.0)
+    bind sub = st_get("menu_sub", "")
+    if sub != "" {
+        bind sact = popup_list(menu_sub_def(sub), st_get("menu_sub_x", 0.0), st_get("menu_sub_y", 0.0), mcol, 1.0)
+        if sact != "" { bind act = sact }
+    }
+    # click outside closes
+    if u_pressed() && act == "" && st_get("menu_click_eat", 0.0) < 0.5 {
+        bind inside = 0.0
+        bind mx = u_mx()
+        bind my = u_my()
+        if my < MENU_H { bind inside = 1.0 }
+        # crude: keep open while over either popup
+        if inside < 0.5 {
+            if st_get("popup_hit", 0.0) < 0.5 {
+                st_set("menu_open", 0.0 - 1.0)
+                st_set("menu_sub", "")
+            }
+        }
+    }
+    st_set("menu_click_eat", 0.0)
+    if act != "" {
+        st_set("menu_open", 0.0 - 1.0)
+        st_set("menu_sub", "")
+    }
+    return act
+}
+
+# ── view tabs row ────────────────────────────────────────────────────────────
+fn view_tabs() {
+    bind W = get_width()
+    bind y = MENU_H
+    g_rect(0.0, y, W, TABS_H, C_BG_PANEL)
+    u_hsep(0.0, y + TABS_H - 1.0, W)
+    g_text(10.0, y + 8.0, 12.0, C_TEXT_DIM, "Views")
+    bind x = 52.0
+    if u_tab("v_sidebar", x, y + 3.0, 62.0, 22.0, "Sidebar", st_get("show_sidebar", 1.0) > 0.5, 0.0) { st_set("show_sidebar", 1.0 - st_get("show_sidebar", 1.0)) }
+    bind x = x + 66.0
+    if u_tab("v_mixer", x, y + 3.0, 54.0, 22.0, "Mixer", st_get("show_mixer", 1.0) > 0.5, 0.0) { st_set("show_mixer", 1.0 - st_get("show_mixer", 1.0)) }
+    bind x = x + 58.0
+    if u_tab("v_trans", x, y + 3.0, 66.0, 22.0, "Transport", st_get("show_transport", 1.0) > 0.5, 0.0) { st_set("show_transport", 1.0 - st_get("show_transport", 1.0)) }
+    bind x = x + 74.0
+    u_vsep(x, y + 6.0, 16.0)
+    bind x = x + 10.0
+    g_text(x, y + 8.0, 12.0, C_TEXT_DIM, "Editor")
+    bind x = x + 48.0
+    bind names = ["Arranger", "Parameters", "Piano Roll", "Node Editor", "Performance"]
+    bind cols = [C_RED, C_ORANGE, C_YELLOW, C_GREEN, C_BLUE]
+    bind i = 0.0
+    while i < 5.0 {
+        bind n = list_get(names, i)
+        bind w = g_text_w(12.0, n) + 22.0
+        if u_hot(x, y + 3.0, w, 22.0) { u_tip(n + " (" + list_get(["F5", "F6", "F7", "F8", "F11"], i) + ")") }
+        if u_tab("etab" + num_str(i), x, y + 3.0, w, 22.0, n, st_get("tab", 0.0) == i, list_get(cols, i)) { st_set("tab", i) }
+        bind x = x + w + 3.0
+        bind i = i + 1.0
+    }
+}
+
+# ── transport toolbar ────────────────────────────────────────────────────────
+fn toolbar() {
+    if st_get("show_transport", 1.0) < 0.5 { return 0.0 }
+    bind W = get_width()
+    bind y = MENU_H + TABS_H
+    g_rect(0.0, y, W, TOOL_H, C_BG_PANEL)
+    u_hsep(0.0, y + TOOL_H - 1.0, W)
+    bind by = y + 6.0
+    bind playing = daw_playing() > 0.5
+    if u_hot(10.0, by, 34.0, 26.0) { u_tip(sel(playing, "Pause (Space)", "Play (Space)")) }
+    if u_hot(48.0, by, 34.0, 26.0) { u_tip("Stop and rewind (Home)") }
+    if u_hot(86.0, by, 34.0, 26.0) { u_tip("Record (R): arms the selected track") }
+    if u_hot(124.0, by, 34.0, 26.0) { u_tip("Loop the arrangement (Ctrl+L)") }
+    if u_icon_button("t_play", 10.0, by, 34.0, 26.0, sel(playing, "pause", "play"), 15.0, sel(playing, C_YELLOW, C_GREEN), playing) { do_action("transport.play") }
+    if u_icon_button("t_stop", 48.0, by, 34.0, 26.0, "stop", 14.0, C_TEXT_STRONG, false) { do_action("transport.stop") }
+    if u_icon_button("t_rec", 86.0, by, 34.0, 26.0, "rec", 14.0, sel(st_get("rec", 0.0) > 0.5, C_RED, C_TEXT_DIM), st_get("rec", 0.0) > 0.5) { do_action("transport.rec") }
+    if u_icon_button("t_loop", 124.0, by, 34.0, 26.0, "loop", 15.0, sel(daw_loop_on() > 0.5, C_BLUE, C_TEXT_DIM), daw_loop_on() > 0.5) { do_action("transport.loop") }
+    bind x = 176.0
+    g_text(x, by + 7.0, 12.0, C_TEXT_DIM, "Record:")
+    bind x = x + 48.0
+    bind names = ["Audio", "MIDI", "Automation", "Performance"]
+    bind i = 0.0
+    while i < 4.0 {
+        bind n = list_get(names, i)
+        bind key = "recmode" + num_str(i)
+        bind cur_on = st_get(key, sel(i == 1.0, 1.0, 0.0)) > 0.5
+        bind nc = ul_check(x, by + 4.0, 18.0, cur_on)
+        if nc >= 0.0 { st_set(key, nc) }
+        g_text(x + 24.0, by + 7.0, 12.0, C_TEXT, n)
+        bind x = x + 24.0 + g_text_w(12.0, n) + 8.0
+        bind i = i + 1.0
+    }
+    u_vsep(x, by + 3.0, 20.0)
+    bind x = x + 12.0
+    g_text(x, by + 7.0, 12.0, C_TEXT_DIM, "Tempo")
+    bind nv = u_dragval("tempo", x + 44.0, by + 1.0, 64.0, 24.0, daw_bpm(), 20.0, 400.0, 0.5, fmt1(daw_bpm()))
+    if u_has(nv) {
+        if u_pressed() { daw_undo_push() }
+        daw_set_bpm(round(nv * 10.0) / 10.0)
+    }
+    bind x = x + 120.0
+    u_vsep(x, by + 3.0, 20.0)
+    # position readout
+    bind pos = daw_position()
+    bind bar = floor(pos / 4.0) + 1.0
+    bind beat = floor(pos % 4.0) + 1.0
+    bind tick = floor((pos - floor(pos)) * 100.0)
+    bind secs = daw_secs_at(pos)
+    bind txt = pad2(bar) + "." + num_str(beat) + "." + pad2(tick)
+    g_rrect(x + 12.0, by, 118.0, 26.0, 3.0, C_BG_DEEP)
+    g_text_c(x + 12.0 + 59.0, by + 6.0, 15.0, C_GREEN, txt)
+    g_text(x + 140.0, by + 7.0, 12.0, C_TEXT_DIM, num_str(floor(secs / 60.0)) + ":" + pad2(floor(secs % 60.0)))
+    # status text
+    bind st = daw_status()
+    if st != "" { st_set("status", st) }
+    bind cur_status = st_get("status", "Ready")
+    if cur_status != st_get("status_seen", "") {
+        st_set("status_seen", cur_status)
+        st_set("status_t", st_get("now", 0.0))
+    }
+    bind age = st_get("now", 0.0) - st_get("status_t", 0.0)
+    bind fade = clampf((age - 4.0) / 6.0, 0.0, 1.0)
+    bind sx = 200.0
+    bind tmap = daw_tempo_points()
+    if len(tmap) > 0.5 {
+        # the project has tempo changes (e.g. from an imported MIDI file)
+        bind tlabel = fmt1(daw_bpm_at(pos)) + " bpm  (" + num_str(len(tmap) / 2.0) + " changes)"
+        if u_chip("tmap_clear", x + 190.0, by + 2.0, 150.0, 22.0, tlabel, false, C_YELLOW) {
+            daw_undo_push()
+            daw_tempo_clear()
+            st_set("status", "Tempo changes cleared - constant tempo")
+        }
+        bind sx = 356.0
+    }
+    g_text_fit(x + sx, by + 7.0, W - (x + sx) - 240.0, 12.0, c_mix(C_TEXT, 4408131.0, fade * 0.8), cur_status)
+    # master peak meter, second row, right aligned
+    bind my = y + 34.0
+    if daw_audio_rec_active() {
+        g_text(x + 200.0, my + 1.0, 11.0, C_RED, "REC AUDIO")
+        u_meter_h(x + 270.0, my, 120.0, 7.0, m_level(daw_audio_rec_level()))
+    }
+    g_text_r(W - 180.0, my + 1.0, 12.0, C_TEXT_DIM, "Master")
+    u_meter_h(W - 172.0, my, 160.0, 7.0, m_level(daw_master_get("meter_l")))
+    u_meter_h(W - 172.0, my + 9.0, 160.0, 7.0, m_level(daw_master_get("meter_r")))
+}
+
+fn pad2(v) {
+    if v < 10.0 { return "0" + num_str(v) }
+    return num_str(v)
+}
