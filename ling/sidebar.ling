@@ -35,17 +35,20 @@ fn dir_cached(path) {
 fn sidebar(x, y, w, h) {
     g_rect(x, y, w, h, C_BG_SIDE)
     u_vsep(x + w - 1.0, y, h)
-    # tabs
+    # tabs: shrink with the sidebar, labels shortened to fit (small screens)
     bind sb = st_get("sb_tab", 0.0)
-    if u_tab("sb_proj", x + 8.0, y + 6.0, 70.0, 22.0, "Project", sb == 0.0, C_RED) { st_set("sb_tab", 0.0) }
-    if u_tab("sb_brow", x + 82.0, y + 6.0, 70.0, 22.0, "Browser", sb == 1.0, C_ORANGE) { st_set("sb_tab", 1.0) }
+    bind tw = min(70.0, (w - 20.0) * 0.5)
+    bind lf = st_get("font", 0.0)
+    if u_tab("sb_proj", x + 8.0, y + 6.0, tw, 22.0, px_fit(lf, 12.0, tw - 8.0, "Project"), sb == 0.0, C_RED) { st_set("sb_tab", 0.0) }
+    if u_tab("sb_brow", x + 12.0 + tw, y + 6.0, tw, 22.0, px_fit(lf, 12.0, tw - 8.0, "Browser"), sb == 1.0, C_ORANGE) { st_set("sb_tab", 1.0) }
     u_hsep(x + 6.0, y + 33.0, w - 12.0)
     bind top = y + 38.0
     bind vh = h - 42.0
     bind sbv = st_get("sb_tab", 0.0)
     bind off = st_get("tree_scroll", 0.0)
     if sbv == 1.0 {
-        if u_button("addfolder", x + 8.0, top, 96.0, 22.0, "Add Folder", 0.0) {
+        bind afw = min(96.0, w - 16.0)
+        if u_button("addfolder", x + 8.0, top, afw, 22.0, px_fit(st_get("font", 0.0), 12.0, afw - 8.0, "Add Folder"), 0.0) {
             bind d = dlg_folder("Add browser folder")
             if d != "" {
                 st_lpush("browser_folders", d)
@@ -65,7 +68,7 @@ fn sidebar(x, y, w, h) {
         tree_root(proj_dir(), 0.0)
     } else {
         bind n = st_llen("browser_folders")
-        if n < 0.5 { g_text(x + 12.0, top + 4.0, 12.0, C_TEXT_DIM, "(no folders)") }
+        if n < 0.5 { g_text_wrap(x + 12.0, top + 4.0, w - 24.0, 12.0, C_TEXT_DIM, "(no folders)") }
         bind i = 0.0
         while i < n {
             tree_root(st_lget("browser_folders", i), i + 1.0)
@@ -89,6 +92,7 @@ fn tree_root(path, idx) {
     bind w = st_get("tree_w", 200.0)
     bind name = fs_basename(path)
     if name == "" { bind name = path }
+    if name == "" || name == "." { bind name = "Project" }
     tree_row(path, name, 1.0, 0.0, "root" + num_str(idx))
     if st_get("exp:" + path, 1.0) > 0.5 { tree_dir(path, 1.0) }
     if idx > 0.5 && st_get("tree_rm", "") == path {
@@ -112,8 +116,8 @@ fn tree_dir(path, depth) {
     bind n = len(items) / 3.0
     if n < 0.5 && depth < 1.5 {
         bind y = st_get("tree_y", 0.0)
-        g_text(st_get("tree_x", 0.0) + 24.0, y + 3.0, 12.0, C_TEXT_DIM, "(no files)")
-        st_set("tree_y", y + 20.0)
+        bind wh = g_text_wrap(st_get("tree_x", 0.0) + 24.0, y + 3.0, st_get("tree_w", 200.0) - 34.0, 12.0, C_TEXT_DIM, "(no files)")
+        st_set("tree_y", y + max(20.0, wh + 6.0))
     }
     bind i = 0.0
     while i < n {

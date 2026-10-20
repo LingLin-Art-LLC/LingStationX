@@ -175,6 +175,33 @@ fn g_text_r(rx, y, size, c, s) { g_text(rx - g_text_w(size, s), y, size, c, s) }
 fn g_text_fit(x, y, maxw, size, c, s) {
     g_text(x, y, size, c, px_fit(st_get("font", 0.0), size, maxw, s))
 }
+# word-wrapped text within maxw (a word longer than a line is shortened to
+# fit); returns the height used
+fn g_text_wrap(x, y, maxw, size, c, s) {
+    bind f = st_get("font", 0.0)
+    bind words = str_split(s, " ")
+    bind line = ""
+    bind ly = y
+    bind lh = size + 4.0
+    bind i = 0.0
+    while i < len(words) {
+        bind wd = list_get(words, i)
+        bind trial = sel(line == "", wd, line + " " + wd)
+        if line != "" && font_width(f, size, trial) > maxw {
+            g_text(x, ly, size, c, px_fit(f, size, maxw, line))
+            bind ly = ly + lh
+            bind line = wd
+        } else {
+            bind line = trial
+        }
+        bind i = i + 1.0
+    }
+    if line != "" {
+        g_text(x, ly, size, c, px_fit(f, size, maxw, line))
+        bind ly = ly + lh
+    }
+    return ly - y
+}
 # text with a dark 8-direction outline, used on track labels like the original
 fn g_text_outlined(x, y, size, c, s) {
     g_text(x - 1.0, y, size, 0, s)
