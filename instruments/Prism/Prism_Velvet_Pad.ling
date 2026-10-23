@@ -1,0 +1,10 @@
+# Ling Prism patch - edit freely; load from the Parameters tab
+name = "Velvet Pad"
+type = prism
+scale=0.0000 root=0.0000 stretch=0.5000 a_wave=0.1429 a_uni=0.5000 a_det=0.4410 a_sprd=0.9000
+a_oct=0.5000 a_fine=0.5000 a_lvl=0.8000 a_warp=0.0000 b_wave=0.2857 b_uni=0.1667 b_det=0.3464
+b_sprd=0.7000 b_oct=0.5000 b_semi=0.7500 b_fine=0.5000 b_lvl=0.3500 b_warp=0.0000 ftype=0.0000
+cut=0.6801 res=0.1800 drive=0.1000 keytr=0.5000 fenv=0.5000 amp_a=0.5471 amp_d=0.4975
+amp_s=0.8800 amp_r=0.5983 drift=0.3000 hz_mix=0.0000 hz_1=0.7500 hz_2=0.6458 ph_mix=0.2000
+ph_rate=0.2122 ph_dep=0.6000 ph_fb=0.4000 ph_st=0.3333 ch_mix=0.5500 ch_rate=0.0667
+dl_mix=0.0000 dl_time=0.4286 dl_fb=0.4000 rv_mix=0.5000 rv_size=0.7500

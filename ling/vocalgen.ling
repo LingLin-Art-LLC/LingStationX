@@ -1,0 +1,392 @@
+# ━━━ vocalgen.ling — Edit > Generate Vocal Track: a MIDI melody + lyrics sung by Ling Voice, then (optionally) re-sung by an RVC voice ━━━
+# Pick the track with the melody, paste the lyrics, choose a voice type (a smoky jazz singer is not a choir alto): the melody is copied
+# onto a new Ling Voice track as one line (the top note where notes overlap), moved by octaves into the voice's range, the lyrics are
+# fitted onto it, and the voice's character comes from the knobs (gender, tone, breath, grit, vibrato, scoop, ring, ensemble). With
+# "Sing with an RVC voice" the take is then sung by a voice model (Voice Skin) on its own track.
+# State keys: vg_*. The voice types are shared with File > New AI Track (aisong.ling).
+
+# a voice type: [name, Ling Voice patch, lowest note, highest note, knob values in vg_knob_names() order, words that ask for it]
+# knobs: gender, tone (bright), breath (open + breath), grit (fry), vibrato (depth), scoop, ring, ensemble (choir)
+fn vg_types() {
+    return [
+        ["Pop female", "aria", 60.0, 79.0, [0.9, 0.7, 0.2, 0.0, 0.35, 0.15, 0.45, 0.0], "pop female|female|girl|woman"],
+        ["Jazzy smoky female", "mei", 53.0, 74.0, [0.72, 0.35, 0.6, 0.25, 0.5, 0.5, 0.25, 0.0], "jazz|jazzy|smoky|smokey|torch|lounge|sultry"],
+        ["Breathy indie female", "aria", 57.0, 76.0, [0.85, 0.5, 0.7, 0.05, 0.2, 0.2, 0.2, 0.0], "breathy|indie|airy|soft|whisper"],
+        ["R&B soul female", "mei", 57.0, 79.0, [0.8, 0.6, 0.3, 0.1, 0.55, 0.65, 0.5, 0.0], "r&b|rnb|soul|gospel|diva|melisma"],
+        ["Opera soprano", "aria", 62.0, 84.0, [1.0, 0.8, 0.05, 0.0, 0.75, 0.1, 0.9, 0.0], "opera|soprano|classical|aria|operatic"],
+        ["Choir soprano", "choir", 60.0, 79.0, [0.95, 0.55, 0.2, 0.0, 0.15, 0.05, 0.4, 0.85], "choir soprano|soprano choir"],
+        ["Choir alto", "choir", 53.0, 74.0, [0.7, 0.5, 0.25, 0.0, 0.15, 0.05, 0.35, 0.85], "alto|choir alto|mezzo"],
+        ["Choir tenor", "choir", 48.0, 67.0, [0.4, 0.55, 0.2, 0.0, 0.15, 0.05, 0.4, 0.85], "tenor|choir tenor"],
+        ["Choir bass", "choir", 40.0, 62.0, [0.12, 0.4, 0.2, 0.05, 0.1, 0.05, 0.3, 0.85], "choir bass|basso|bass choir"],
+        ["Pop male", "kai", 50.0, 69.0, [0.38, 0.65, 0.15, 0.05, 0.3, 0.15, 0.45, 0.0], "pop male|male|man|boy"],
+        ["Soul male", "kai", 48.0, 69.0, [0.35, 0.55, 0.3, 0.2, 0.5, 0.55, 0.45, 0.0], "soul male|funk|motown"],
+        ["Rock male (gritty)", "kai", 50.0, 71.0, [0.3, 0.75, 0.3, 0.55, 0.25, 0.3, 0.6, 0.0], "rock|gritty|raspy|grunge|punk|metal"],
+        ["Crooner baritone", "ren", 45.0, 65.0, [0.18, 0.4, 0.35, 0.15, 0.5, 0.35, 0.35, 0.0], "crooner|baritone|velvet|sinatra|deep male"],
+        ["Opera tenor", "kai", 48.0, 72.0, [0.42, 0.8, 0.05, 0.0, 0.7, 0.1, 0.9, 0.0], "opera tenor|operatic tenor"],
+        ["Whisper", "whisper", 55.0, 74.0, [0.55, 0.8, 0.9, 0.0, 0.0, 0.1, 0.1, 0.0], "whispered|asmr"],
+        ["Robot", "robot", 50.0, 72.0, [0.4, 0.9, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0], "robot|vocoder|android|cyborg"]
+    ]
+}
+fn vg_type_names() {
+    bind out = []
+    bind ts = vg_types()
+    bind i = 0.0
+    while i < len(ts) {
+        bind out = list_push(out, list_get(list_get(ts, i), 0))
+        bind i = i + 1.0
+    }
+    return out
+}
+fn vg_knob_names() { return ["Gender", "Tone", "Breath", "Grit", "Vibrato", "Scoop", "Ring", "Ensemble"] }
+fn vg_knob_tips() {
+    return ["Male (left) to female (right): the size of the vocal tract", "Dark to bright", "Pressed to airy: open glottis and breath noise (smoky, breathy)", "Vocal fry and rasp", "Vibrato depth (rate and delay follow the voice type)", "How far each note slides up into pitch (bluesy, soulful)", "The singer's formant: the ring that carries over a band (operatic)", "One voice to a section of three (choir)"]
+}
+
+# the voice type the words of a description ask for (the longest match wins), -1 for none
+fn vg_type_from_words(text) {
+    bind t = " " + str_lower(text) + " "
+    bind ts = vg_types()
+    bind best = 0.0 - 1.0
+    bind bl = 0.0
+    bind i = 0.0
+    while i < len(ts) {
+        bind ws = str_split(list_get(list_get(ts, i), 5), "|")
+        bind k = 0.0
+        while k < len(ws) {
+            bind w = list_get(ws, k)
+            if str_find(t, " " + w) >= 0.0 && str_len(w) > bl {
+                bind best = i
+                bind bl = str_len(w)
+            }
+            bind k = k + 1.0
+        }
+        bind i = i + 1.0
+    }
+    return best
+}
+
+# knob values of a type into vg_k0..vg_k7
+fn vg_load_type(ti) {
+    bind ty = list_get(vg_types(), clampf(ti, 0.0, len(vg_types()) - 1.0))
+    bind ks = list_get(ty, 4)
+    bind i = 0.0
+    while i < 8.0 {
+        st_set("vg_k" + num_str(i), list_get(ks, i))
+        bind i = i + 1.0
+    }
+    st_set("vg_type", ti)
+}
+
+# the knobs onto a Ling Voice track's parameters
+fn vg_apply(t, ti) {
+    bind ty = list_get(vg_types(), clampf(ti, 0.0, len(vg_types()) - 1.0))
+    bind k = []
+    bind i = 0.0
+    while i < 8.0 {
+        bind k = list_push(k, st_get("vg_k" + num_str(i), list_get(list_get(ty, 4), i)))
+        bind i = i + 1.0
+    }
+    daw_inst_set(t, "gender", list_get(k, 0))
+    daw_inst_set(t, "bright", list_get(k, 1))
+    daw_inst_set(t, "breath", list_get(k, 2) * 0.7)
+    daw_inst_set(t, "open", 0.3 + list_get(k, 2) * 0.6)
+    daw_inst_set(t, "fry", list_get(k, 3))
+    daw_inst_set(t, "vib depth", list_get(k, 4))
+    daw_inst_set(t, "vib delay", 0.25 + list_get(k, 5) * 0.4)
+    daw_inst_set(t, "scoop", list_get(k, 5))
+    daw_inst_set(t, "glide", 0.08 + list_get(k, 5) * 0.3)
+    daw_inst_set(t, "ring", list_get(k, 6))
+    daw_inst_set(t, "choir", list_get(k, 7))
+    daw_inst_set(t, "drift", 0.15 + list_get(k, 3) * 0.3)
+}
+
+# the knob row (8 knobs); returns nothing, the values live in vg_k0..vg_k7
+fn vg_knobs(x, y, w) {
+    bind names = vg_knob_names()
+    bind tips = vg_knob_tips()
+    bind step = w / 8.0
+    bind i = 0.0
+    while i < 8.0 {
+        bind key = "vg_k" + num_str(i)
+        bind v = st_get(key, 0.5)
+        bind label = list_get(names, i)
+        bind shown = num_str(round(v * 100.0)) + "%"
+        if i == 0.0 {
+            bind shown = "between"
+            if v > 0.65 { bind shown = "female" }
+            if v < 0.35 { bind shown = "male" }
+        }
+        bind nv = ds_knob("vgk" + num_str(i), x + step * (i + 0.5), y + 18.0, 15.0, label, v, ds_col(sel(i < 2.0, "mod", sel(i < 4.0, "asm", sel(i < 6.0, "lit", "call")))), shown, list_get(tips, i))
+        if u_has(nv) { st_set(key, clampf(nv, 0.0, 1.0)) }
+        bind i = i + 1.0
+    }
+}
+
+# ── Generate Vocal Track ────────────────────────────────────────────────────
+fn vg_open() {
+    if st_has("vg_type") < 0.5 { vg_load_type(0.0) }
+    # the selected track when it has notes, else the first instrument track that does
+    bind t = st_get("sel_t", 0.0)
+    bind ok_t = false
+    if t < daw_track_count() { bind ok_t = vg_track_notes(t) > 0.5 }
+    if !ok_t {
+        bind i = 0.0
+        while i < daw_track_count() {
+            if vg_track_notes(i) > 0.5 {
+                bind t = i
+                bind i = daw_track_count()
+            }
+            bind i = i + 1.0
+        }
+    }
+    st_set("vg_src", t)
+    st_set("vg_msg", "")
+    rvc_refresh()
+    modal_open("vocalgen")
+}
+
+fn vg_track_notes(t) {
+    if daw_track_kind(t) == "audio" { return 0.0 }
+    bind n = 0.0
+    bind c = 0.0
+    while c < daw_clip_count(t) {
+        bind n = n + daw_clip_get(t, c, "notes")
+        bind c = c + 1.0
+    }
+    return n
+}
+
+# the melody of a track as one line over its whole span: [start beat, flat notes (start,len,key,vel,pan,cutoff,reso)*N]
+fn vg_melody(t, lo, hi) {
+    # every note of every clip on the song's time line, sorted by start
+    bind all = []
+    bind first = 1000000.0
+    bind c = 0.0
+    while c < daw_clip_count(t) {
+        bind cs = daw_clip_get(t, c, "start")
+        bind ns = daw_clip_notes(t, c)
+        bind i = 0.0
+        while i < len(ns) / 7.0 {
+            bind n_at = cs + list_get(ns, i * 7.0)
+            if n_at < first { bind first = n_at }
+            bind all = list_push(all, [n_at, list_get(ns, i * 7.0 + 1.0), list_get(ns, i * 7.0 + 2.0), list_get(ns, i * 7.0 + 3.0)])
+            bind i = i + 1.0
+        }
+        bind c = c + 1.0
+    }
+    bind all = vg_sort(all)
+    # one line: the top note of notes that start together; a note ends where the next one starts
+    bind line = []
+    bind i = 0.0
+    while i < len(all) {
+        bind nt = list_get(all, i)
+        # (Ling's && does not short-circuit: the bound is checked before reading the next note)
+        bind j = i + 1.0
+        bind more = j < len(all)
+        while more {
+            bind other = list_get(all, j)
+            if list_get(other, 0) - list_get(nt, 0) < 0.05 {
+                if list_get(other, 2) > list_get(nt, 2) { bind nt = other }
+                bind j = j + 1.0
+                bind more = j < len(all)
+            } else { bind more = false }
+        }
+        bind line = list_push(line, nt)
+        bind i = j
+    }
+    # into the voice's range: the median note moves by octaves toward the middle of the range
+    bind ks = []
+    bind i = 0.0
+    while i < len(line) {
+        bind ks = list_push(ks, list_get(list_get(line, i), 2))
+        bind i = i + 1.0
+    }
+    bind med = vg_median(ks)
+    bind mid = (lo + hi) * 0.5
+    bind shift = round((mid - med) / 12.0) * 12.0
+    bind flat = []
+    bind i = 0.0
+    while i < len(line) {
+        bind nt = list_get(line, i)
+        bind len_b = list_get(nt, 1)
+        if i + 1.0 < len(line) { bind len_b = min(len_b, list_get(list_get(line, i + 1.0), 0) - list_get(nt, 0)) }
+        bind flat = list_push(flat, list_get(nt, 0) - first)
+        bind flat = list_push(flat, max(0.06, len_b))
+        bind flat = list_push(flat, clampf(list_get(nt, 2) + shift, 0.0, 127.0))
+        bind flat = list_push(flat, list_get(nt, 3))
+        bind flat = list_push(flat, 0.0)
+        bind flat = list_push(flat, 0.5)
+        bind flat = list_push(flat, 0.5)
+        bind i = i + 1.0
+    }
+    return [first, flat, shift]
+}
+
+fn vg_sort(xs) {
+    # insertion sort by start (melodies are a few hundred notes)
+    bind out = []
+    bind i = 0.0
+    while i < len(xs) {
+        bind x = list_get(xs, i)
+        bind res = []
+        bind put = false
+        bind k = 0.0
+        while k < len(out) {
+            if !put && list_get(x, 0) < list_get(list_get(out, k), 0) {
+                bind res = list_push(res, x)
+                bind put = true
+            }
+            bind res = list_push(res, list_get(out, k))
+            bind k = k + 1.0
+        }
+        if !put { bind res = list_push(res, x) }
+        bind out = res
+        bind i = i + 1.0
+    }
+    return out
+}
+fn vg_median(ks) {
+    if len(ks) < 0.5 { return 60.0 }
+    bind s = vg_sort_nums(ks)
+    return list_get(s, floor(len(s) / 2.0))
+}
+fn vg_sort_nums(ks) {
+    bind out = []
+    bind i = 0.0
+    while i < len(ks) {
+        bind x = list_get(ks, i)
+        bind res = []
+        bind put = false
+        bind k = 0.0
+        while k < len(out) {
+            if !put && x < list_get(out, k) {
+                bind res = list_push(res, x)
+                bind put = true
+            }
+            bind res = list_push(res, list_get(out, k))
+            bind k = k + 1.0
+        }
+        if !put { bind res = list_push(res, x) }
+        bind out = res
+        bind i = i + 1.0
+    }
+    return out
+}
+
+fn vg_generate() {
+    bind src = st_get("vg_src", 0.0)
+    if src >= daw_track_count() || vg_track_notes(src) < 0.5 {
+        st_set("vg_msg", "Choose a track with a melody (MIDI notes) first")
+        return 0.0
+    }
+    bind lyr = st_get("vg_lyrics", "")
+    if str_trim(lyr) == "" {
+        st_set("vg_msg", "Paste the lyrics first")
+        return 0.0
+    }
+    bind ti = st_get("vg_type", 0.0)
+    bind ty = list_get(vg_types(), ti)
+    bind m = vg_melody(src, list_get(ty, 2), list_get(ty, 3))
+    bind flat = list_get(m, 1)
+    if len(flat) < 7.0 {
+        st_set("vg_msg", "That track has no notes")
+        return 0.0
+    }
+    daw_undo_push()
+    bind t = daw_track_add("voice", fs_join("instruments", fs_join("Voice", "Voice_" + list_get(ty, 1) + ".ling")))
+    if t < 0.0 {
+        st_set("vg_msg", daw_status())
+        return 0.0
+    }
+    daw_track_set_name(t, "Vocal (" + list_get(ty, 0) + ")")
+    bind last = list_get(flat, len(flat) - 7.0) + list_get(flat, len(flat) - 6.0)
+    bind c = daw_clip_add_midi(t, list_get(m, 0), ceil(last / 4.0) * 4.0)
+    daw_clip_set_notes(t, c, flat)
+    daw_clip_set_name(t, c, "Vocal")
+    # SING (the default) reshapes the line to the words: a note per syllable, the last word of a line held, a breath before the next
+    bind mode = list_get(["shape", "fit", "even", "strict"], st_get("vg_fit", 0.0))
+    daw_lyrf_apply(t, c, lyr, "fit:" + mode + ":1:0.3:top:1.0:auto")
+    vg_apply(t, ti)
+    if st_get("vg_mute", 1.0) > 0.5 { daw_track_set(src, "mute", 1.0) }
+    on_tracks_changed()
+    st_set("sel_t", t)
+    st_set("sel_c", c)
+    bind sh = list_get(m, 2)
+    st_set("vg_msg", "Ling Voice sings " + num_str(len(flat) / 7.0) + " notes as '" + list_get(ty, 0) + "'" + sel(sh == 0.0, "", " (melody moved " + sel(sh > 0.0, "up ", "down ") + num_str(abs(sh) / 12.0) + " octave(s) into the voice's range)"))
+    st_set("status", st_get("vg_msg", ""))
+    # an RVC voice sings the take on its own track
+    if st_get("vg_rvc", 0.0) > 0.5 {
+        st_set("rvc_t", t)
+        st_set("rvc_c", 0.0 - 1.0)
+        rvc_go()
+        if st_get("rvc_busy", 0.0) > 0.5 { st_set("vg_msg", st_get("vg_msg", "") + "; the voice model is singing it ...") }
+    }
+}
+
+fn modal_vocalgen() {
+    win_begin("Generate Vocal Track", 760.0, 640.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    bind lx = x + 16.0
+    bind w = 728.0
+    ds_word(lx, y + 2.0, 11.0, "VOCAL", ds_col("mod"), true)
+    g_text_fit(lx + 90.0, y + 4.0, w - 90.0, 11.0, C_TEXT_DIM, "a melody + lyrics sung by Ling Voice, then (optionally) re-sung by an RVC voice model")
+    # the melody
+    ds_word(lx, y + 36.0, 9.0, "MELODY", ds_col("ink"), false)
+    bind names = []
+    bind i = 0.0
+    while i < daw_track_count() {
+        bind names = list_push(names, daw_track_name(i) + sel(vg_track_notes(i) > 0.5, "  (" + num_str(vg_track_notes(i)) + " notes)", "  (no notes)"))
+        bind i = i + 1.0
+    }
+    if len(names) < 0.5 { bind names = ["(no tracks)"] }
+    bind src_pick = u_combo("vg_src_c", lx + 110.0, y + 32.0, 340.0, 22.0, names, st_get("vg_src", 0.0))
+    if src_pick >= 0.0 { st_set("vg_src", src_pick) }
+    bind mu = ds_switch("vg_mute_s", lx + 470.0, y + 34.0, 13.0, "MUTE THE MELODY", st_get("vg_mute", 1.0) > 0.5, ds_col("ctl"), "Mute the melody track once the voice sings it")
+    if mu >= 0.0 { st_set("vg_mute", mu) }
+    # the lyrics
+    ds_word(lx, y + 70.0, 9.0, "LYRICS", ds_col("ink"), false)
+    bind before = st_get("vg_lyrics", "")
+    bind lv = u_textarea("vg_lyr_box", lx + 110.0, y + 66.0, w - 110.0, 170.0, before)
+    if lv != before { st_set("vg_lyrics", lv) }
+    bind lt = u_textarea_tools("vg_lyr_box", "vg_lyrics", lx + 110.0, y + 240.0)
+    ds_word(lx + 360.0, y + 244.0, 9.0, "FIT", ds_col("ink"), false)
+    bind fm = ds_selector("vg_fit_s", lx + 400.0, y + 242.0, 9.0, ["SING", "FIT", "EVEN", "STRICT"], st_get("vg_fit", 0.0), ds_col("bind"), "Sing: the melody is reshaped to the words - one syllable per note, the last word of each line held, a breath before the next line; Fit: the melody as it is, syllables on the strong beats; Even: by count; Strict: one syllable per note in order")
+    if fm >= 0.0 { st_set("vg_fit", fm) }
+    # the voice
+    bind vy = y + 280.0
+    u_hsep(x, vy - 8.0, 760.0)
+    ds_word(lx, vy + 4.0, 9.0, "VOICE", ds_col("ink"), false)
+    bind tn = u_combo("vg_type_c", lx + 110.0, vy, 260.0, 22.0, vg_type_names(), st_get("vg_type", 0.0))
+    if tn >= 0.0 { vg_load_type(tn) }
+    bind ty = list_get(vg_types(), st_get("vg_type", 0.0))
+    g_text_fit(lx + 380.0, vy + 4.0, w - 380.0, 10.0, C_TEXT_DIM, "range " + ve_note_name(list_get(ty, 2)) + " - " + ve_note_name(list_get(ty, 3)) + "  (the melody moves by octaves into it)")
+    vg_knobs(lx, vy + 32.0, w)
+    # the RVC voice
+    bind ry = vy + 120.0
+    bind rs = ds_switch("vg_rvc_s", lx, ry, 13.0, "SING WITH AN RVC VOICE", st_get("vg_rvc", 0.0) > 0.5, ds_col("mod"), "After Ling Voice, a voice model (Voice Skin) sings the take on its own track")
+    if rs >= 0.0 { st_set("vg_rvc", rs) }
+    bind ms = st_get("rvc_models", [])
+    bind mn = []
+    bind k = 0.0
+    while k < len(ms) / 3.0 {
+        bind mn = list_push(mn, list_get(ms, k * 3.0))
+        bind k = k + 1.0
+    }
+    if len(mn) < 0.5 { bind mn = ["(no models: Edit > Voice Skin)"] }
+    bind mi = u_combo("vg_rvc_c", lx + 360.0, ry - 2.0, 190.0, 22.0, mn, rvc_model_idx())
+    if mi >= 0.0 && len(ms) > 2.5 { st_set("rvc_model", list_get(ms, mi * 3.0)) }
+    bind key = round(st_get("rvc_key", 0.0))
+    g_text(lx + 560.0, ry + 2.0, 11.0, C_TEXT_DIM, "pitch")
+    bind kv = u_hslider("vg_rk_s", lx + 600.0, ry, 90.0, 16.0, st_get("rvc_key", 0.0), 0.0 - 24.0, 24.0, ds_col("mod"))
+    if u_has(kv) { st_set("rvc_key", round(kv)) }
+    g_text_r(lx + w, ry + 2.0, 11.0, C_TEXT, sel(key > 0.0, "+", "") + num_str(key))
+    th_wrap(lx, ry + 26.0, w, 10.0, C_TEXT_DIM, "Pitch moves the voice into the model's range: +12 when a male voice feeds a female model, -12 the other way. Index, breaths and the RVC folder: Edit > Voice Skin.", 2.0)
+    # go
+    bind by = y + 560.0
+    bind busy = st_get("rvc_busy", 0.0) > 0.5
+    if u_button("vg_go", lx, by, 220.0, 30.0, sel(busy, "Voice model singing ...", "Generate vocal track"), C_SEL) && !busy { vg_generate() }
+    if busy { g_text_fit(lx + 230.0, by + 8.0, w - 340.0, 11.0, C_YELLOW, "RVC: " + num_str(round(st_get("rvc_pct", 0.0))) + " %  " + st_get("rvc_msg", "")) }
+    else if st_get("vg_msg", "") != "" { g_text_fit(lx + 230.0, by + 8.0, w - 340.0, 11.0, C_GREEN, st_get("vg_msg", "")) }
+    if u_button("vg_close", lx + w - 100.0, by, 100.0, 30.0, "Close", 0.0) { modal_close() }
+}

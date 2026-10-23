@@ -126,6 +126,14 @@ fn gr_header(t, x, y, w) {
         if u_pressed() && np > 0.5 { bind pi = (pi + 1.0) % np daw_undo_push() daw_inst_preset(t, list_get(presets, pi)) st_set("gr_pre" + num_str(t), pi) st_set("pc_cur" + num_str(t), list_get(presets, pi)) }
     }
     preset_chooser(t, "pc_panel", px, y + 40.0, 160.0)
+    # a new random sound (same seed, same sound; the number counts up so every click is new)
+    if fxp_btn(px, y, "rand", bc, "Make a new random Growl sound: a wobble, talker, screech, riddim, lead, pad, pluck, sub, FM or vox patch. Ctrl+Z brings the old one back.") {
+        daw_undo_push()
+        bind sd = st_get("gr_seed", floor(time_now() * 1000.0) % 100000.0) + 1.0
+        st_set("gr_seed", sd)
+        daw_inst_random(t, sd)
+        st_set("status", "Random Growl sound " + num_str(sd))
+    }
     # switches: sound on/off and hold
     bind sx = nx + 44.0
     bind snd = daw_track_get(t, "mute") < 0.5

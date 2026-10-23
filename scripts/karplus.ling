@@ -1,0 +1,12 @@
+# karplus.ling - a plucked string in a few lines of LingDSP (Karplus-Strong: a noise burst circulating in a short filtered delay).
+fn karplus_info() { return ["Karplus Pluck", "Noise burst in a damped delay loop: guitar-like plucks (custom instrument)", "instrument"] }
+fn karplus_dsp() {
+    return "param damping 4500 800 12000
+param sustain 0.996 0.9 0.9995
+param bright 0.6 0 1
+state fb = 0
+burst = noise() * if(t < 0.004, 1, 0) * (0.4 + bright)
+y = delay(burst + fb * sustain, 1 / freq)
+fb = lp(y, damping)
+out = y * vel * if(gate > 0.5, 1, exp(0 - t * 0) * 0.9)"
+}

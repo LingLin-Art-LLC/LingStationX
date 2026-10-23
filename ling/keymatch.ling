@@ -1,0 +1,212 @@
+# ━━━ keymatch.ling — find the song's key and match the tracks to it ━━━
+# The engine (daw_key_*) hears the key from every melodic track's notes and every audio clip's chroma. "Apply" then moves the ticked tracks into it:
+#   MIDI: clips in another key are transposed by scale degree, stray notes snapped onto the scale.
+#   melodic audio (a voice, a lead): tuned onto the scale, the tuning eased from note to note along a cubic Bezier curve.
+#   audio mixes (chords, loops): moved to the song's key by a whole number of semitones (plus the tuning offset).
+# state: km_tonic / km_minor the target key, km_on:<track> ticks, km_strength, km_glide, km_ease 0 smooth / 1 snappy / 2 lazy, km_trans, km_snap, km_mode,
+# km_page of the track list, km_res the report of the last run.
+
+fn km_names() { return ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"] }
+fn km_key_name(t, m) { return list_get(km_names(), t) + sel(m > 0.5, " minor", " major") }
+
+fn km_open() {
+    if st_has("km_strength") < 0.5 { st_set("km_strength", 1.0) }
+    if st_has("km_glide") < 0.5 { st_set("km_glide", 90.0) }
+    if st_has("km_trans") < 0.5 { st_set("km_trans", 1.0) }
+    if st_has("km_snap") < 0.5 { st_set("km_snap", 1.0) }
+    st_set("km_page", 0.0)
+    st_set("km_res", "")
+    # the key set for the song, else what the song sounds like
+    bind kg = daw_key_get()
+    if len(kg) > 1.5 {
+        st_set("km_tonic", list_get(kg, 0))
+        st_set("km_minor", list_get(kg, 1))
+        st_set("km_det", "set for this song")
+    } else {
+        km_detect()
+    }
+    st_set("km_list_key", "")
+    modal_open("keymatch")
+}
+
+fn km_detect() {
+    bind d = daw_key_detect()
+    if len(d) < 5.5 {
+        st_set("km_det", "nothing to listen to yet")
+        if st_has("km_tonic") < 0.5 { st_set("km_tonic", 0.0) st_set("km_minor", 0.0) }
+        return 0.0
+    }
+    st_set("km_tonic", list_get(d, 0))
+    st_set("km_minor", list_get(d, 1))
+    st_set("km_det", "heard " + list_get(d, 4) + " (" + num_str(round(clampf(list_get(d, 2), 0.0, 1.0) * 100.0)) + "% match) from " + list_get(d, 5))
+    st_set("km_list_key", "")
+}
+
+# the track list, cached per target key and project change
+fn km_list() {
+    bind key = num_str(st_get("km_tonic", 0.0)) + ":" + num_str(st_get("km_minor", 0.0)) + ":" + num_str(daw_rev())
+    if st_get("km_list_key", "") != key {
+        st_set("km_list_key", key)
+        st_set("km_list_val", daw_key_tracks(st_get("km_tonic", 0.0), st_get("km_minor", 0.0)))
+    }
+    return st_get("km_list_val", [])
+}
+
+fn km_ticked(list) {
+    bind out = []
+    bind n = len(list) / 9.0
+    bind i = 0.0
+    while i < n {
+        bind idx = list_get(list, i * 9.0)
+        bind kind = list_get(list, i * 9.0 + 1.0)
+        # drums are never touched; everything else is ticked unless the user unticked it
+        if kind < 1.5 && st_get("km_on:" + num_str(idx), 1.0) > 0.5 { bind out = list_push(out, idx) }
+        bind i = i + 1.0
+    }
+    return out
+}
+
+fn km_apply() {
+    bind list = km_list()
+    bind tracks = km_ticked(list)
+    if len(tracks) < 0.5 {
+        st_set("km_res", "Tick at least one track")
+        return 0.0
+    }
+    daw_undo_push()
+    bind eases = [[0.0, 1.0], [0.9, 1.0], [0.0, 0.4]]
+    bind ez = list_get(eases, st_get("km_ease", 0.0))
+    bind lines = daw_key_apply(st_get("km_tonic", 0.0), st_get("km_minor", 0.0), tracks, st_get("km_strength", 1.0), st_get("km_glide", 90.0), list_get(ez, 0), list_get(ez, 1), st_get("km_trans", 1.0), st_get("km_snap", 1.0), st_get("km_mode", 0.0))
+    if st_get("km_remember", 1.0) > 0.5 { daw_key_set(st_get("km_tonic", 0.0), st_get("km_minor", 0.0)) }
+    bind txt = ""
+    bind i = 0.0
+    while i < len(lines) {
+        bind txt = txt + list_get(lines, i) + "\n"
+        bind i = i + 1.0
+    }
+    st_set("km_res", txt)
+    st_set("km_list_key", "")
+    st_set("status", "Matched " + num_str(len(tracks)) + " track" + sel(len(tracks) == 1.0, "", "s") + " to " + km_key_name(st_get("km_tonic", 0.0), st_get("km_minor", 0.0)) + " (Ctrl+Z undoes)")
+}
+
+fn modal_keymatch() {
+    win_begin("Match tracks to the song's key", 800.0, 600.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    bind tonic = st_get("km_tonic", 0.0)
+    bind minor = st_get("km_minor", 0.0)
+    # the key
+    g_text(x + 16.0, y + 4.0, 12.0, C_TEXT_DIM, "Song key")
+    g_text(x + 90.0, y - 2.0, 22.0, C_TEXT_STRONG, km_key_name(tonic, minor))
+    if u_button("km_detect", x + 250.0, y + 0.0, 150.0, 24.0, "Detect from the song", 0.0) { km_detect() }
+    g_text_fit(x + 410.0, y + 5.0, 370.0, 11.0, C_TEXT_DIM, st_get("km_det", ""))
+    bind i = 0.0
+    while i < 12.0 {
+        bind nm = list_get(km_names(), i)
+        if u_tab("km_t" + num_str(i), x + 16.0 + i * 46.0, y + 34.0, 44.0, 24.0, nm, tonic == i, 0.0) { st_set("km_tonic", i) st_set("km_list_key", "") }
+        bind i = i + 1.0
+    }
+    if u_tab("km_maj", x + 580.0, y + 34.0, 80.0, 24.0, "major", minor < 0.5, 0.0) { st_set("km_minor", 0.0) st_set("km_list_key", "") }
+    if u_tab("km_min", x + 664.0, y + 34.0, 80.0, 24.0, "minor", minor > 0.5, 0.0) { st_set("km_minor", 1.0) st_set("km_list_key", "") }
+    # the tracks
+    g_text(x + 16.0, y + 72.0, 12.0, C_TEXT_DIM, "Tracks")
+    g_text(x + 300.0, y + 72.0, 11.0, C_TEXT_DIM, "their own key")
+    g_text(x + 430.0, y + 72.0, 11.0, C_TEXT_DIM, "already in the song's key")
+    g_text(x + 640.0, y + 72.0, 11.0, C_TEXT_DIM, "what happens")
+    bind list = km_list()
+    bind n = len(list) / 9.0
+    bind per = 8.0
+    bind page = st_get("km_page", 0.0)
+    bind maxpage = max(0.0, ceil(n / per) - 1.0)
+    if page > maxpage { bind page = maxpage st_set("km_page", page) }
+    bind r = 0.0
+    while r < per {
+        bind row = page * per + r
+        if row < n {
+            bind b = row * 9.0
+            bind idx = list_get(list, b)
+            bind kind = list_get(list, b + 1.0)
+            bind ry = y + 92.0 + r * 28.0
+            bind on = st_get("km_on:" + num_str(idx), 1.0) > 0.5 && kind < 1.5
+            g_rrect_a(x + 12.0, ry, 776.0, 26.0, 3.0, C_BG_DEEP, sel(r % 2.0 < 0.5, 0.6, 0.3))
+            if kind < 1.5 {
+                if u_check("km_c" + num_str(idx), x + 18.0, ry + 4.0, "", on) { st_set("km_on:" + num_str(idx), sel(on, 0.0, 1.0)) }
+            } else { g_text(x + 22.0, ry + 7.0, 11.0, C_TEXT_DIM, "-") }
+            g_rect(x + 44.0, ry + 4.0, 4.0, 18.0, c_track(idx))
+            g_text_fit(x + 54.0, ry + 6.0, 235.0, 12.0, sel(kind > 1.5, C_TEXT_DIM, C_TEXT), list_get(list, b + 2.0))
+            bind corr = list_get(list, b + 5.0)
+            if corr > 0.01 {
+                bind ownk = km_key_name(list_get(list, b + 3.0), list_get(list, b + 4.0))
+                g_text(x + 300.0, ry + 7.0, 12.0, C_TEXT, ownk)
+            } else { g_text(x + 300.0, ry + 7.0, 12.0, C_TEXT_DIM, "-") }
+            bind pct = list_get(list, b + 6.0)
+            g_rrect(x + 430.0, ry + 8.0, 150.0, 10.0, 3.0, C_BG_PANEL)
+            g_rrect(x + 430.0, ry + 8.0, max(3.0, 150.0 * pct / 100.0), 10.0, 3.0, sel(pct > 97.0, C_GREEN, sel(pct > 80.0, C_YELLOW, C_ORANGE)))
+            g_text(x + 588.0, ry + 7.0, 11.0, C_TEXT, num_str(pct) + "%")
+            g_text_fit(x + 640.0, ry + 7.0, 144.0, 10.0, C_TEXT_DIM, list_get(list, b + 8.0))
+        }
+        bind r = r + 1.0
+    }
+    if maxpage > 0.5 {
+        if u_button("km_prev", x + 300.0, y + 320.0, 30.0, 22.0, "<", 0.0) { st_set("km_page", max(0.0, page - 1.0)) }
+        g_text(x + 342.0, y + 325.0, 11.0, C_TEXT_DIM, "page " + num_str(page + 1.0) + " of " + num_str(maxpage + 1.0))
+        if u_button("km_next", x + 420.0, y + 320.0, 30.0, 22.0, ">", 0.0) { st_set("km_page", min(maxpage, page + 1.0)) }
+    }
+    if n < 0.5 { g_text(x + 16.0, y + 100.0, 12.0, C_TEXT_DIM, "No tracks with notes or audio yet") }
+    # how
+    bind oy = y + 346.0
+    g_text(x + 16.0, oy + 4.0, 12.0, C_TEXT_DIM, "Strength")
+    bind sv = u_hslider("km_str", x + 90.0, oy, 150.0, 20.0, st_get("km_strength", 1.0), 0.0, 1.0, C_GREEN)
+    if u_has(sv) { st_set("km_strength", sv) }
+    g_text(x + 246.0, oy + 4.0, 11.0, C_TEXT_DIM, num_str(round(st_get("km_strength", 1.0) * 100.0)) + "%")
+    g_text(x + 300.0, oy + 4.0, 12.0, C_TEXT_DIM, "Glide")
+    bind gv = u_hslider("km_gl", x + 346.0, oy, 150.0, 20.0, st_get("km_glide", 90.0), 10.0, 400.0, C_BLUE)
+    if u_has(gv) { st_set("km_glide", gv) }
+    g_text(x + 502.0, oy + 4.0, 11.0, C_TEXT_DIM, num_str(round(st_get("km_glide", 90.0))) + " ms")
+    g_text(x + 560.0, oy + 4.0, 12.0, C_TEXT_DIM, "Curve")
+    bind en = ["smooth", "snappy", "lazy"]
+    bind ei = 0.0
+    while ei < 3.0 {
+        if u_tab("km_e" + num_str(ei), x + 610.0 + ei * 58.0, oy - 2.0, 56.0, 24.0, list_get(en, ei), st_get("km_ease", 0.0) == ei, 0.0) { st_set("km_ease", ei) }
+        bind ei = ei + 1.0
+    }
+    # the curve itself: how a tuning move eases from one note to the next
+    bind cx = x + 16.0
+    bind cy = oy + 34.0
+    g_rrect(cx, cy, 120.0, 46.0, 3.0, C_BG_DEEP)
+    bind ez = list_get([[0.0, 1.0], [0.9, 1.0], [0.0, 0.4]], st_get("km_ease", 0.0))
+    bind k = 0.0
+    bind lx = cx
+    bind ly = cy + 40.0
+    while k <= 24.0 {
+        bind u = k / 24.0
+        bind v = 1.0 - u
+        bind yy = 3.0 * v * v * u * list_get(ez, 0) + 3.0 * v * u * u * list_get(ez, 1) + u * u * u
+        bind px = cx + 4.0 + u * 112.0
+        bind py = cy + 40.0 - clampf(yy, 0.0, 1.0) * 34.0
+        if k > 0.5 { g_line(lx, ly, px, py, C_GREEN) }
+        bind lx = px
+        bind ly = py
+        bind k = k + 1.0
+    }
+    g_text_fit(cx + 128.0, cy + 6.0, 170.0, 11.0, C_TEXT_DIM, "tuning eases note to note")
+    if u_check("km_tr", x + 340.0, cy, "Transpose clips that are in another key (by scale degree)", st_get("km_trans", 1.0) > 0.5) { st_set("km_trans", 1.0 - st_get("km_trans", 1.0)) }
+    if u_check("km_sn", x + 340.0, cy + 24.0, "Snap stray notes onto the scale", st_get("km_snap", 1.0) > 0.5) { st_set("km_snap", 1.0 - st_get("km_snap", 1.0)) }
+    g_text(x + 16.0, cy + 58.0, 12.0, C_TEXT_DIM, "Audio")
+    bind mn = ["Automatic", "Move to the key", "Tune to the scale"]
+    bind mi = 0.0
+    while mi < 3.0 {
+        if u_tab("km_m" + num_str(mi), x + 70.0 + mi * 150.0, cy + 54.0, 144.0, 24.0, list_get(mn, mi), st_get("km_mode", 0.0) == mi, 0.0) { st_set("km_mode", mi) }
+        bind mi = mi + 1.0
+    }
+    if u_check("km_rem", x + 540.0, cy + 58.0, "Remember as the song's key", st_get("km_remember", 1.0) > 0.5) { st_set("km_remember", 1.0 - st_get("km_remember", 1.0)) }
+    # the report
+    bind res = str_split(st_get("km_res", ""), "\n")
+    bind ri = 0.0
+    while ri < min(len(res), 4.0) {
+        if str_trim(list_get(res, ri)) != "" { g_text_fit(x + 16.0, cy + 90.0 + ri * 15.0, 760.0, 11.0, C_GREEN, list_get(res, ri)) }
+        bind ri = ri + 1.0
+    }
+    if u_button("km_go", x + 280.0, y + 524.0, 120.0, 28.0, "Apply", C_SEL) { km_apply() }
+    if u_button("km_close", x + 410.0, y + 524.0, 100.0, 28.0, "Close", 0.0) { modal_close() }
+}

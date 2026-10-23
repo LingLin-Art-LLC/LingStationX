@@ -1,0 +1,159 @@
+# ━━━ trackerpdf.ling — File > Export Tracker: tracker modules (MOD, S3M, XM, IT, MPTM) and the tracker pages as a PDF ━━━
+# Modules: every instrument track is sampled (several pitches where the format keymaps instruments, one where it cannot; drum kits per
+# drum), audio tracks are cut into tempo-tagged segments that are triggered on their rows, sustained sounds get loops; see
+# ling-daw/src/tracker_export.rs (daw_trk_export). The PDF: one page per pattern, like printing OpenMPT's pattern view (daw_trk_pdf,
+# tracker_pdf.rs). State keys: tp_*.
+
+# the formats that can be ticked: [state key, label, extension, default]
+fn tp_formats() { return [["tp_f_mod", "MOD", "mod", 0.0], ["tp_f_s3m", "S3M", "s3m", 0.0], ["tp_f_xm", "XM", "xm", 0.0], ["tp_f_it", "IT", "it", 1.0], ["tp_f_mptm", "MPTM", "mptm", 0.0], ["tp_pdf", "PDF", "pdf", 1.0]] }
+fn tp_mod_opts() {
+    bind o = "rpb=" + num_str(list_get([1.0, 2.0, 4.0, 8.0], st_get("tp_rpb", 2.0))) + ";seg=" + num_str(list_get([1.0, 2.0, 4.0, 8.0], st_get("tp_seg", 2.0)))
+    return o + ";roots=" + num_str(list_get([3.0, 6.0, 12.0], st_get("tp_roots", 1.0))) + ";title=" + st_get("tp_title", "")
+}
+
+fn tp_opts() {
+    bind fonts = ["english", "daemon", "chesilin"]
+    bind o = "font=" + list_get(fonts, st_get("tp_font", 0.0)) + ";rpb=" + num_str(list_get([1.0, 2.0, 4.0, 8.0], st_get("tp_rpb", 2.0)))
+    bind o = o + ";rows=" + num_str(list_get([16.0, 32.0, 64.0, 128.0], st_get("tp_rows", 2.0))) + ";hex=" + num_str(st_get("tp_hex", 1.0))
+    bind o = o + ";dark=" + num_str(st_get("tp_dark", 0.0)) + ";landscape=" + num_str(1.0 - st_get("tp_portrait", 0.0)) + ";empty=" + num_str(st_get("tp_empty", 0.0))
+    bind o = o + ";from=" + num_str(max(1.0, st_get("tp_from", 1.0))) + ";to=" + num_str(max(0.0, st_get("tp_to", 0.0))) + ";title=" + st_get("tp_title", "")
+    return o
+}
+
+fn tp_open() {
+    bind pp = daw_project_path()
+    bind nm = daw_project_name()
+    bind base = safe_folder_name(sel(str_len(nm) < 1.0, "Untitled", nm))
+    st_set("tp_dir", sel(pp != "", fs_join(fs_parent(pp), "renders"), fs_join(st_get("default_root", "."), "renders")))
+    st_set("tp_base", base + " tracker")
+    st_set("tp_title", nm)
+    st_set("tp_msg", "")
+    if st_has("tp_rpb") < 0.5 {
+        st_set("tp_rpb", 2.0)
+        st_set("tp_rows", 2.0)
+        st_set("tp_hex", 1.0)
+        st_set("tp_pdf", 1.0)
+    }
+    st_set("tp_from", 1.0)
+    st_set("tp_to", 0.0)
+    modal_open("trkpdf")
+}
+
+fn tp_export() {
+    bind dir = st_get("tp_dir", "")
+    if dir == "" || st_get("tp_base", "") == "" { st_set("tp_msg", "Choose a folder and a name first.") return 0.0 }
+    # the module formats ticked
+    bind fs = tp_formats()
+    bind mods = ""
+    bind i = 0.0
+    while i < 5.0 {
+        bind f = list_get(fs, i)
+        if st_get(list_get(f, 0), list_get(f, 3)) > 0.5 { bind mods = mods + sel(mods == "", "", ",") + list_get(f, 2) }
+        bind i = i + 1.0
+    }
+    bind want_pdf = st_get("tp_pdf", 1.0) > 0.5
+    if mods == "" && !want_pdf { st_set("tp_msg", "Tick at least one format.") return 0.0 }
+    bind wrote = 0.0
+    bind msg = ""
+    if mods != "" {
+        bind r = daw_trk_export(dir, st_get("tp_base", "tracker"), mods, tp_mod_opts())
+        if len(r) < 0.5 { st_set("tp_msg", daw_status()) return 0.0 }
+        bind wrote = wrote + len(r) - 1.0
+        bind msg = list_get(r, len(r) - 1.0)
+    }
+    if want_pdf {
+        bind fd = sel(file_exists("assets/fonts/Daemon.otf"), "assets/fonts", "../assets/fonts")
+        bind files = daw_trk_pdf(dir, st_get("tp_base", "tracker"), tp_opts(), fd, "pdf")
+        bind failed = len(files) < 0.5
+        if !failed { bind failed = str_starts_with(daw_status(), "Tracker pages written, but") }
+        if failed { bind msg = msg + sel(msg == "", "", "\n") + daw_status() }
+        else { bind wrote = wrote + len(files) }
+    }
+    st_set("tp_msg", "Wrote " + num_str(wrote) + " file(s) to " + dir + sel(msg == "", "", "\n" + msg))
+    st_set("status", "Export Tracker: " + num_str(wrote) + " file(s) in " + dir)
+}
+
+fn modal_trkpdf() {
+    win_begin("Export Tracker", 680.0, 640.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    ds_word(x + 16.0, y + 2.0, 11.0, "EXPORT TRACKER", ds_col("func"), true)
+    g_text(x + 200.0, y + 4.0, 12.0, C_TEXT_DIM, "tracker modules with sampled instruments, and the pattern pages")
+    bind lx = x + 16.0
+    bind w = 648.0
+    g_text(lx, y + 40.0, 11.0, C_TEXT_DIM, "Folder")
+    bind dv = u_textfield("tp_dir_f", lx + 50.0, y + 36.0, w - 140.0, 22.0, st_get("tp_dir", ""))
+    if dv != st_get("tp_dir", "") { st_set("tp_dir", dv) }
+    if u_button("tp_browse", lx + w - 82.0, y + 36.0, 82.0, 22.0, "Browse", 0.0) {
+        bind p = dlg_folder("Tracker export folder")
+        if p != "" { st_set("tp_dir", p) }
+    }
+    g_text(lx, y + 68.0, 11.0, C_TEXT_DIM, "Name")
+    bind bv = u_textfield("tp_base_f", lx + 50.0, y + 64.0, 270.0, 22.0, st_get("tp_base", ""))
+    if bv != st_get("tp_base", "") { st_set("tp_base", bv) }
+    g_text(lx + 336.0, y + 68.0, 11.0, C_TEXT_DIM, "Title")
+    bind tv = u_textfield("tp_title_f", lx + 372.0, y + 64.0, w - 372.0, 22.0, st_get("tp_title", ""))
+    if tv != st_get("tp_title", "") { st_set("tp_title", tv) }
+    # the formats
+    ds_word(lx, y + 104.0, 9.0, "FORMATS", ds_col("ink"), false)
+    bind fs = tp_formats()
+    bind tips = ["ProTracker: 31 samples, one per instrument, 8-bit", "ScreamTracker 3: 99 samples, one per instrument", "FastTracker 2: keymapped instruments, 16 samples each", "Impulse Tracker: keymapped instruments, sustain loops (the release plays after the note-off)", "OpenMPT: Impulse Tracker with room for 240 samples", "The tracker pages as a PDF (and HTML)"]
+    bind i = 0.0
+    while i < 6.0 {
+        bind f = list_get(fs, i)
+        bind r = ds_switch("tpfmt" + num_str(i), lx + 90.0 + i * 92.0, y + 102.0, 14.0, list_get(f, 1), st_get(list_get(f, 0), list_get(f, 3)) > 0.5, ds_col("func"), list_get(tips, i))
+        if r >= 0.0 { st_set(list_get(f, 0), r) }
+        bind i = i + 1.0
+    }
+    ds_word(lx, y + 136.0, 9.0, "ROWS / BEAT", ds_col("ink"), false)
+    bind rb = ds_selector("tp_rpbsel", lx + 130.0, y + 134.0, 10.0, ["1", "2", "4", "8"], st_get("tp_rpb", 2.0), ds_col("bind"), "Rows per beat (modules and pages): 4 = sixteenths at speed 6, 8 for finer timing")
+    if rb >= 0.0 { st_set("tp_rpb", rb) }
+    # modules
+    g_rect(lx, y + 164.0, w, 1.0, C_BG_DEEP)
+    ds_word(lx, y + 174.0, 9.0, "MODULES", ds_col("mod"), true)
+    ds_word(lx, y + 202.0, 9.0, "AUDIO SEGMENTS", ds_col("ink"), false)
+    bind sg = ds_selector("tp_segsel", lx + 150.0, y + 200.0, 9.0, ["1 BEAT", "2 BEATS", "1 BAR", "2 BARS"], st_get("tp_seg", 2.0), ds_col("bind"), "Audio tracks are cut into samples this long, each triggered on its own row and named with its tempo, so they stay in time through tempo changes")
+    if sg >= 0.0 { st_set("tp_seg", sg) }
+    ds_word(lx, y + 230.0, 9.0, "SAMPLED PITCHES", ds_col("ink"), false)
+    bind ro = ds_selector("tp_rootsel", lx + 150.0, y + 228.0, 9.0, ["EVERY 3", "EVERY 6", "OCTAVES"], st_get("tp_roots", 1.0), ds_col("bind"), "XM / IT / MPTM: a sample of the instrument every few semitones over the range the track plays (MOD and S3M take one)")
+    if ro >= 0.0 { st_set("tp_roots", ro) }
+    th_wrap(lx, y + 256.0, w, 10.0, C_TEXT_DIM, "Instruments are rendered from the project (dry, with the track level baked in); sustained sounds loop on whole periods of their pitch, drum kits get a sample per drum, audio is cut into tempo-tagged segments. When a format runs out of samples the segments get longer and fewer pitches are sampled; the result says what changed.", 4.0)
+    # the PDF pages
+    g_rect(lx, y + 304.0, w, 1.0, C_BG_DEEP)
+    ds_word(lx, y + 314.0, 9.0, "PDF PAGES", ds_col("mod"), true)
+    ds_word(lx, y + 342.0, 9.0, "FONT", ds_col("ink"), false)
+    bind fo = ds_selector("tp_fsel", lx + 90.0, y + 340.0, 9.0, ["ENGLISH", "DAEMON", "CHESILIN"], st_get("tp_font", 0.0), ds_col("mod"), "Font of the note data (Daemon and Chesilin are the 26-letter fonts)")
+    if fo >= 0.0 { st_set("tp_font", fo) }
+    ds_word(lx + 340.0, y + 342.0, 9.0, "PAGE ROWS", ds_col("ink"), false)
+    bind pr = ds_selector("tp_prsel", lx + 440.0, y + 340.0, 10.0, ["16", "32", "64", "128"], st_get("tp_rows", 2.0), ds_col("bind"), "Rows in one pattern (one page)")
+    if pr >= 0.0 { st_set("tp_rows", pr) }
+    bind tg = [["tp_hex", "HEX ROW NUMBERS", 1.0], ["tp_dark", "DARK PAGE", 0.0], ["tp_portrait", "PORTRAIT", 0.0], ["tp_empty", "KEEP EMPTY CHANNELS", 0.0]]
+    bind gi = 0.0
+    while gi < 4.0 {
+        bind it = list_get(tg, gi)
+        bind on = st_get(list_get(it, 0), list_get(it, 2)) > 0.5
+        bind r2 = ds_switch("tpg" + num_str(gi), lx + (gi % 2.0) * 200.0, y + 374.0 + floor(gi / 2.0) * 24.0, 14.0, list_get(it, 1), on, ds_col("ctl"), list_get(it, 1))
+        if r2 >= 0.0 { st_set(list_get(it, 0), r2) }
+        bind gi = gi + 1.0
+    }
+    g_text(lx + 420.0, y + 378.0, 11.0, C_TEXT_DIM, "Patterns")
+    bind fv = u_dragval("tp_from_d", lx + 480.0, y + 374.0, 60.0, 22.0, st_get("tp_from", 1.0), 1.0, 999.0, 1.0, num_str(st_get("tp_from", 1.0)))
+    if u_has(fv) { st_set("tp_from", round(fv)) }
+    g_text(lx + 548.0, y + 378.0, 11.0, C_TEXT_DIM, "to")
+    bind tv2 = u_dragval("tp_to_d", lx + 568.0, y + 374.0, 60.0, 22.0, st_get("tp_to", 0.0), 0.0, 999.0, 1.0, sel(st_get("tp_to", 0.0) < 0.5, "end", num_str(st_get("tp_to", 0.0))))
+    if u_has(tv2) { st_set("tp_to", round(tv2)) }
+    g_text_fit(lx, y + 428.0, w, 10.0, C_TEXT_DIM, "Cells read  C-5 01 v32 : note, instrument (track, hex), volume 0-64.   |  held   ===  note ends   Smp  audio clip starts")
+    # the result, a line per format (wrapped), as much as fits above the buttons
+    if st_get("tp_msg", "") != "" {
+        bind ml = str_split(st_get("tp_msg", ""), "
+")
+        bind my = y + 452.0
+        bind mi = 0.0
+        while mi < len(ml) {
+            if my < y + 572.0 { bind my = my + th_wrap(lx, my, w, 10.0, ds_col("ctl"), list_get(ml, mi), floor((y + 584.0 - my) / 13.0)) * 13.0 + 2.0 }
+            bind mi = mi + 1.0
+        }
+    }
+    if u_button("tp_go", x + 210.0, y + 592.0, 140.0, 30.0, "Export", C_SEL) { tp_export() }
+    if u_button("tp_close", x + 362.0, y + 592.0, 100.0, 30.0, "Close", 0.0) { modal_close() }
+}

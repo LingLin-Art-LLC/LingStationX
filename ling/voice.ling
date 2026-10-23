@@ -74,6 +74,41 @@ fn voice_time(t, x, y, w) {
     gr_knob(t, kx + 132.0, y + 130.0, 15.0, "glide", "glid", "ctl", "Glide: how slowly the pitch slides between notes")
 }
 
+fn voice_more(t, x, y, w) {
+    bind names = ["voices", "choir", "open", "fry", "drift", "scoop", "ring", "trem", "nasal"]
+    bind labels = ["poly", "choir", "open", "fry", "drft", "scop", "ring", "trem", "nasl"]
+    bind keys = ["call", "call", "asm", "asm", "ctl", "ctl", "func", "ctl", "asm"]
+    bind tips = ["Voices: 1 = one note at a time (mono), turn up to sing chords, up to 8 notes at once", "Choir: three detuned voices through one throat, from solo to a section", "Open quotient: low is a pressed, buzzy voice, high is airy and soft", "Vocal fry: the creak of a low, relaxed voice", "Drift: how much the pitch wanders like a real singer", "Scoop: each note slides up to pitch from below", "Ring: the singer's formant around 3 kHz, carries over a band", "Tremolo: the volume pulses with the vibrato rate", "Nasality: a constant nasal colour"]
+    bind n = len(names)
+    bind per = max(floor((w - 24.0) / 66.0), 1.0)
+    bind rows = floor((n + per - 1.0) / per)
+    bind h = 40.0 + rows * 78.0
+    ds_frame(x, y, w, h, ds_col("call"), "character + voices")
+    bind nv = 1.0 + round(gr_get(t, "voices") * 7.0)
+    g_text(x + w - 110.0, y + 8.0, 11.0, C_TEXT_DIM, "voices: " + num_str(nv))
+    bind k = 0.0
+    while k < n {
+        bind col = k % per
+        bind row = floor(k / per)
+        gr_knob(t, x + 36.0 + col * 66.0, y + 54.0 + row * 78.0, 15.0, list_get(names, k), list_get(labels, k), list_get(keys, k), list_get(tips, k))
+        bind k = k + 1.0
+    }
+    return h
+}
+
+fn voice_arp(t, x, y, w) {
+    bind h = 126.0
+    ds_frame(x, y, w, h, ds_col("ctl"), "arpeggiator")
+    gr_switch(t, x + 16.0, y + 20.0, "arp", "arp", "call", "Arpeggiator: held notes are played one after another, in time with the project tempo")
+    g_text(x + 16.0, y + 54.0, 10.0, C_TEXT_DIM, "order")
+    gr_select(t, x + 64.0, y + 52.0, 14.0, "arp mode", ["up", "down", "u-d", "rand", "played"], "ctl", "Order: up, down, up and down, random, or the order the keys went down")
+    g_text(x + 16.0, y + 90.0, 10.0, C_TEXT_DIM, "rate")
+    gr_select(t, x + 64.0, y + 88.0, 14.0, "arp rate", ["1/4", "1/8", "1/8t", "1/16", "1/16t", "1/32"], "ctl", "Step length as a fraction of a beat (t = triplet)")
+    gr_knob(t, x + w - 130.0, y + 66.0, 15.0, "arp gate", "gate", "ctl", "How much of each step the note sounds: short is staccato, full is legato")
+    gr_knob(t, x + w - 60.0, y + 66.0, 15.0, "arp oct", "oct", "ctl", "Octaves the pattern climbs through: one, two or three")
+    return h
+}
+
 fn voice_help(t, x, y, w) {
     bind h = 150.0
     ds_frame(x, y, w, h, ds_col("bind"), "lyrics")
@@ -115,6 +150,8 @@ fn voice_panel(x, y, w, h) {
         voice_time(t, x0 + colw + 16.0, yy, cw - colw - 16.0)
     }
     bind yy = yy + 214.0
+    bind yy = yy + voice_more(t, x0, yy, cw) + 18.0
+    bind yy = yy + voice_arp(t, x0, yy, cw) + 18.0
     voice_help(t, x0, yy, cw)
     bind yy = yy + 168.0
     ds_frame(x0, yy, cw, 120.0, ds_col("ink"), "play")

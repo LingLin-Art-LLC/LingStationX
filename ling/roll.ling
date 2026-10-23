@@ -47,6 +47,10 @@ fn roll_view(x, y, w, h, show_params) {
             prism_panel(x, y, w, h)
             return 0.0
         }
+        if st0 < daw_track_count() && daw_track_kind(st0) == "sampler" {
+            sampler_panel(x, y, w, h)
+            return 0.0
+        }
     }
     bind tw = sel(st_get("rtab", 0.0) > 0.5, 300.0, 220.0)
     roll_tools(x, y, tw, h)
@@ -86,6 +90,16 @@ fn roll_tools(x, y, w, h) {
     if st_get("focus", "") == "clip_name" && nm != daw_clip_name(t, c) && st_get("cn_owner", "") == cn_key { daw_clip_set_name(t, c, nm) }
     bind is_audio = daw_clip_get(t, c, "audio") > 0.5
     bind ty = y + 60.0
+    # an audio clip opens the vocal editor (vedit.ling): its tools take the rest of the panel
+    if is_audio {
+        ve_tools(t, c, x, ty, w, h - (ty - y))
+        return 0.0
+    }
+    # a Ling Voice part (lyrics on notes) can be sung by an RVC voice model
+    if lyr_is_voice(t) {
+        if u_button("rt_rvc", x + 10.0, y + h - 38.0, w - 20.0, 26.0, "Sing with an RVC voice...", C_SEL) { rvc_open() }
+        if u_hot(x + 10.0, y + h - 38.0, w - 20.0, 26.0) { u_tip("Render this part (its lyrics) and sing it with an RVC voice model on a new audio track") }
+    }
     if !is_audio {
         bind tool = st_get("rtool", 0.0)
         if u_button("rt_draw", x + 10.0, ty, 92.0, 22.0, "Draw", sel(tool == 0.0, C_SEL, 0.0)) { st_set("rtool", 0.0) }
@@ -204,7 +218,7 @@ fn params_panel(x, y, w, h) {
     bind parts = daw_inst_parts(t)
     if len(parts) > 0.0 {
         drum_pads(t, x + 10.0, cy, w - 20.0, col)
-        bind cy = cy + 4.0 * 64.0 + 60.0
+        bind cy = cy + 4.0 * (drum_pad_step() + 2.0) + sel(drum_pads_small(), 44.0, 60.0)
         g_text(x + 10.0, cy, 10.0, C_TEXT_DIM, "PIECE: " + str_upper(list_get(parts, daw_inst_part(t))))
         bind cy = cy + 16.0
     }
@@ -213,6 +227,8 @@ fn params_panel(x, y, w, h) {
         params_grouped(t, x, cy, w, vh, col)
     } else if daw_track_kind(t) == "sf2" {
         params_sf2(t, x, cy, w, col)
+    } else if daw_track_kind(t) == "drums" {
+        params_membrane(t, x, cy, w, vh)
     } else {
         params_flat(t, x, cy, w, vh, col)
     }
@@ -292,9 +308,75 @@ fn params_grouped(t, x, cy, w, vh, col) {
     u_unclip()
 }
 
+# Ling Membrane: the piece's knobs in sections, and the insert effects that belong to this one piece
+fn params_membrane(t, x, cy, w, vh) {
+    bind groups = ["PITCH AND BODY", "STICK", "CHARACTER", "NOISE", "OUTPUT", "PLAYING", "FILTER (THIS PIECE)", "TONE SHAPING", "SPACE", "KIT BUS (WHOLE KIT)"]
+    bind members = [["tune", "decay", "tension", "sweep", "body", "damp", "purity", "shell"], ["hardness", "click", "strike", "tone", "swell", "analog"], ["sub", "snap", "ring", "fold", "vary"], ["wires", "tail", "gate"], ["level", "pan", "drive"], ["human", "veltune", "dynamics"], ["fx filter", "fx cutoff", "fx reso"], ["fx drive", "fx punch", "fx squash", "fx crush", "fx rate"], ["fx echo", "fx time", "fx fb", "fx verb", "fx size", "fx widen"], ["bus duck", "bus room", "bus glue", "bus smash", "bus tape", "bus boom", "bus air"]]
+    bind keys = ["asm", "asm", "lit", "func", "ctl", "mod", "func", "call", "bind", "ctl"]
+    params_sections(t, x, cy, w, vh, groups, members, keys, true)
+}
+
+# what each Ling Membrane knob does (the tooltip)
+fn mem_tip(n) {
+    bind m = ["tune", "Pitch of the piece", "sub", "Sub: a pure sine at the fundamental that follows the pitch drop (808 boom under any kick or tom)", "snap", "Snap: a tonal chirp on the attack (the click of a modern kick, a tight snare)", "ring", "Ring: ring modulation of the head - clang, rimshot, industrial metal", "fold", "Fold: a wavefolder - hard, gritty techno kicks", "vary", "Vary: every hit a little different in length, brightness and level", "bus duck", "Kit bus - duck: the kick pushes the rest of the kit down (pump)", "bus room", "Kit bus - room: one shared room for the whole kit", "bus glue", "Kit bus - glue: gentle bus compression that ties the kit together", "bus smash", "Kit bus - smash: a crushed copy under the dry kit (parallel / New York compression)", "bus tape", "Kit bus - tape: saturation with a softened top", "bus boom", "Kit bus - boom: low shelf at 80 Hz (middle = flat)", "bus air", "Kit bus - air: high shelf above 8 kHz (middle = flat)", "decay", "How long the head rings", "tension", "How far the pitch drops after the hit", "sweep", "How long the pitch drop takes", "body", "Shell and head against the noise part", "damp", "Shell damping: the upper modes die faster", "purity", "0 = membrane modes, 1 = a pure sine (808)", "shell", "Resonance of the shell under the head", "hardness", "Stick hardness: brighter and shorter", "click", "Beater or stick transient", "strike", "Where the stick lands: centre (dark, fundamental) to edge (bright, upper modes)", "tone", "Brightness of the noise and cymbal filters", "swell", "Noise fade-in (brush sweeps)", "analog", "0 = physical model, 1 = drum-machine oscillators", "wires", "Level of the noise part: snare wires, hat sizzle, clap bursts", "tail", "Length of the noise tail against the head", "gate", "Hard gate length (gated reverb, tight metal)", "level", "Output level of this piece", "pan", "Stereo position", "drive", "Saturation of the piece", "human", "Random pitch change per hit (0 = every hit identical)", "veltune", "How much velocity raises the pitch", "dynamics", "Velocity response: low = soft hits stay loud, high = wide range", "fx filter", "Filter mode on this piece: off, low-pass, high-pass, band-pass", "fx cutoff", "Filter cutoff", "fx reso", "Filter resonance", "fx drive", "Saturation insert on this piece", "fx punch", "Transient shaper: below the middle softens the attack, above adds snap", "fx squash", "Compressor with make-up gain", "fx crush", "Bit crusher", "fx rate", "Sample-rate reducer", "fx echo", "Ping-pong echo level", "fx time", "Echo time", "fx fb", "Echo feedback", "fx verb", "Room level", "fx size", "Room size", "fx widen", "Stereo width: 0 = mono, 0.5 = as is, 1 = twice as wide"]
+    bind i = 0.0
+    while i < len(m) {
+        if list_get(m, i) == n { return list_get(m, i + 1.0) }
+        bind i = i + 2.0
+    }
+    return n
+}
+
+# the text under a knob: the filter shows its mode, the rest the number
+fn mem_val(n, v) {
+    if n == "fx filter" { return list_get(["off", "low", "high", "band"], clampf(floor(v * 4.0), 0.0, 3.0)) }
+    if n == "bus boom" { return sel(v >= 0.5, "+", "") + fmt1((v - 0.5) * 18.0) + "dB" }
+    if n == "bus air" { return sel(v >= 0.5, "+", "") + fmt1((v - 0.5) * 16.0) + "dB" }
+    return fmt2(v)
+}
+
+# knobs in titled sections (shared by Ling Synth X and Ling Membrane); `tips` = use the Membrane tooltips and value texts
+fn params_sections(t, x, cy, w, vh, groups, members, keys, tips) {
+    bind total = 4.0
+    bind g = 0.0
+    while g < len(groups) {
+        bind total = total + 20.0 + ceil(len(list_get(members, g)) / 3.0) * 62.0 + 6.0
+        bind g = g + 1.0
+    }
+    bind off = st_get("par_scroll", 0.0)
+    st_set("par_scroll", u_scroll_y("par_sb", x, cy, w - 1.0, vh, total, off))
+    u_clip(x, cy, w - 1.0, vh)
+    bind yy = cy + 8.0 - off
+    bind part = daw_inst_part(t)
+    bind g = 0.0
+    while g < len(groups) {
+        bind names = list_get(members, g)
+        bind rows = ceil(len(names) / 3.0)
+        bind fh = 20.0 + rows * 62.0 + 6.0
+        if yy + fh > cy && yy < cy + vh {
+            ds_frame(x + 10.0, yy + 6.0, w - 24.0, fh - 8.0, ds_col(list_get(keys, g)), str_lower(list_get(groups, g)))
+            bind k = 0.0
+            while k < len(names) {
+                bind nm = list_get(names, k)
+                bind v = inst_param(t, nm)
+                bind nv = ds_knob("pk" + num_str(t) + "_" + num_str(part) + "_" + nm, x + 44.0 + (k % 3.0) * 72.0, yy + 40.0 + floor(k / 3.0) * 62.0, 14.0, ds_abbr(nm), v, ds_col(list_get(keys, g)), mem_val(nm, v), mem_tip(nm))
+                if u_has(nv) {
+                    if st_get("gr_drag", "") != nm { daw_undo_push() st_set("gr_drag", nm) }
+                    daw_inst_set(t, nm, nv)
+                }
+                bind k = k + 1.0
+            }
+        }
+        bind yy = yy + fh
+        bind g = g + 1.0
+    }
+    if !u_down() { st_set("gr_drag", "") }
+    u_unclip()
+}
+
 # at most four letters for a knob label (the full name is the tooltip)
 fn ds_abbr(name) {
-    bind m = ["filt env", "fenv", "key track", "ktrk", "vel cut", "vcut", "filt mode", "mode", "odd/even", "o-e", "inharm", "inhm", "fm ratio", "frat", "fm index", "fidx", "fm env", "fmen", "str decay", "sdec", "str bright", "sbrt", "str pos", "spos", "click", "clik", "attack", "att", "decay", "dec", "sustain", "sus", "release", "rel", "fenv attack", "fatt", "fenv decay", "fdec", "fenv sustain", "fsus", "pitch env", "penv", "pitch time", "ptim", "breath", "brth", "formant", "form", "vowel", "vowl", "lfo rate", "lrat", "lfo cut", "lcut", "lfo pitch", "lptc", "lfo amp", "lamp", "vib delay", "vdly", "partials", "part", "rolloff", "roll", "string", "strg", "detune", "detn", "noise", "nois", "cutoff", "cut", "reso", "res", "pulse", "puls"]
+    bind m = ["strike", "strk", "bus duck", "duck", "bus room", "room", "bus glue", "glue", "bus smash", "smsh", "bus tape", "tape", "bus boom", "boom", "bus air", "air", "wires", "wire", "human", "hmn", "veltune", "vtun", "dynamics", "dyn", "tension", "tens", "hardness", "hard", "purity", "pure", "analog", "anlg", "level", "lvl", "fx filter", "mode", "fx cutoff", "cut", "fx reso", "res", "fx drive", "drv", "fx crush", "bits", "fx rate", "rate", "fx punch", "pnch", "fx squash", "sqsh", "fx echo", "echo", "fx time", "time", "fx fb", "fb", "fx verb", "room", "fx size", "size", "fx widen", "wide", "filt env", "fenv", "key track", "ktrk", "vel cut", "vcut", "filt mode", "mode", "odd/even", "o-e", "inharm", "inhm", "fm ratio", "frat", "fm index", "fidx", "fm env", "fmen", "str decay", "sdec", "str bright", "sbrt", "str pos", "spos", "click", "clik", "attack", "att", "decay", "dec", "sustain", "sus", "release", "rel", "fenv attack", "fatt", "fenv decay", "fdec", "fenv sustain", "fsus", "pitch env", "penv", "pitch time", "ptim", "breath", "brth", "formant", "form", "vowel", "vowl", "lfo rate", "lrat", "lfo cut", "lcut", "lfo pitch", "lptc", "lfo amp", "lamp", "vib delay", "vdly", "partials", "part", "rolloff", "roll", "string", "strg", "detune", "detn", "noise", "nois", "cutoff", "cut", "reso", "res", "pulse", "puls"]
     bind i = 0.0
     while i < len(m) {
         if list_get(m, i) == name { return list_get(m, i + 1.0) }
@@ -331,6 +413,10 @@ fn params_sf2(t, x, cy, w, col) {
 }
 
 # 4x4 pad grid of the physically-modelled kit (MIDI keys 36..51)
+# on a short window (768 px high) the 16 pads shrink to slim bars so the piece's knobs get the room
+fn drum_pads_small() { return get_height() < 900.0 }
+fn drum_pad_step() { return sel(drum_pads_small(), 32.0, 62.0) }
+
 fn drum_pads(t, x, y, w, col) {
     bind names = ["Kick", "Rim", "Snare", "Clap", "Snare 2", "Tom L", "Hat C", "Tom M", "Hat P", "Tom H", "Hat O", "Tom 2", "Tom 3", "Crash", "Tom 4", "Ride"]
     bind piece = [0.0, 1.0, 1.0, 7.0, 1.0, 2.0, 3.0, 2.0, 3.0, 2.0, 4.0, 2.0, 2.0, 5.0, 2.0, 6.0]
@@ -353,17 +439,23 @@ fn drum_pads(t, x, y, w, col) {
     bind y = y + 24.0
     bind i = 0.0
     while i < 16.0 {
+        bind ph = sel(drum_pads_small(), 26.0, 56.0)
         bind px = x + (i % 4.0) * 60.0
-        bind py = y + 14.0 + floor(i / 4.0) * 62.0
+        bind py = y + 14.0 + floor(i / 4.0) * drum_pad_step()
         bind pc = list_get(piece, i)
         bind is_sel = pc == cur
-        bind hot = u_hot(px, py, 56.0, 56.0)
+        bind hot = u_hot(px, py, 56.0, ph)
         bind bg = sel(is_sel, 7371898.0, 2106400.0)
         if hot { bind bg = c_tint(bg, 1.25) }
-        g_rrect(px, py, 56.0, 56.0, 6.0, bg)
-        g_rframe(px, py, 56.0, 56.0, 6.0, 5263470.0)
-        g_text_c(px + 28.0, py + 20.0, 11.0, 15132390.0, list_get(names, i))
-        g_text_c(px + 28.0, py + 36.0, 9.0, C_TEXT_DIM, num_str(36.0 + i))
+        g_rrect(px, py, 56.0, ph, 6.0, bg)
+        g_rframe(px, py, 56.0, ph, 6.0, 5263470.0)
+        if drum_pads_small() {
+            g_text_c(px + 28.0, py + 7.0, 11.0, 15132390.0, list_get(names, i))
+            if hot { u_tip(list_get(names, i) + " (key " + num_str(36.0 + i) + ")") }
+        } else {
+            g_text_c(px + 28.0, py + 20.0, 11.0, 15132390.0, list_get(names, i))
+            g_text_c(px + 28.0, py + 36.0, 9.0, C_TEXT_DIM, num_str(36.0 + i))
+        }
         if hot && u_pressed() {
             daw_inst_select_part(t, pc)
             daw_live(t, 36.0 + i, 0.9, 1.0)
@@ -405,11 +497,13 @@ fn roll_canvas(x, y, w, h) {
     bind c = list_get(tc, 1)
     g_rect(x, y, w, h, C_ROLL_BG)
     if c < 0.0 {
-        g_text_c(x + w * 0.5, y + h * 0.4, 13.0, C_TEXT_DIM, "Double-click a MIDI clip in the Arranger to edit its notes")
+        u_clip(x, y, w, h)
+        g_text_c(x + w * 0.5, y + h * 0.4, 13.0, C_TEXT_DIM, sel(w < 420.0, "Double-click a MIDI clip", "Double-click a MIDI clip in the Arranger to edit its notes"))
+        u_unclip()
         return 0.0
     }
     if daw_clip_get(t, c, "audio") > 0.5 {
-        roll_audio_view(t, c, x, y, w, h)
+        ve_view(t, c, x, y, w, h)
         return 0.0
     }
     bind key_w = 56.0
@@ -601,9 +695,10 @@ fn roll_canvas(x, y, w, h) {
             bind a = clampf(v * 200.0 + 30.0, 40.0, 230.0) / 255.0
             bind issel = roll_sel_flag(i)
             bind beyond = daw_clip_get(t, c, "loop") > 0.5 && ns >= daw_clip_get(t, c, "loop")
-            g_rect_a(nx, ny + 1.0, nw, kh - 1.0, col, sel(beyond, 0.25, max(0.55, a)))
-            g_frame(nx, ny + 1.0, nw, kh - 1.0, sel(issel, 15132415.0, c_tint(col, 0.6)))
-            if issel { g_frame(nx + 1.0, ny + 2.0, nw - 2.0, kh - 3.0, 15132415.0) }
+            g_rect_a(nx, ny + 1.0, nw, kh - 1.0, col, sel(beyond, 0.18, max(0.38, a * 0.7)))
+            if issel && nw > 4.0 && kh > 5.0 { ds_cross(nx, ny + 1.0, nw, kh - 1.0, 16777215.0, 3.0, 0.35) }
+            g_frame(nx, ny + 1.0, nw, kh - 1.0, sel(issel, 15132415.0, col))
+            if issel && nw > 9.0 && kh > 7.0 { ds_brackets(nx - 1.0, ny, nw + 2.0, kh + 1.0, 4.0, 15132415.0) }
             if role > 2.5 { g_frame(nx - 1.0, ny, nw + 2.0, kh + 1.0, th_role_color(role)) }
             if is_voice && i < len(lyrs) { lyr_note_label(nx, ny + 1.0, nw, kh - 1.0, list_get(lyrs, i), issel) }
             if u_hot(nx, ny + 1.0, nw, kh - 1.0) {
@@ -1067,22 +1162,6 @@ fn roll_lane_set(t, c, ln, field, v, all_sel) {
             bind i = i + 1.0
         }
     } else { daw_note_set(t, c, ln, field, v) }
-}
-
-fn roll_audio_view(t, c, x, y, w, h) {
-    g_text(x + 16.0, y + 16.0, 14.0, C_TEXT_STRONG, daw_clip_name(t, c))
-    bind pk = daw_clip_peaks(t, c, 1024.0)
-    bind px = x + 16.0
-    bind pw = w - 32.0
-    bind mid = y + h * 0.5
-    bind amp = h * 0.3
-    bind i = 0.0
-    while i < pw {
-        bind idx = floor(i / pw * 1024.0)
-        bind hgt = list_get(pk, idx) * amp
-        g_rect(px + i, mid - hgt, 1.0, max(1.0, hgt * 2.0), c_track(t))
-        bind i = i + 1.0
-    }
 }
 
 # ── selection ops used by the edit menu ─────────────────────────────────────

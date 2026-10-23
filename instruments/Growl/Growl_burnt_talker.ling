@@ -1,0 +1,13 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+name = "burnt talker"
+type = growl
+table=0.667 pos=0.635 detn=0.301 stack=0.000 b_wave=0.000 b_rat=0.143 b_fm=0.000
+b_lvl=0.000 sub=0.506 nois=0.000 ftype=0.000 cut=0.558 res=0.491 vow=0.500 drv=0.371
+shaper=0.500 amp_a=0.020 amp_d=0.400 amp_s=1.000 amp_r=0.200 env_a=0.010 env_d=0.350
+env_s=0.000 env_r=0.200 glid=0.241 wide=0.188 dely=0.000 verb=0.180 out=0.800
+tempo=0.571 bend=0.500 whl=0.000 hold=0.000 l1_len=0.200 l1_int=0.500 l1_loop=1.000
+l1_trig=0.000 l2_len=0.200 l2_int=0.500 l2_loop=1.000 l2_trig=0.000 l3_len=0.200
+l3_int=0.500 l3_loop=1.000 l3_trig=0.000 l4_len=0.200 l4_int=0.500 l4_loop=1.000
+l4_trig=0.000 m_whlc=0.750 talk=0.837 t_glid=0.126 t_res=0.379 t_sh=0.492 t_s0=1.000
+t_s2=0.500 t_s3=0.500 t_s5=0.000 t_s6=1.000 t_s8=1.000 t_s10=0.250 t_s11=0.250
+t_s12=0.250 t_s13=0.750 t_s14=0.000

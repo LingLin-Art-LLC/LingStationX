@@ -1,0 +1,5 @@
+// Launcher probe: exits 0 only if this `ling` build has the language-model builtins (cargo build --release --features llm).
+// llm_load with an empty path just returns -1 when the builtin exists; a build without it stops with "unknown function".
+bind start = do {
+    llm_load("", "", 0.0 - 1.0)
+}

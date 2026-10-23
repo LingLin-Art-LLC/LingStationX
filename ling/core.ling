@@ -168,27 +168,40 @@ fn fmt1(v) { return num_str(round(v * 10.0) / 10.0) }
 fn fmt2(v) { return num_str(round(v * 100.0) / 100.0) }
 
 # ── text ─────────────────────────────────────────────────────────────────────
-fn g_text(x, y, size, c, s) { px_text(st_get("font", 0.0), x, y, size, c, s) }
-fn g_text_w(size, s) { return font_width(st_get("font", 0.0), size, s) }
+# the text size setting (View > Text size, the A- / A+ buttons, Ctrl+Shift+= / Ctrl+Shift+- / Ctrl+0): every text drawn through these
+# helpers is scaled by it, grown around its own middle so it stays centred where the layout put it
+fn text_k() { return st_get("font_scale", 1.0) }
+fn text_size_set(k) {
+    bind v = clampf(round(k * 20.0) / 20.0, 0.7, 1.6)
+    st_set("font_scale", v)
+    st_set("status", "Text size " + num_str(round(v * 100.0)) + " %  (Ctrl+Shift+= / Ctrl+Shift+-, Ctrl+0 resets)")
+    settings_save()
+}
+fn g_text(x, y, size, c, s) {
+    bind k = text_k()
+    px_text(st_get("font", 0.0), x, y - size * (k - 1.0) * 0.5, size * k, c, s)
+}
+fn g_text_w(size, s) { return font_width(st_get("font", 0.0), size * text_k(), s) }
 fn g_text_c(cx, y, size, c, s) { g_text(cx - g_text_w(size, s) * 0.5, y, size, c, s) }
 fn g_text_r(rx, y, size, c, s) { g_text(rx - g_text_w(size, s), y, size, c, s) }
 fn g_text_fit(x, y, maxw, size, c, s) {
-    g_text(x, y, size, c, px_fit(st_get("font", 0.0), size, maxw, s))
+    g_text(x, y, size, c, px_fit(st_get("font", 0.0), size * text_k(), maxw, s))
 }
 # word-wrapped text within maxw (a word longer than a line is shortened to
 # fit); returns the height used
 fn g_text_wrap(x, y, maxw, size, c, s) {
     bind f = st_get("font", 0.0)
+    bind k = text_k()
     bind words = str_split(s, " ")
     bind line = ""
     bind ly = y
-    bind lh = size + 4.0
+    bind lh = size * k + 4.0
     bind i = 0.0
     while i < len(words) {
         bind wd = list_get(words, i)
         bind trial = sel(line == "", wd, line + " " + wd)
-        if line != "" && font_width(f, size, trial) > maxw {
-            g_text(x, ly, size, c, px_fit(f, size, maxw, line))
+        if line != "" && font_width(f, size * k, trial) > maxw {
+            g_text(x, ly, size, c, px_fit(f, size * k, maxw, line))
             bind ly = ly + lh
             bind line = wd
         } else {
@@ -197,7 +210,7 @@ fn g_text_wrap(x, y, maxw, size, c, s) {
         bind i = i + 1.0
     }
     if line != "" {
-        g_text(x, ly, size, c, px_fit(f, size, maxw, line))
+        g_text(x, ly, size, c, px_fit(f, size * k, maxw, line))
         bind ly = ly + lh
     }
     return ly - y
@@ -235,14 +248,50 @@ fn u_button(id, x, y, w, h, label, fill) {
     bind hot = u_hot(x, y, w, h)
     bind act = u_active() == id
     if hot && u_pressed() { u_set_active(id) }
-    bind bg = C_BTN
-    if fill > 0.5 { bind bg = fill }
-    if hot { bind bg = c_tint(bg, 1.15) }
-    if act && hot { bind bg = c_tint(bg, 0.85) }
-    g_rrect(x, y, w, h, 3.0, bg)
+    # a primary button (a fill colour was asked for) uses the blue key, a red-ish fill the red key, the rest the grey of structure
+    bind col = ds_col("ink")
+    if fill > 0.5 { bind col = sel(c_r(fill) > c_b(fill) + 30.0, ds_col("asm"), ds_col("call")) }
+    px_rect(x, y, w, h, c_mix(C_BG_PANEL, 0.0, 0.35))
+    if fill > 0.5 { ds_hatch(x + 1.0, y + 1.0, w - 2.0, h - 2.0, col, 45.0, 5.0, 0.22) }
+    if hot { ds_hatch(x + 1.0, y + 1.0, w - 2.0, h - 2.0, col, 45.0, 4.0, 0.3) }
+    if act && hot { px_rect(x, y, w, h, col, 0.25) }
+    px_outline(x, y, w, h, col, sel(hot || fill > 0.5, 0.95, 0.6))
+    if hot || fill > 0.5 { ds_brackets(x, y, w, h, min(5.0, h * 0.3), col) }
     g_text_c(x + w * 0.5, y + (h - 12.0) * 0.5 - 1.0, 12.0, C_TEXT_STRONG, label)
     if hot { st_set("cursor_hand", 1.0) }
     return act && hot && u_released()
+}
+
+# ── small screens (1024x768) ──────────────────────────────────────────────────
+# A view narrower than 780 px (a 1024 px window leaves the editors about 600) swaps its text buttons for icon buttons with a tooltip.
+fn compact_w(w) { return w < 780.0 }
+
+# width a button takes: its text width in the roomy layout, a square icon button when compact
+fn xb_w(wide, compact) { return sel(compact, 28.0, wide) }
+
+# text button, or an icon button with the label as its tooltip when compact; returns clicked
+fn u_xbtn(id, x, y, wide, h, label, icon, compact, col) {
+    if compact {
+        bind hit = u_icon_button(id, x, y, 28.0, h, icon, 13.0, sel(col == 0.0, C_TEXT, C_TEXT_STRONG), col != 0.0)
+        if u_hot(x, y, 28.0, h) { u_tip(label) }
+        return hit
+    }
+    # the text before a colon is the label; the whole line is the tooltip
+    bind short = list_get(str_split(label, ":"), 0)
+    if short != label && u_hot(x, y, wide, h) { u_tip(label) }
+    return u_button(id, x, y, wide, h, short, col)
+}
+
+# check box, or a toggle icon with the label as its tooltip when compact
+fn u_xcheck(id, x, y, label, icon, on, compact) {
+    if compact {
+        bind hit = u_icon_button(id, x, y - 3.0, 28.0, 22.0, icon, 13.0, sel(on, C_TEXT_STRONG, C_TEXT_DIM), on)
+        if u_hot(x, y - 3.0, 28.0, 22.0) { u_tip(label) }
+        return hit
+    }
+    bind short = list_get(str_split(label, ":"), 0)
+    if short != label && u_hot(x, y, 20.0 + g_text_w(12.0, short), 16.0) { u_tip(label) }
+    return u_check(id, x, y, short, on)
 }
 
 # button with a vector icon instead of text; on = toggled look
@@ -264,12 +313,12 @@ fn u_chip(id, x, y, w, h, label, on, col) {
     bind hot = u_hot(x, y, w, h)
     bind act = u_active() == id
     if hot && u_pressed() { u_set_active(id) }
-    bind bg = c_mix(C_BG_PANEL, col, 0.22)
-    if on { bind bg = c_mix(C_BG_PANEL, col, 0.85) }
-    if hot { bind bg = c_tint(bg, 1.2) }
-    g_rrect(x, y, w, h, 3.0, bg)
+    px_rect(x, y, w, h, c_mix(C_BG_PANEL, 0.0, 0.3))
+    if on { ds_cross(x + 1.0, y + 1.0, w - 2.0, h - 2.0, col, 3.0, 0.55) }
+    else if hot { ds_hatch(x + 1.0, y + 1.0, w - 2.0, h - 2.0, col, 45.0, 4.0, 0.3) }
+    px_outline(x, y, w, h, col, sel(on || hot, 0.95, 0.55))
     bind tc = C_TEXT
-    if on { bind tc = C_BG_DEEP }
+    if on { bind tc = 16777215.0 }
     g_text_c(x + w * 0.5, y + (h - 11.0) * 0.5 - 1.0, 11.0, tc, label)
     return act && hot && u_released()
 }
@@ -279,13 +328,10 @@ fn u_check(id, x, y, label, on) {
     bind hot = u_hot(x, y, w, 16.0)
     bind act = u_active() == id
     if hot && u_pressed() { u_set_active(id) }
-    g_rrect(x, y + 1.0, 14.0, 14.0, 2.0, sel(hot, C_BTN_HOV, C_BTN))
-    if on {
-        g_line(x + 3.0, y + 8.0, x + 6.0, y + 11.0, C_TEXT_STRONG)
-        g_line(x + 6.0, y + 11.0, x + 11.0, y + 4.0, C_TEXT_STRONG)
-        g_line(x + 3.0, y + 9.0, x + 6.0, y + 12.0, C_TEXT_STRONG)
-        g_line(x + 6.0, y + 12.0, x + 11.0, y + 5.0, C_TEXT_STRONG)
-    }
+    bind col = sel(on, ds_col("ctl"), ds_col("ink"))
+    px_outline(x, y + 1.0, 14.0, 14.0, col, sel(on || hot, 0.95, 0.6))
+    ds_brackets(x, y + 1.0, 14.0, 14.0, 4.0, col)
+    if on { ds_cross(x + 2.0, y + 3.0, 10.0, 10.0, col, 3.0, 0.75) }
     g_text(x + 20.0, y + 1.0, 12.0, C_TEXT, label)
     return act && hot && u_released()
 }
@@ -295,14 +341,18 @@ fn u_tab(id, x, y, w, h, label, on, col) {
     bind hot = u_hot(x, y, w, h)
     bind act = u_active() == id
     if hot && u_pressed() { u_set_active(id) }
-    bind bg = C_BG_PANEL
-    if on { bind bg = C_SEL }
-    if hot && !on { bind bg = C_BTN }
-    g_rrect(x, y, w, h, 3.0, bg)
+    bind kc = sel(col > 0.5, col, ds_col("call"))
+    if on {
+        px_rect(x, y, w, h, c_mix(C_BG_PANEL, 0.0, 0.3))
+        ds_hatch(x + 1.0, y + 1.0, w - 2.0, h - 2.0, kc, 45.0, 5.0, 0.2)
+        px_outline(x, y, w, h, kc, 0.9)
+        ds_brackets(x, y, w, h, 5.0, kc)
+    } else if hot {
+        px_outline(x, y, w, h, ds_col("ink"), 0.7)
+    }
     bind tc = C_TEXT
     if on { bind tc = C_TEXT_STRONG }
     g_text_c(x + w * 0.5, y + (h - 12.0) * 0.5 - 1.0, 12.0, tc, label)
-    if on && col > 0.5 { g_rect(x + 4.0, y + h - 2.0, w - 8.0, 2.0, col) }
     return act && hot && u_released()
 }
 
@@ -597,19 +647,26 @@ fn ul_theme() {
     ui_theme(0.0, 92.0, 128.0,  59.0, 170.0, 235.0,  60.0, 60.0, 60.0,  255.0, 90.0, 64.0,  205.0, 208.0, 216.0,  27.0, 27.0, 27.0)
 }
 # slider -> new value, or -999 when unchanged / gated
+# (drawn by LingStationX itself, not the runtime's ui_slider: the LingOS runtime has no ui_slider, and it looks the same everywhere)
 fn ul_slider(x, y, w, v, lo, hi, col) {
-    bind nv = ui_slider(x, y, w, v, lo, hi, c_r(col), c_g(col), c_b(col))
+    bind nv = u_hslider("uls" + num_str(round(x)) + "_" + num_str(round(y)), x, y, w, 16.0, v, lo, hi, col)
     if st_get("blk", 0.0) > 0.5 { return 0.0 - 999.0 }
-    if abs(nv - v) > 0.000001 { return nv }
+    if nv > 0.0 - 900.0 && abs(nv - v) > 0.000001 { return nv }
     return 0.0 - 999.0
 }
 # checkbox / toggle -> new state (0/1) or -1 when unchanged / gated
+# (drawn here too: the LingOS runtime has no ui_checkbox)
 fn ul_check(x, y, size, on) {
-    bind nv = ui_checkbox(x, y, size, sel(on, 1.0, 0.0))
+    bind id = "ulc" + num_str(round(x)) + "_" + num_str(round(y))
+    bind hot = u_hot(x, y, size, size)
+    if hot && u_pressed() { u_set_active(id) }
+    bind clicked = u_active() == id && hot && u_released()
+    bind col = sel(on, ds_col("ctl"), ds_col("ink"))
+    px_outline(x, y, size, size, col, sel(on || hot, 0.95, 0.6))
+    ds_brackets(x, y, size, size, 4.0, col)
+    if on { ds_cross(x + 2.0, y + 2.0, size - 4.0, size - 4.0, col, 3.0, 0.75) }
     if st_get("blk", 0.0) > 0.5 { return 0.0 - 1.0 }
-    bind b = 0.0
-    if nv { bind b = 1.0 }
-    if (b > 0.5) != on { return b }
+    if clicked { return sel(on, 0.0, 1.0) }
     return 0.0 - 1.0
 }
 fn ul_toggle(x, y, w, h, on) {

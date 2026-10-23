@@ -6,3 +6,16 @@ settings.txt
 __pycache__/
 assets/models/
 projects/
+
+renders/
+*.log
+autosave*.json
+recover.txt
+lingstation_crash.log
+dist/
+
+# the installed copies of the app and its launcher are not source
+bin/
+
+# your own license file (Help > Register), not part of the app
+license.lsxlicense

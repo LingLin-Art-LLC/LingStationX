@@ -13,10 +13,10 @@ fn menu_color(i) {
 
 fn menu_def(m) {
     if m == 0.0 {
-        return ["New Project|file.new|Ctrl+N|file", "New From Template >|sub:templates||layers", "Open Project...|file.open|Ctrl+O|folder", "Open Recent >|sub:recent||refresh", "Rename Project...|file.rename||edit", "Save Project|file.save|Ctrl+S|save", "Save Project As...|file.save_as|Ctrl+Shift+S|save", "Save New Version|file.save_version||save", "-", "Import Audio...|file.import_audio|Ctrl+I|folder", "Import MIDI / FL Studio...|file.import_midi||folder", "Export MIDI...|file.export_midi||save", "-", "Render Audio...|file.render|Ctrl+E|rec", "-", "Settings...|file.settings|Ctrl+P|gear", "Quit|file.quit||x"]
+        return ["New Project|file.new|Ctrl+N|file", "New From Template >|sub:templates||layers", "New AI Track...|file.new_ai||layers", "Open Project...|file.open|Ctrl+O|folder", "Open Recent >|sub:recent||refresh", "Rename Project...|file.rename||edit", "Save Project|file.save|Ctrl+S|save", "Save Project As...|file.save_as|Ctrl+Shift+S|save", "Save New Version|file.save_version||save", "Save to Cloud...|file.cloud||save", "-", "Import Audio...|file.import_audio|Ctrl+I|folder", "Import MIDI / FL Studio / Tracker...|file.import_midi||folder", "Export MIDI...|file.export_midi||save", "-", "Render Audio...|file.render|Ctrl+E|rec", "Transcribe Vocals (SRT)...|file.transcribe||rec", "Export Karaoke...|file.export_karaoke||rec", "Export Sheet Music...|file.export_sheet||save", "Export For MuseScore (.mxl)...|file.export_musescore||save", "Export Tracker (MOD / S3M / XM / IT / MPTM / PDF)...|file.export_tracker||save", "-", "Settings...|file.settings|Ctrl+P|gear", "Quit|file.quit||x"]
     }
     if m == 1.0 {
-        return ["Undo|edit.undo|Ctrl+Z|undo", "Redo|edit.redo|Ctrl+Y|redo", "-", "Cut|edit.cut|Ctrl+X|slice", "Copy|edit.copy|Ctrl+C|copy", "Paste|edit.paste|Ctrl+V|layers", "Delete|edit.delete|Del|trash", "Select All|edit.select_all|Ctrl+A|select", "-", "Auto Slice To Performance >|sub:autoslice||slice", "-", "Duplicate Track|track.dup|Ctrl+D|copy"]
+        return ["Undo|edit.undo|Ctrl+Z|undo", "Redo|edit.redo|Ctrl+Y|redo", "-", "Cut|edit.cut|Ctrl+X|slice", "Copy|edit.copy|Ctrl+C|copy", "Paste|edit.paste|Ctrl+V|layers", "Delete|edit.delete|Del|trash", "Select All|edit.select_all|Ctrl+A|select", "-", "Auto Slice To Performance >|sub:autoslice||slice", "Match Tracks To Song Key...|key.open||refresh", "Sidechain Duck...|duck.open||refresh", "Glue Clips Into Phrases...|arr.glue||layers", "Edit Vocal (selected audio clip)|vox.tuner||rec", "Generate Vocal Track...|vocal.gen||rec", "Voice Skin (RVC)...|rvc.open||rec", "Scripts...|scripts.open||edit", "AI Mix & Master...|mix.open||rec", "-", "Duplicate Track|track.dup|Ctrl+D|copy"]
     }
     if m == 2.0 {
         return ["Sidebar|view.sidebar||folder", "Mixer|view.mixer||layers", "Transport|view.transport||play", "Project Info|view.info||info", "Metadata...|view.metadata||edit"]
@@ -24,7 +24,7 @@ fn menu_def(m) {
     if m == 3.0 {
         return ["Play / Pause|transport.play|Space|play", "Stop|transport.stop|Home|stop", "Record|transport.rec|R|rec", "Loop|transport.loop|Ctrl+L|loop"]
     }
-    return ["About LingStationX|help.about||info", "Shortcuts|help.shortcuts||bars", "Help|help.help|F1|help"]
+    return ["About LingStationX|help.about||info", "Register LingStationX...|help.register||info", "Shortcuts|help.shortcuts||bars", "Help|help.help|F1|help"]
 }
 
 fn menu_sub_def(name) {
@@ -103,7 +103,7 @@ fn menu_bar() {
     # status text (the original shows it in the toolbar row; a slim right-aligned readout here)
     bind p = daw_project_name()
     if daw_dirty() > 0.5 { bind p = p + " *" }
-    g_text_r(W - 10.0, 5.0, 12.0, C_TEXT_DIM, "LingStation  -  " + p)
+    g_text_r(W - 10.0, 5.0, 12.0, C_TEXT_DIM, "LingStation  -  " + p + "   |   " + reg_label())
     if st_get("piano_kbd", 0.0) > 0.5 {
         g_rrect(W - 380.0, 3.0, 96.0, 18.0, 3.0, C_GREEN)
         g_text_c(W - 332.0, 6.0, 11.0, C_BG_DEEP, "KEYS = PIANO")
@@ -246,16 +246,24 @@ fn view_tabs() {
     bind x = x + 10.0
     g_text(x, y + 8.0, 12.0, C_TEXT_DIM, "Editor")
     bind x = x + 48.0
-    bind names = ["Arranger", "Parameters", "Piano Roll", "Node Editor", "Performance"]
-    bind cols = [C_RED, C_ORANGE, C_YELLOW, C_GREEN, C_BLUE]
+    bind names = ["Arranger", "Parameters", "Piano Roll", "Node Editor", "Tracker", "Performance", "Sheet"]
+    bind cols = [C_RED, C_ORANGE, C_YELLOW, C_GREEN, C_INDIGO, C_BLUE, C_VIOLET]
     bind i = 0.0
-    while i < 5.0 {
+    while i < 7.0 {
         bind n = list_get(names, i)
         bind w = g_text_w(12.0, n) + 22.0
-        if u_hot(x, y + 3.0, w, 22.0) { u_tip(n + " (" + list_get(["F5", "F6", "F7", "F8", "F11"], i) + ")") }
+        if u_hot(x, y + 3.0, w, 22.0) { u_tip(n + " (" + list_get(["F5", "F6", "F7", "F8", "F4", "F11", "F3"], i) + ")") }
         if u_tab("etab" + num_str(i), x, y + 3.0, w, 22.0, n, st_get("tab", 0.0) == i, list_get(cols, i)) { st_set("tab", i) }
         bind x = x + w + 3.0
         bind i = i + 1.0
+    }
+    # text size, at the right end: A- / the size (click = 100 %) / A+
+    bind tx = W - 132.0
+    if tx > x + 8.0 {
+        if u_hot(tx, y + 3.0, 128.0, 22.0) { u_tip("Text size (Ctrl+Shift+= bigger, Ctrl+Shift+- smaller, Ctrl+0 back to 100 %)") }
+        if u_button("txt_minus", tx, y + 3.0, 30.0, 22.0, "A-", 0.0) { text_size_set(text_k() - 0.1) }
+        if u_button("txt_reset", tx + 33.0, y + 3.0, 60.0, 22.0, num_str(round(text_k() * 100.0)) + "%", 0.0) { text_size_set(1.0) }
+        if u_button("txt_plus", tx + 96.0, y + 3.0, 30.0, 22.0, "A+", 0.0) { text_size_set(text_k() + 0.1) }
     }
 }
 

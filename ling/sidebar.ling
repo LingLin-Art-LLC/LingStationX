@@ -18,6 +18,7 @@ fn is_audio_ext(e) {
 }
 fn is_midi_ext(e) {
     if e == "mid" || e == "midi" || e == "flp" { return true }
+    if e == "mod" || e == "xm" || e == "s3m" || e == "it" || e == "mptm" || e == "mdl" { return true }
     return false
 }
 

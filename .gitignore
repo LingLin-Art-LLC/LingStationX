@@ -1,0 +1,29 @@
+screenshots/
+cache/
+recordings/
+settings.txt
+*.pyc
+__pycache__/
+assets/models/
+projects/
+
+renders/
+*.log
+autosave*.json
+recover.txt
+dist/
+.ling-build/
+
+# voice models are large and personal
+models/rvc/*.pth
+models/rvc/*.index
+models/rvc/*/
+
+# local app builds (run.bat copies ling.exe here); published builds come from the release workflow
+bin/
+
+# your own license file (Help > Register), not part of the app
+license.lsxlicense
+
+autosave_untitled.json
+recover.txt

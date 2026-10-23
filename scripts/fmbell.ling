@@ -1,0 +1,12 @@
+# fmbell.ling - an instrument written in LingDSP: a two-operator FM bell. New track from Scripts > "New track".
+# freq, vel, gate and t come from the note being played; the knobs show up as the instrument's parameters.
+fn fmbell_info() { return ["FM Bell", "Two-operator FM bell with a ringing tail (custom instrument)", "instrument"] }
+fn fmbell_dsp() {
+    return "param ratio 3.5 0.5 8
+param index 2.5 0 8
+param decay 1.6 0.2 6
+param bright 0.5 0 1
+e = exp(0 - t / decay)
+m = osc(freq * ratio) * index * e * (0.3 + bright)
+out = osc(freq + m * freq * 0.5) * e * vel * 0.8"
+}

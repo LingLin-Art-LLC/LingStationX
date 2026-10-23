@@ -1,0 +1,25 @@
+# Headless check of the AI song generator with a guide MIDI:  ling run --interp tools/probe_song.ling --guide <file.mid> [--conform 0.7] [--desc "..."]
+bind guide = cli_arg("guide", "")
+bind conf = to_number(cli_arg("conform", "0.7"))
+bind desc = cli_arg("desc", "lofi chill")
+
+bind start = do {
+    if guide != "" {
+        bind g = daw_song_guide(guide)
+        println("guide: ", list_get(g, 0))
+    }
+    bind r = daw_song_plan(desc, "", "", "", 1.0, 5.0, guide, conf)
+    println("plan: ", list_get(r, 0))
+    println("notes: ", list_get(r, 1))
+    daw_new()
+    bind b = daw_song_build(list_get(r, 0), desc, "", "", 5.0, guide, conf)
+    println("built: ", list_get(b, 4))
+    bind n = daw_track_count()
+    bind i = 0
+    while i < n {
+        println("  track ", i, ": ", daw_track_name(i), " -> ", daw_track_kind(i), "  clips ", daw_clip_count(i))
+        bind i = i + 1
+    }
+    println("palette sample: ", daw_sound_profile("prism", "Uplift Pad"))
+    println("palette sample: ", daw_sound_profile("prism", "Slendro Pad"))
+}

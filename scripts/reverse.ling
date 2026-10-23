@@ -1,0 +1,25 @@
+# reverse.ling — play the clip backwards: every note keeps its length and pitch, its place in time is mirrored.
+fn reverse_info() { return ["Reverse notes", "Mirror the notes in time inside the clip", "notes"] }
+
+fn reverse_run(t, c) {
+    bind notes = daw_clip_notes(t, c)
+    bind n = len(notes) / 7.0
+    if n < 1.0 { return "the clip has no notes" }
+    bind total = daw_clip_get(t, c, "len")
+    bind out = []
+    bind i = 0.0
+    while i < n {
+        bind b = i * 7.0
+        bind len_i = list_get(notes, b + 1.0)
+        bind out = list_push(out, max(0.0, total - list_get(notes, b) - len_i))
+        bind out = list_push(out, len_i)
+        bind out = list_push(out, list_get(notes, b + 2.0))
+        bind out = list_push(out, list_get(notes, b + 3.0))
+        bind out = list_push(out, list_get(notes, b + 4.0))
+        bind out = list_push(out, list_get(notes, b + 5.0))
+        bind out = list_push(out, list_get(notes, b + 6.0))
+        bind i = i + 1.0
+    }
+    daw_clip_set_notes(t, c, out)
+    return "Reversed " + num_str(n) + " notes"
+}

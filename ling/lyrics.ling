@@ -89,6 +89,7 @@ fn lyr_insert(sym) {
     bind cur = sel(st_get("focus", "") == "lyr_text", text_get(), st_get("lyr_text", ""))
     bind nv = cur + sym
     text_set(nv)
+    st_set("text_owner", "lyr_text")
     st_set("focus", "lyr_text")
     st_set("lyr_text_new", nv)
 }
@@ -138,20 +139,24 @@ fn lyr_bar(t, c, x, y, w) {
             bind k = k + 1.0
         }
         st_set("lyr_lang", li)
+        st_set("lyr_fit", sel(len(info) > 1.5 && str_starts_with(list_get(info, 1), "fit"), 1.0, 0.0))
+        st_set("lyr_fitopts", sel(len(info) > 1.5 && str_starts_with(list_get(info, 1), "fit"), list_get(info, 1), "fit"))
         st_set("lyr_owner", key)
         if st_get("focus", "") == "lyr_text" { st_set("focus", "") }
     }
     bind lang = list_get(lyr_langs(), st_get("lyr_lang", 0.0))
+    bind fitted = st_get("lyr_fit", 0.0) > 0.5
     g_text(x + 10.0, y + 8.0, 12.0, C_VIOLET, "Lyrics")
     # field (plain ASCII typing; the symbol palette and Paste cover everything else)
     bind fx = x + 62.0
-    bind fw = w - 62.0 - 430.0
+    bind fw = w - 62.0 - 506.0
     bind cur = st_get("lyr_text", "")
     bind focused = st_get("focus", "") == "lyr_text"
     # Ctrl+V pastes the clipboard (Hangul, kana, Han, Thai, IPA ...)
     if focused && (key_down("lctrl") || key_down("rctrl")) && key_pressed("v") {
         bind pasted = str_replace(str_replace(daw_clipboard_get(), "\n", " "), "\r", "")
         text_set(text_get() + pasted)
+        st_set("text_owner", "lyr_text")
     }
     bind nv = u_textfield("lyr_text", fx, y + 4.0, fw, 22.0, cur)
     if focused { bind nv = text_get() }
@@ -166,15 +171,20 @@ fn lyr_bar(t, c, x, y, w) {
     if nv != cur {
         if st_get("lyr_undo", 0.0) < 0.5 { daw_undo_push() st_set("lyr_undo", 1.0) }
         st_set("lyr_text", nv)
-        daw_lyric_apply(t, c, nv, lang)
+        if fitted { daw_lyrf_apply(t, c, nv, st_get("lyr_fitopts", "fit")) } else { daw_lyric_apply(t, c, nv, lang) }
     }
     if !focused { st_set("lyr_undo", 0.0) }
-    # language
-    bind lr = u_combo("lyr_lang_cb", fx + fw + 8.0, y + 4.0, 172.0, 22.0, lyr_lang_names(), st_get("lyr_lang", 0.0))
-    if lr >= 0.0 {
-        st_set("lyr_lang", lr)
-        daw_undo_push()
-        daw_lyric_apply(t, c, nv, list_get(lyr_langs(), lr))
+    # language (a fitted clip keeps its language inside the fit options: change it in the Fit window)
+    if fitted {
+        g_rrect(fx + fw + 8.0, y + 4.0, 172.0, 22.0, 3.0, C_BG_DEEP)
+        g_text(fx + fw + 16.0, y + 9.0, 11.0, C_VIOLET, "fitted to the notes")
+    } else {
+        bind lr = u_combo("lyr_lang_cb", fx + fw + 8.0, y + 4.0, 172.0, 22.0, lyr_lang_names(), st_get("lyr_lang", 0.0))
+        if lr >= 0.0 {
+            st_set("lyr_lang", lr)
+            daw_undo_push()
+            daw_lyric_apply(t, c, nv, list_get(lyr_langs(), lr))
+        }
     }
     bind bx = fx + fw + 188.0
     if u_button("lyr_pal", bx, y + 4.0, 64.0, 22.0, "IPA keys", sel(st_get("lyr_pal", 0.0) > 0.5, C_SEL, 0.0)) { st_set("lyr_pal", 1.0 - st_get("lyr_pal", 0.0)) }
@@ -183,6 +193,7 @@ fn lyr_bar(t, c, x, y, w) {
         bind nv2 = nv + pasted
         st_set("lyr_text", nv2)
         text_set(nv2)
+        st_set("text_owner", "lyr_text")
         daw_undo_push()
         daw_lyric_apply(t, c, nv2, lang)
     }
@@ -190,18 +201,33 @@ fn lyr_bar(t, c, x, y, w) {
         daw_undo_push()
         st_set("lyr_text", "")
         text_set("")
+        st_set("text_owner", "lyr_text")
         daw_lyric_apply(t, c, "", lang)
+        st_set("lyr_fit", 0.0)
     }
+    if u_button("lyr_fitbtn", bx + 172.0, y + 4.0, 72.0, 22.0, "Fit...", sel(fitted, C_SEL, 0.0)) { lf_open(t, c, nv) }
+    if u_hot(bx + 172.0, y + 4.0, 72.0, 22.0) { u_tip("Paste a song's words and fit them to the notes: syllables spread over the notes, sustains, chords, looping") }
     # what will be sung
-    bind ipa = daw_lyric_ipa(nv, lang)
     bind nn = daw_clip_get(t, c, "notes")
-    bind words = 0.0
-    if str_trim(ipa) != "" { bind words = len(str_split(str_trim(ipa), " ")) }
     g_text(x + 10.0, y + 31.0, 10.0, C_TEXT_DIM, "sings")
-    g_ipa_fit(fx, y + 29.0, w - 62.0 - 200.0, 13.0, C_TEXT, sel(str_trim(ipa) == "", "(no lyrics)", ipa))
-    bind note = num_str(words) + " lyric" + sel(words == 1.0, "", "s") + " / " + num_str(nn) + " note" + sel(nn == 1.0, "", "s")
-    bind warn = words > nn + 0.5
-    g_text_r(x + w - 10.0, y + 31.0, 10.0, sel(warn, C_ORANGE, C_TEXT_DIM), note + sel(warn, " - extra lyrics are ignored", ""))
+    if fitted {
+        bind prep = daw_lyrf_prepare(nv)
+        px_clip(fx, y + 27.0, max(60.0, w - 62.0 - 330.0), 18.0)
+        g_runs(fx, y + 29.0, 13.0, C_TEXT, sel(str_trim(prep) == "", "(no lyrics)", prep))
+        px_unclip()
+        bind fi = lf_info(t, c, nv, st_get("lyr_fitopts", "fit"))
+        if len(fi) > 6.5 {
+            g_text_r(x + w - 10.0, y + 31.0, 10.0, C_TEXT_DIM, num_str(list_get(fi, 1)) + " syllables over " + num_str(nn) + " notes (" + num_str(list_get(fi, 6)) + " start one)")
+        }
+    } else {
+        bind ipa = daw_lyric_ipa(nv, lang)
+        bind words = 0.0
+        if str_trim(ipa) != "" { bind words = len(str_split(str_trim(ipa), " ")) }
+        g_ipa_fit(fx, y + 29.0, w - 62.0 - 200.0, 13.0, C_TEXT, sel(str_trim(ipa) == "", "(no lyrics)", ipa))
+        bind note = num_str(words) + " lyric" + sel(words == 1.0, "", "s") + " / " + num_str(nn) + " note" + sel(nn == 1.0, "", "s")
+        bind warn = words > nn + 0.5
+        g_text_r(x + w - 10.0, y + 31.0, 10.0, sel(warn, C_ORANGE, C_TEXT_DIM), note + sel(warn, " - extra lyrics are ignored", ""))
+    }
     if st_get("lyr_pal", 0.0) > 0.5 { lyr_palette_draw(fx, y, min(w - 70.0, 86.0 + 28.0 * 24.0)) }
     return h
 }
@@ -218,4 +244,195 @@ fn lyr_note_label(x, y, w, h, lyric, issel) {
         return 0.0
     }
     g_ipa_fit(x + 3.0, y - 1.0, w - 5.0, 11.0, sel(issel, 16777215.0, C_TEXT_STRONG), txt)
+}
+
+# ── Fit lyrics to the notes ──────────────────────────────────────────────────────────────────────────
+# state: lf_t / lf_c the clip, lf_text the pasted words (newlines inside), lf_mode 0 fit / 1 even / 2 strict, lf_loop, lf_short, lf_chord 0 all / 1 top,
+# lf_lang an index into lyr_langs(); lf_ai 0 idle / 1 loading the model / 2 generating
+
+fn lf_modes() { return ["fit", "even", "strict"] }
+
+# the clip setting string the engine stores and re-reads: fit:<mode>:<loop>:<short>:<chord>:<gap>:<lang>
+fn lf_opts() {
+    return "fit:" + list_get(lf_modes(), st_get("lf_mode", 0.0)) + ":" + num_str(sel(st_get("lf_loop", 0.0) > 0.5, 1.0, 0.0)) + ":" + sel(st_get("lf_short", 1.0) > 0.5, "0.3", "0") + ":" + sel(st_get("lf_chord", 0.0) > 0.5, "top", "all") + ":1:" + list_get(lyr_langs(), st_get("lf_lang", 0.0))
+}
+
+# daw_lyrf_info, cached until the text, the options or the project change (the fit is cheap, but not 60 times a second)
+fn lf_info(t, c, raw, opts) {
+    bind key = num_str(t) + ":" + num_str(c) + "|" + opts + "|" + raw + "|" + num_str(daw_rev())
+    if st_get("lf_info_key", "") != key {
+        st_set("lf_info_key", key)
+        st_set("lf_info_val", daw_lyrf_info(t, c, raw, opts))
+    }
+    return st_get("lf_info_val", [])
+}
+
+fn lf_open(t, c, current) {
+    st_set("lf_t", t)
+    st_set("lf_c", c)
+    bind info = daw_lyric_text(t, c)
+    bind lang = sel(len(info) > 1.5, list_get(info, 1), "")
+    if str_starts_with(lang, "fit") {
+        # an already fitted clip: its options come back
+        bind p = str_split(lang, ":")
+        if len(p) > 1.5 { st_set("lf_mode", max(0.0, list_index(lf_modes(), list_get(p, 1)))) }
+        if len(p) > 2.5 { st_set("lf_loop", to_number(list_get(p, 2))) }
+        if len(p) > 3.5 { st_set("lf_short", sel(to_number(list_get(p, 3)) > 0.01, 1.0, 0.0)) }
+        if len(p) > 4.5 { st_set("lf_chord", sel(list_get(p, 4) == "top", 1.0, 0.0)) }
+        if len(p) > 6.5 { st_set("lf_lang", max(0.0, list_index(lyr_langs(), list_get(p, 6)))) }
+        st_set("lf_text", sel(len(info) > 0.5, list_get(info, 0), ""))
+    } else if st_get("lf_owner", "") != num_str(t) + ":" + num_str(c) {
+        st_set("lf_text", "")
+    }
+    st_set("lf_owner", num_str(t) + ":" + num_str(c))
+    st_set("lf_msg", "")
+    modal_open("lyricfit")
+}
+
+fn lf_apply() {
+    bind t = st_get("lf_t", 0.0)
+    bind c = st_get("lf_c", 0.0)
+    bind raw = st_get("lf_text", "")
+    daw_undo_push()
+    bind r = daw_lyrf_apply(t, c, raw, lf_opts())
+    if len(r) < 0.5 {
+        st_set("lf_msg", "That clip has no notes to fit the lyrics to")
+        return 0.0
+    }
+    st_set("lyr_owner", "")
+    st_set("status", "Fitted " + num_str(list_get(r, 1)) + " syllables to " + num_str(list_get(r, 0)) + " notes (Ctrl+Z undoes)")
+    modal_close()
+}
+
+# Qwen cleans the pasted words and splits them into syllables
+fn lf_ai_start() {
+    if st_get("lf_ai", 0.0) > 0.5 { return 0.0 }
+    if !ai_enabled() {
+        st_set("lf_msg", "This build has no language model: the built-in syllable splitter is used")
+        return 0.0
+    }
+    if str_trim(st_get("lf_text", "")) == "" {
+        st_set("lf_msg", "Paste the lyrics first")
+        return 0.0
+    }
+    st_set("lf_ai", 1.0)
+    st_set("lf_wait", 0.0)
+    st_set("lf_msg", "Loading Qwen3 ...")
+}
+
+fn lf_tick() {
+    bind state = st_get("lf_ai", 0.0)
+    if state == 0.0 { return 0.0 }
+    if state == 1.0 {
+        if st_get("lf_wait", 0.0) < 1.5 { st_set("lf_wait", st_get("lf_wait", 0.0) + 1.0) return 0.0 }
+        bind h = ai_load()
+        if h < 0.0 {
+            st_set("lf_ai", 0.0)
+            st_set("lf_text", str_replace(daw_lyrf_prepare(st_get("lf_text", "")), " / ", "\n"))
+            st_set("lf_msg", "No model (" + st_get("ai_msg", "") + "): split into syllables by rule")
+            return 0.0
+        }
+        bind job = llm_generate_start(h, daw_lyrf_system(), daw_lyrf_prompt(st_get("lf_text", "")), 900.0, 0.2, 0.9)
+        if job == "" {
+            st_set("lf_ai", 0.0)
+            st_set("lf_text", str_replace(daw_lyrf_prepare(st_get("lf_text", "")), " / ", "\n"))
+            return 0.0
+        }
+        st_set("lf_job", job)
+        st_set("lf_ai", 2.0)
+    } else {
+        bind job = st_get("lf_job", "")
+        bind part = llm_generate_poll(job)
+        st_set("lf_msg", "Qwen is splitting the words into syllables ... " + num_str(str_len(part)) + " characters")
+        if llm_generate_done(job) {
+            println("[ai] lyric reply: ", part)
+            st_set("lf_ai", 0.0)
+            bind fixed = daw_lyrf_accept(st_get("lf_text", ""), part)
+            st_set("lf_text", str_replace(fixed, " / ", "\n"))
+            st_set("lf_msg", "Qwen cleaned the lyrics and split them into syllables")
+        }
+    }
+}
+
+fn modal_lyricfit() {
+    win_begin("Fit lyrics to the notes", 700.0, 520.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    bind t = st_get("lf_t", 0.0)
+    bind c = st_get("lf_c", 0.0)
+    bind busy = st_get("lf_ai", 0.0) > 0.5
+    g_text(x + 16.0, y + 4.0, 12.0, C_TEXT_DIM, "Paste the song's words (any language). Section labels, chords and (x2) are removed; \" / \" starts a new line.")
+    # the words, as one editable line (newlines show as " / ")
+    bind raw = st_get("lf_text", "")
+    bind shown = str_replace(raw, "\n", " / ")
+    bind focused = st_get("focus", "") == "lf_field"
+    if focused && (key_down("lctrl") || key_down("rctrl")) && key_pressed("v") {
+        text_set(text_get() + str_replace(str_replace(daw_clipboard_get(), "\r", ""), "\n", " / "))
+        st_set("text_owner", "lf_field")
+    }
+    bind nv = u_textfield("lf_field", x + 16.0, y + 24.0, 668.0, 24.0, shown)
+    if focused { bind nv = text_get() }
+    if nv != shown && !busy { st_set("lf_text", str_replace(nv, " / ", "\n")) }
+    if u_button("lf_paste", x + 16.0, y + 56.0, 130.0, 24.0, "Paste from clipboard", 0.0) {
+        bind pasted = str_replace(daw_clipboard_get(), "\r", "")
+        st_set("lf_text", pasted)
+        text_set(str_replace(pasted, "\n", " / "))
+        st_set("text_owner", "lf_field")
+        st_set("lf_msg", "")
+    }
+    if u_button("lf_clear", x + 152.0, y + 56.0, 60.0, 24.0, "Clear", 0.0) {
+        st_set("lf_text", "")
+        text_set("")
+        st_set("text_owner", "lf_field")
+    }
+    if u_button("lf_qwen", x + 218.0, y + 56.0, 250.0, 24.0, "Qwen: clean up and split into syllables", sel(busy, C_SEL, 0.0)) { lf_ai_start() }
+    if u_button("lf_split", x + 474.0, y + 56.0, 210.0, 24.0, "Split into syllables (built in)", 0.0) {
+        st_set("lf_text", str_replace(daw_lyrf_prepare(st_get("lf_text", "")), " / ", "\n"))
+        st_set("lf_msg", "")
+    }
+    # what will be sung: the cleaned words, a line each, syllables hyphenated
+    g_text(x + 16.0, y + 90.0, 11.0, C_TEXT_DIM, "lyrics as they will be sung")
+    g_rrect(x + 16.0, y + 106.0, 668.0, 148.0, 4.0, C_BG_DEEP)
+    bind prep = str_split(daw_lyrf_prepare(st_get("lf_text", "")), " / ")
+    px_clip(x + 20.0, y + 108.0, 660.0, 144.0)
+    bind li = 0.0
+    while li < min(len(prep), 9.0) {
+        g_runs(x + 24.0, y + 112.0 + li * 16.0, 13.0, C_TEXT, list_get(prep, li))
+        bind li = li + 1.0
+    }
+    if len(prep) > 9.5 { g_text(x + 24.0, y + 112.0 + 9.0 * 16.0, 11.0, C_TEXT_DIM, "... and " + num_str(len(prep) - 9.0) + " more lines") }
+    if str_trim(daw_lyrf_prepare(st_get("lf_text", ""))) == "" { g_text(x + 24.0, y + 114.0, 12.0, C_TEXT_DIM, "(nothing yet)") }
+    px_unclip()
+    # how to spread them
+    g_text(x + 16.0, y + 266.0, 12.0, C_TEXT_DIM, "Spread")
+    bind mn = ["Fit to the music", "Spread evenly", "One per note"]
+    bind mi = 0.0
+    while mi < 3.0 {
+        if u_tab("lf_mode" + num_str(mi), x + 76.0 + mi * 150.0, y + 262.0, 144.0, 24.0, list_get(mn, mi), st_get("lf_mode", 0.0) == mi, 0.0) { st_set("lf_mode", mi) }
+        bind mi = mi + 1.0
+    }
+    if u_check("lf_loop_c", x + 16.0, y + 298.0, "Loop the lyrics: when the notes go on, start over (lines across phrases, syllables across notes)", st_get("lf_loop", 0.0) > 0.5) { st_set("lf_loop", 1.0 - st_get("lf_loop", 0.0)) }
+    if u_check("lf_short_c", x + 16.0, y + 322.0, "Sustain short notes: notes under a quarter beat hold the syllable before them", st_get("lf_short", 1.0) > 0.5) { st_set("lf_short", 1.0 - st_get("lf_short", 1.0)) }
+    g_text(x + 16.0, y + 352.0, 12.0, C_TEXT_DIM, "Chords")
+    bind cn = ["Every note sings the syllable", "Only the top note sings (the rest hold ah)"]
+    bind ci = 0.0
+    while ci < 2.0 {
+        if u_tab("lf_chord" + num_str(ci), x + 76.0 + ci * 236.0, y + 348.0, 230.0, 24.0, list_get(cn, ci), st_get("lf_chord", 0.0) == ci, 0.0) { st_set("lf_chord", ci) }
+        bind ci = ci + 1.0
+    }
+    g_text(x + 16.0, y + 384.0, 12.0, C_TEXT_DIM, "Language")
+    bind lr = u_combo("lf_lang_cb", x + 76.0, y + 380.0, 210.0, 24.0, lyr_lang_names(), st_get("lf_lang", 0.0))
+    if lr >= 0.0 { st_set("lf_lang", lr) }
+    # what that gives
+    bind fi = lf_info(t, c, st_get("lf_text", ""), lf_opts())
+    if len(fi) > 6.5 {
+        bind sy = list_get(fi, 1)
+        bind msg = num_str(sy) + " syllable" + sel(sy == 1.0, "", "s") + " on " + num_str(list_get(fi, 2)) + " line" + sel(list_get(fi, 2) == 1.0, "", "s") + "  ->  " + num_str(list_get(fi, 3)) + " note groups (" + num_str(list_get(fi, 5)) + " chord" + sel(list_get(fi, 5) == 1.0, "", "s") + ", " + num_str(list_get(fi, 4)) + " phrase" + sel(list_get(fi, 4) == 1.0, "", "s") + "), " + num_str(list_get(fi, 6)) + " of them start a syllable, the rest sustain"
+        g_text_fit(x + 16.0, y + 416.0, 668.0, 12.0, C_TEXT, msg)
+    } else {
+        g_text(x + 16.0, y + 416.0, 12.0, C_TEXT_DIM, "This clip has no notes yet")
+    }
+    if st_get("lf_msg", "") != "" { g_text_fit(x + 16.0, y + 436.0, 668.0, 12.0, C_ORANGE, st_get("lf_msg", "")) }
+    if u_button("lf_apply", x + 230.0, y + 464.0, 120.0, 28.0, "Apply", sel(busy, 0.0, C_SEL)) && !busy { lf_apply() }
+    if u_button("lf_close", x + 360.0, y + 464.0, 100.0, 28.0, "Close", 0.0) { modal_close() }
 }

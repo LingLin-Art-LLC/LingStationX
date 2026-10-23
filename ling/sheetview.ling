@@ -1,0 +1,584 @@
+# ━━━ sheetview.ling — the Sheet tab: the whole project as notation on dark A4 pages, two at a time, with a playhead and editable notes ━━━
+# The engine draws the pages (daw_sheet_png: staff notation, dark theme, portrait A4) and reports where every staff and notehead is
+# (daw_sheet_geo), so this view can show the playhead, pick notes, add them and edit them (daw_sheet_edit). The parts panel on the left works like
+# MuseScore's Instruments panel: click a part to select it, Ctrl-click to add to the selection, Shift-click for a range, and the eye shows or hides
+# the selected parts. Export for MuseScore (MusicXML / .mxl) and the print options stay in the toolbar. State keys: sv_*, and sh_* shared with
+# File > Export Sheet Music (style, bars per row, which parts are shown).
+
+fn sv_fonts() { return sel(file_exists("assets/fonts/Daemon.otf"), "assets/fonts", "../assets/fonts") }
+
+# the options the Sheet tab draws with: the export dialog's settings, on a dark portrait A4 page
+fn sv_opts() { return sh_opts() + ";landscape=0;dark=1;square=0" }
+
+fn sv_dir() {
+    bind d = st_get("sh_dir", "")
+    if d != "" { return d }
+    bind pp = daw_project_path()
+    return sel(pp != "", fs_join(fs_parent(pp), "renders"), fs_join(st_get("default_root", "."), "renders"))
+}
+fn sv_base() {
+    bind nm = daw_project_name()
+    return safe_folder_name(sel(str_len(nm) < 1.0, "Untitled", nm)) + " score"
+}
+
+# write the MusicXML (.musicxml) and compressed MusicXML (.mxl); open_it: then start MuseScore on the .mxl
+fn sv_export(open_it) {
+    bind files = daw_sheet_xml(sv_dir(), sv_base(), sh_opts())
+    if len(files) < 0.5 { st_set("sv_msg", "Nothing to export: " + daw_status()) return 0.0 }
+    bind mxl = fs_join(sv_dir(), list_get(files, 1))
+    st_set("sv_mxl", mxl)
+    if open_it {
+        if daw_sheet_musescore_open(mxl) > 0.5 { st_set("sv_msg", "Opened in MuseScore: " + mxl) }
+        else { st_set("sv_msg", "MuseScore was not found. Written: " + mxl + " (open it in MuseScore)") }
+    } else {
+        st_set("sv_msg", "Written for MuseScore: " + mxl + " (and the .musicxml beside it)")
+    }
+    st_set("status", st_get("sv_msg", ""))
+}
+
+fn sv_lens() { return [0.25, 0.5, 1.0, 2.0, 4.0] }
+fn sv_len_names() { return ["1/16", "1/8", "1/4", "1/2", "1"] }
+fn sv_grids() { return [0.25, 0.5, 1.0] }
+fn sv_grid_names() { return ["1/16", "1/8", "1/4"] }
+
+# the MIDI key on a diatonic step (C0 = 0, D0 = 1 ...), white keys
+fn sv_key_of_dn(step) {
+    bind oct = floor(step / 7.0)
+    bind l = step - oct * 7.0
+    return clampf(oct * 12.0 + list_get([0.0, 2.0, 4.0, 5.0, 7.0, 9.0, 11.0], l), 0.0, 127.0)
+}
+
+# ── geometry of a page (daw_sheet_geo) ─────────────────────────────────────
+# the index where the notes start: [pw, ph, nsys, (track b0 b1 x0 bar_w y0 y1 nstaves (clef yb step)*)*, nnotes, (track key start x y)*]
+fn sv_n0(g) {
+    bind i = 3.0
+    bind k = 0.0
+    while k < list_get(g, 2) {
+        bind i = i + 8.0 + list_get(g, i + 7.0) * 3.0
+        bind k = k + 1.0
+    }
+    return i
+}
+
+# the notehead nearest to the mouse (within 10 screen pixels): its index among the notes, or -1
+fn sv_find_note(g, s, ix, iy, mx, my) {
+    bind n0 = sv_n0(g)
+    bind nn = list_get(g, n0)
+    bind best = 0.0 - 1.0
+    bind bd = 100.0
+    bind k = 0.0
+    while k < nn {
+        bind b = n0 + 1.0 + k * 5.0
+        bind dx = ix + list_get(g, b + 3.0) * s - mx
+        bind dy = iy + list_get(g, b + 4.0) * s - my
+        bind d = dx * dx + dy * dy
+        if d < bd { bind bd = d bind best = k }
+        bind k = k + 1.0
+    }
+    return best
+}
+
+# the place a click would put a note: [track, beat, key, screen x, screen y] on the staff under the mouse, or []
+fn sv_find_staff(g, s, ix, iy, mx, my) {
+    bind px = (mx - ix) / s
+    bind py = (my - iy) / s
+    bind i = 3.0
+    bind k = 0.0
+    while k < list_get(g, 2) {
+        bind tr = list_get(g, i)
+        bind b0 = list_get(g, i + 1.0)
+        bind b1 = list_get(g, i + 2.0)
+        bind x0 = list_get(g, i + 3.0)
+        bind bw = list_get(g, i + 4.0)
+        bind ns = list_get(g, i + 7.0)
+        if px >= x0 + 6.0 && px < x0 + (b1 - b0) / 4.0 * bw + 14.0 && py > list_get(g, i + 5.0) - 40.0 && py < list_get(g, i + 6.0) + 40.0 {
+            bind bs = 0.0 - 1.0
+            bind bdist = 1000.0
+            bind q = 0.0
+            while q < ns {
+                bind yb = list_get(g, i + 9.0 + q * 3.0)
+                bind d = abs(py - (yb - 19.0))
+                if d < bdist { bind bdist = d bind bs = q }
+                bind q = q + 1.0
+            }
+            if bs >= 0.0 {
+                bind clef = list_get(g, i + 8.0 + bs * 3.0)
+                if clef < 1.5 {
+                    bind yb = list_get(g, i + 9.0 + bs * 3.0)
+                    bind step = list_get(g, i + 10.0 + bs * 3.0) + round((yb - py) / 4.75)
+                    bind grid = list_get(sv_grids(), st_get("sv_grid", 1.0))
+                    bind beat = b0 + (px - x0 - 14.0) / bw * 4.0
+                    bind beat = clampf(round(beat / grid) * grid, b0, b1 - grid)
+                    bind sx = ix + (x0 + (beat - b0) / 4.0 * bw + 14.0) * s
+                    bind sy = iy + (yb - (step - list_get(g, i + 10.0 + bs * 3.0)) * 4.75) * s
+                    return [tr, beat, sv_key_of_dn(step), sx, sy]
+                }
+            }
+        }
+        bind i = i + 8.0 + ns * 3.0
+        bind k = k + 1.0
+    }
+    return []
+}
+
+# ── editing ─────────────────────────────────────────────────────────────────
+fn sv_hear(t, key) {
+    daw_live(t, key, 0.8, 1.0)
+    st_set("pad_off_t", st_get("now", 0.0) + 0.25)
+    st_set("pad_off_k", key)
+    st_set("pad_off_track", t)
+}
+
+fn sv_select(t, key, start) {
+    st_set("sv_nt", t)
+    st_set("sv_nk", key)
+    st_set("sv_ns", start)
+}
+fn sv_has_sel() { return st_get("sv_nt", 0.0 - 1.0) >= 0.0 }
+
+# apply op to the selected note (daw_sheet_edit), keep the selection on it, and say what happened
+fn sv_edit(op, val) {
+    if !sv_has_sel() { return 0.0 }
+    bind t = st_get("sv_nt", 0.0)
+    bind k = st_get("sv_nk", 0.0)
+    bind s = st_get("sv_ns", 0.0)
+    daw_undo_push()
+    if daw_sheet_edit(t, op, k, s, val) < 0.5 { return 0.0 }
+    if op == 0.0 { st_set("sv_nt", 0.0 - 1.0) }
+    if op == 1.0 {
+        st_set("sv_nk", clampf(k + val, 0.0, 127.0))
+        sv_hear(t, clampf(k + val, 0.0, 127.0))
+    }
+    if op == 2.0 { st_set("sv_ns", max(0.0, s + val)) }
+    return 1.0
+}
+
+fn sv_keys() {
+    if st_get("tab", 0.0) != 6.0 || st_get("focus", "") != "" || !sv_has_sel() { return 0.0 }
+    bind grid = list_get(sv_grids(), st_get("sv_grid", 1.0))
+    if key_pressed("delete") || key_pressed("backspace") { sv_edit(0.0, 0.0) }
+    if key_pressed("up") { sv_edit(1.0, sel(u_shift(), 12.0, 1.0)) }
+    if key_pressed("down") { sv_edit(1.0, 0.0 - sel(u_shift(), 12.0, 1.0)) }
+    if key_pressed("left") { sv_edit(2.0, 0.0 - sel(u_shift(), 1.0, grid)) }
+    if key_pressed("right") { sv_edit(2.0, sel(u_shift(), 1.0, grid)) }
+    if key_pressed(",") || key_pressed(".") {
+        # the selected note's length: found again on the page through the note list of its track
+        bind len = sv_note_len()
+        if len > 0.0 { sv_edit(3.0, max(0.0625, len + sel(key_pressed("."), grid, 0.0 - grid))) }
+    }
+}
+
+# the length of the selected note in beats, from the piano-roll note lists (0 when it cannot be found)
+fn sv_note_len() {
+    bind t = st_get("sv_nt", 0.0 - 1.0)
+    bind k = st_get("sv_nk", 0.0)
+    bind s = st_get("sv_ns", 0.0)
+    bind nc = daw_clip_count(t)
+    bind c = 0.0
+    while c < nc {
+        bind ns = daw_clip_notes(t, c)
+        bind cs = daw_clip_get(t, c, "start")
+        bind j = 0.0
+        while j < len(ns) / 7.0 {
+            bind b = j * 7.0
+            if list_get(ns, b + 2.0) == k && s >= cs + list_get(ns, b) - 0.01 && s < cs + list_get(ns, b) + list_get(ns, b + 1.0) + 0.01 { return list_get(ns, b + 1.0) }
+            bind j = j + 1.0
+        }
+        bind c = c + 1.0
+    }
+    return 0.0
+}
+
+# ── parts panel ────────────────────────────────────────────────────────────
+fn sv_part_vis(t) { return st_get("sh_tr" + num_str(t), 1.0) > 0.5 }
+
+fn sv_parts_panel(x, y, w, h, cp) {
+    px_rect(x, y, w, h, c_rgb(20.0, 22.0, 29.0))
+    px_vline(x + w - 1.0, y, h, ds_col("ink"), 0.5)
+    bind sc = daw_sheet_scan()
+    st_set("sh_scan", sc)
+    bind n = (len(sc) - 1.0) / 5.0
+    ds_word(x + 10.0, y + 10.0, 9.0, "PARTS", ds_col("lit"), true)
+    if u_button("sv_pall", x + w - 86.0, y + 6.0, 38.0, 20.0, "All", 0.0) {
+        bind q = 0.0
+        while q < n {
+            st_set("sh_tr" + num_str(list_get(sc, 1.0 + q * 5.0)), 1.0)
+            bind q = q + 1.0
+        }
+    }
+    if u_button("sv_pnone", x + w - 44.0, y + 6.0, 38.0, 20.0, "None", 0.0) {
+        bind q = 0.0
+        while q < n {
+            st_set("sh_tr" + num_str(list_get(sc, 1.0 + q * 5.0)), 0.0)
+            bind q = q + 1.0
+        }
+    }
+    if u_hot(x + w - 86.0, y + 6.0, 80.0, 20.0) { u_tip("Show all parts / hide all parts") }
+    bind rows_y = y + 34.0
+    bind vh = h - 34.0 - 24.0
+    bind off = st_get("sv_poff", 0.0)
+    bind off = u_scroll_y("sv_psb", x, rows_y, w - 1.0, vh, n * 24.0 + 6.0, off)
+    st_set("sv_poff", off)
+    u_clip(x, rows_y, w - 1.0, vh)
+    bind i = 0.0
+    while i < n {
+        bind t = list_get(sc, 1.0 + i * 5.0)
+        bind ry = rows_y + i * 24.0 - off
+        if ry > rows_y - 24.0 && ry < rows_y + vh {
+            bind sel_on = st_get("sv_ps" + num_str(t), 0.0) > 0.5
+            bind vis = sv_part_vis(t)
+            bind hot = u_hot(x + 4.0, ry, w - 10.0, 22.0)
+            if sel_on { px_rect(x + 4.0, ry, w - 10.0, 22.0, c_track(t), 0.28) }
+            else if hot { px_rect(x + 4.0, ry, w - 10.0, 22.0, c_track(t), 0.12) }
+            px_rect(x + 6.0, ry + 3.0, 3.0, 16.0, c_track(t), sel(vis, 1.0, 0.35))
+            # the eye
+            bind eye_hot = u_hot(x + 12.0, ry, 24.0, 22.0)
+            icon_draw("eye", x + 24.0, ry + 11.0, 13.0, sel(vis, C_TEXT_STRONG, C_TEXT_DIM))
+            if !vis { px_line(x + 17.0, ry + 17.0, x + 31.0, ry + 5.0, C_TEXT_DIM, 1.2) }
+            g_text_fit(x + 40.0, ry + 5.0, w - 56.0 - sel(cp, 0.0, 30.0), 12.0, sel(vis, C_TEXT, C_TEXT_DIM), list_get(sc, 2.0 + i * 5.0))
+            if !cp { g_text_r(x + w - 10.0, ry + 6.0, 10.0, C_TEXT_DIM, num_str(list_get(sc, 3.0 + i * 5.0))) }
+            if eye_hot { u_tip(sel(vis, "Hide", "Show") + " this part" + sel(sel_on, " (and the other selected parts)", "")) }
+            if hot && u_pressed() {
+                if eye_hot {
+                    # the eye acts on the whole selection when this part is in it
+                    bind nv = sel(vis, 0.0, 1.0)
+                    if sel_on {
+                        bind q = 0.0
+                        while q < n {
+                            bind tq = list_get(sc, 1.0 + q * 5.0)
+                            if st_get("sv_ps" + num_str(tq), 0.0) > 0.5 { st_set("sh_tr" + num_str(tq), nv) }
+                            bind q = q + 1.0
+                        }
+                    } else { st_set("sh_tr" + num_str(t), nv) }
+                } else {
+                    if u_shift() && st_get("sv_plast", 0.0 - 1.0) >= 0.0 {
+                        bind a = min(st_get("sv_plast", 0.0), i)
+                        bind z = max(st_get("sv_plast", 0.0), i)
+                        bind q = 0.0
+                        while q < n {
+                            st_set("sv_ps" + num_str(list_get(sc, 1.0 + q * 5.0)), sel(q >= a && q <= z, 1.0, 0.0))
+                            bind q = q + 1.0
+                        }
+                    } else if u_ctrl() {
+                        st_set("sv_ps" + num_str(t), sel(sel_on, 0.0, 1.0))
+                        st_set("sv_plast", i)
+                    } else {
+                        bind q = 0.0
+                        while q < n {
+                            st_set("sv_ps" + num_str(list_get(sc, 1.0 + q * 5.0)), 0.0)
+                            bind q = q + 1.0
+                        }
+                        st_set("sv_ps" + num_str(t), 1.0)
+                        st_set("sv_plast", i)
+                    }
+                }
+            }
+        }
+        bind i = i + 1.0
+    }
+    u_unclip()
+    # solo / show-only for the selection
+    bind by = y + h - 22.0
+    if u_button("sv_ponly", x + 6.0, by, w - 14.0, 18.0, sel(cp, "Only selected", "Show only selected"), 0.0) {
+        bind q = 0.0
+        while q < n {
+            bind tq = list_get(sc, 1.0 + q * 5.0)
+            st_set("sh_tr" + num_str(tq), st_get("sv_ps" + num_str(tq), 0.0))
+            bind q = q + 1.0
+        }
+    }
+    if u_hot(x + 6.0, by, w - 14.0, 18.0) { u_tip("Hide every part that is not selected. Click a part to select it, Ctrl-click to add one, Shift-click for a range.") }
+}
+
+fn sv_visible_count() {
+    bind sc = st_get("sh_scan", [])
+    bind n = (len(sc) - 1.0) / 5.0
+    bind c = 0.0
+    bind i = 0.0
+    while i < n {
+        if sv_part_vis(list_get(sc, 1.0 + i * 5.0)) { bind c = c + 1.0 }
+        bind i = i + 1.0
+    }
+    return c
+}
+
+# ── toolbars ───────────────────────────────────────────────────────────────
+fn sv_toolbar(x, y, w, cp) {
+    g_rect(x, y, w, 64.0, C_ARR_BG)
+    px_hline(x, y + 63.0, w, ds_col("ink"), 0.5)
+    bind col = ds_col("lit")
+    # row 1: look, zoom, pages, export
+    bind bx = x + 10.0
+    if !cp {
+        ds_word(bx, y + 9.0, 12.0, "SHEET", col, true)
+        bind bx = bx + ds_word_w(12.0, "SHEET") + 14.0
+        g_text(bx, y + 11.0, 11.0, C_TEXT_DIM, "Bars")
+        bind bx = bx + 32.0
+    }
+    bind bk = ds_selector("sv_bars", bx, y + 10.0, 10.0, ["2", "4", "6", "8"], st_get("sh_bars", 1.0), ds_col("bind"), "Bars on each row")
+    if bk >= 0.0 { st_set("sh_bars", bk) }
+    bind bx = bx + ds_selector_w(10.0, ["2", "4", "6", "8"]) + 12.0
+    if u_icon_button("sv_zo", bx, y + 7.0, 24.0, 22.0, "minus", 10.0, C_TEXT, false) { st_set("sv_zoom", max(0.4, st_get("sv_zoom", 1.0) / 1.2)) }
+    g_text_c(bx + 24.0 + 22.0, y + 11.0, 11.0, C_TEXT_STRONG, num_str(round(st_get("sv_zoom", 1.0) * 100.0)) + "%")
+    if u_icon_button("sv_zi", bx + 24.0 + 44.0, y + 7.0, 24.0, 22.0, "plus", 10.0, C_TEXT, false) { st_set("sv_zoom", min(3.0, st_get("sv_zoom", 1.0) * 1.2)) }
+    if u_hot(bx, y + 7.0, 100.0, 22.0) { u_tip("Zoom (Ctrl + wheel). 100% fits two pages across the view; scroll with the wheel, Shift + wheel sideways") }
+    bind bx = bx + 100.0
+    bind np = st_get("sv_pages", 1.0)
+    bind pg = clampf(st_get("sv_page", 0.0), 0.0, max(0.0, np - 1.0))
+    if u_button("sv_prev", bx, y + 7.0, 24.0, 22.0, "<", 0.0) { st_set("sv_page", max(0.0, pg - 2.0)) st_set("sv_scroll", 0.0) }
+    g_text_c(bx + 24.0 + 36.0, y + 11.0, 11.0, C_TEXT_STRONG, num_str(pg + 1.0) + "-" + num_str(min(np, pg + 2.0)) + " / " + num_str(np))
+    if u_button("sv_next", bx + 24.0 + 72.0, y + 7.0, 24.0, 22.0, ">", 0.0) { st_set("sv_page", min(max(0.0, np - 1.0), pg + 2.0)) st_set("sv_scroll", 0.0) }
+    if u_hot(bx, y + 7.0, 120.0, 22.0) { u_tip("Previous / next two pages") }
+    # right side, from the edge inwards
+    bind rx = x + w - 10.0
+    bind w1 = xb_w(78.0, cp)
+    bind rx = rx - w1
+    if u_xbtn("sv_opts", rx, y + 7.0, 78.0, 22.0, sel(cp, "Options and PDF: parts, letters, colours, PDF per part", "Options"), "gear", cp, 0.0) { sh_open() }
+    if !cp && u_hot(rx, y + 7.0, 78.0, 22.0) { u_tip("Options and PDF: letters, colours, bars, PDF per part") }
+    bind w2 = xb_w(150.0, cp)
+    bind rx = rx - w2 - 6.0
+    if u_xbtn("sv_open", rx, y + 7.0, 150.0, 22.0, "Open in MuseScore", "edit", cp, 0.0) { sv_export(true) }
+    if !cp && u_hot(rx, y + 7.0, 150.0, 22.0) { u_tip("Write the score as MusicXML and open it in MuseScore (MuseScore must be installed)") }
+    bind w3 = xb_w(150.0, cp)
+    bind rx = rx - w3 - 6.0
+    if u_xbtn("sv_xml", rx, y + 7.0, 150.0, 22.0, "Export for MuseScore (.mxl)", "save", cp, C_SEL) { sv_export(false) }
+    if !cp && u_hot(rx, y + 7.0, 150.0, 22.0) { u_tip("Write MusicXML (.musicxml) and compressed MusicXML (.mxl): MuseScore, Sibelius, Dorico and Finale open them") }
+    # row 2: editing tools
+    bind ry = y + 36.0
+    bind tx = x + 10.0
+    bind tool = st_get("sv_tool", 0.0)
+    if u_icon_button("sv_t_sel", tx, ry, 30.0, 22.0, "select", 12.0, C_TEXT, tool < 0.5) { st_set("sv_tool", 0.0) }
+    if u_hot(tx, ry, 30.0, 22.0) { u_tip("Select notes: click a note, then Up / Down (Shift = octave), Left / Right (move), , . (shorter / longer), Delete") }
+    if u_icon_button("sv_t_add", tx + 34.0, ry, 30.0, 22.0, "note", 12.0, C_TEXT, tool > 0.5) { st_set("sv_tool", 1.0) }
+    if u_hot(tx + 34.0, ry, 30.0, 22.0) { u_tip("Add notes: click on a staff. Ctrl + click anywhere moves the playhead there.") }
+    bind tx = tx + 78.0
+    g_text(tx, ry + 5.0, 11.0, C_TEXT_DIM, sel(cp, "Len", "Length"))
+    bind tx = tx + sel(cp, 26.0, 44.0)
+    bind ln = ds_selector("sv_lensel", tx, ry + 5.0, 10.0, sv_len_names(), st_get("sv_len", 2.0), ds_col("call"), "Length of new notes (beats: 1/4 = one beat)")
+    if ln >= 0.0 { st_set("sv_len", ln) }
+    bind tx = tx + ds_selector_w(10.0, sv_len_names()) + 14.0
+    g_text(tx, ry + 5.0, 11.0, C_TEXT_DIM, "Grid")
+    bind tx = tx + 32.0
+    bind gn = ds_selector("sv_gridsel", tx, ry + 5.0, 10.0, sv_grid_names(), st_get("sv_grid", 1.0), ds_col("mod"), "Where new notes and moves snap to")
+    if gn >= 0.0 { st_set("sv_grid", gn) }
+    bind tx = tx + ds_selector_w(10.0, sv_grid_names()) + 14.0
+    if tx < x + w - 60.0 {
+        bind fo = ds_switch("sv_follow", tx, ry + 4.0, 13.0, sel(cp, "", "FOLLOW"), st_get("sv_follow", 1.0) > 0.5, ds_col("ctl"), "Turn the pages with the playhead while playing")
+        if fo >= 0.0 { st_set("sv_follow", fo) }
+    }
+}
+
+# ── the pages ──────────────────────────────────────────────────────────────
+# load / reload the picture of a page into image slot `slot` when the engine drew it again
+fn sv_load(slot, r) {
+    bind gk = "sv_gen" + num_str(slot)
+    bind ik = "sv_img" + num_str(slot)
+    if list_get(r, 5) != st_get(gk, 0.0) {
+        if st_get(ik, 0.0 - 1.0) < 0.0 { st_set(ik, image_load(list_get(r, 6))) }
+        else { image_replace(st_get(ik, 0.0 - 1.0), list_get(r, 6)) }
+        st_set(gk, list_get(r, 5))
+    }
+}
+
+# playhead, selection ring and the note ghost over one page at (ix, iy) drawn at scale s
+fn sv_overlay(g, s, ix, iy, vx, vy, vw, vh, pos, mx, my, hot_page) {
+    bind cx = ix
+    bind cy = iy
+    bind cw = 990.0 * s
+    bind ch = 1400.0 * s
+    # the playhead: one line through every staff of the system that holds the beat
+    bind i = 3.0
+    bind k = 0.0
+    bind top = 100000.0
+    bind bot = 0.0 - 1.0
+    bind hx = 0.0
+    while k < list_get(g, 2) {
+        bind b0 = list_get(g, i + 1.0)
+        bind b1 = list_get(g, i + 2.0)
+        if pos >= b0 && pos < b1 {
+            bind top = min(top, list_get(g, i + 5.0))
+            bind bot = max(bot, list_get(g, i + 6.0))
+            bind hx = list_get(g, i + 3.0) + (pos - b0) / 4.0 * list_get(g, i + 4.0) + 14.0
+        }
+        bind i = i + 8.0 + list_get(g, i + 7.0) * 3.0
+        bind k = k + 1.0
+    }
+    if bot > 0.0 {
+        bind sx = ix + hx * s
+        # the primitives ignore the clip rectangle: keep the line inside the view by hand
+        bind ya = max(iy + (top - 14.0) * s, vy)
+        bind yz = min(iy + (bot + 14.0) * s, vy + vh)
+        if sx >= vx + 4.0 && sx < vx + vw - 4.0 && yz > ya {
+            px_rect(sx - 1.0, ya, 2.0, yz - ya, 16734799.0, 0.95)
+            if iy + (top - 14.0) * s >= vy { px_rect(sx - 4.0, iy + (top - 14.0) * s, 8.0, 3.0, 16734799.0, 0.95) }
+        }
+        st_set("sv_seen", 1.0)
+    }
+    # the selected note
+    if sv_has_sel() {
+        bind n0 = sv_n0(g)
+        bind nn = list_get(g, n0)
+        bind q = 0.0
+        while q < nn {
+            bind b = n0 + 1.0 + q * 5.0
+            if list_get(g, b) == st_get("sv_nt", 0.0 - 1.0) && list_get(g, b + 1.0) == st_get("sv_nk", 0.0) && abs(list_get(g, b + 2.0) - st_get("sv_ns", 0.0)) < 0.011 {
+                bind rx = ix + list_get(g, b + 3.0) * s
+                bind ry = iy + list_get(g, b + 4.0) * s
+                if rx > vx + 8.0 && rx < vx + vw - 8.0 && ry > vy + 8.0 && ry < vy + vh - 8.0 { px_ring(rx, ry, 9.0 * s + 2.0, 16777215.0, 0.95) }
+            }
+            bind q = q + 1.0
+        }
+    }
+    # a ghost where a click would add a note
+    if hot_page && st_get("sv_tool", 0.0) > 0.5 && mx >= max(cx, vx) && mx < min(cx + cw, vx + vw) && my >= max(cy, vy) && my < min(cy + ch, vy + vh) {
+        bind w = sv_find_staff(g, s, ix, iy, mx, my)
+        if len(w) > 0.5 {
+            px_ring(list_get(w, 3.0), list_get(w, 4.0), 5.0 * s + 1.0, 8978431.0, 0.9)
+            g_text(list_get(w, 3.0) + 10.0 * s, list_get(w, 4.0) - 16.0, 11.0, 8978431.0, trk_note(list_get(w, 2.0)))
+        }
+    }
+}
+
+# a press on a page: pick a note, add one (tool Add), move the playhead (Ctrl) or clear the selection
+fn sv_click(g, s, ix, iy, mx, my) {
+    bind px = (mx - ix) / s
+    if u_ctrl() {
+        bind w = sv_find_staff(g, s, ix, iy, mx, my)
+        if len(w) > 0.5 { daw_seek(list_get(w, 1.0)) }
+        return 0.0
+    }
+    bind q = sv_find_note(g, s, ix, iy, mx, my)
+    if q >= 0.0 {
+        bind b = sv_n0(g) + 1.0 + q * 5.0
+        sv_select(list_get(g, b), list_get(g, b + 1.0), list_get(g, b + 2.0))
+        sv_hear(list_get(g, b), list_get(g, b + 1.0))
+        return 0.0
+    }
+    if st_get("sv_tool", 0.0) > 0.5 {
+        bind w = sv_find_staff(g, s, ix, iy, mx, my)
+        if len(w) > 0.5 {
+            bind len = list_get(sv_lens(), st_get("sv_len", 2.0))
+            daw_undo_push()
+            if daw_sheet_edit(list_get(w, 0.0), 4.0, list_get(w, 2.0), list_get(w, 1.0), len) > 0.5 {
+                sv_select(list_get(w, 0.0), list_get(w, 2.0), list_get(w, 1.0))
+                sv_hear(list_get(w, 0.0), list_get(w, 2.0))
+            }
+            return 0.0
+        }
+    }
+    st_set("sv_nt", 0.0 - 1.0)
+}
+
+fn sheet_view(x, y, w, h) {
+    g_rect(x, y, w, h, c_rgb(16.0, 18.0, 24.0))
+    # a note heard by clicking is released a moment later
+    if st_get("pad_off_t", 0.0) > 0.0 && st_get("now", 0.0) > st_get("pad_off_t", 0.0) {
+        daw_live(st_get("pad_off_track", 0.0), st_get("pad_off_k", 60.0), 0.8, 0.0)
+        st_set("pad_off_t", 0.0)
+    }
+    bind cp = compact_w(w)
+    # two pages across a 1024 px window are too small to read: start zoomed in there (Ctrl + wheel or + / - to change)
+    if st_has("sv_zoom") < 0.5 { st_set("sv_zoom", sel(cp, 1.9, 1.0)) }
+    bind pw_parts = sel(cp, 124.0, 176.0)
+    bind ax = x + pw_parts
+    bind aw = w - pw_parts
+    bind ty = y + 64.0
+    bind vh = h - 64.0 - sel(st_get("sv_msg", "") != "", 22.0, 0.0)
+    sv_keys()
+    # nothing visible: say so
+    bind nvis = sv_visible_count()
+    st_set("sv_pages", st_get("sv_pages", 1.0))
+    if nvis < 0.5 && len(st_get("sh_scan", [])) > 1.0 {
+        g_text_c(ax + aw * 0.5, ty + vh * 0.5 - 8.0, 14.0, C_TEXT, "Every part is hidden")
+        g_text_c(ax + aw * 0.5, ty + vh * 0.5 + 14.0, 12.0, C_TEXT_DIM, "Show a part with the eye in the list on the left.")
+    } else {
+        bind zoom = clampf(st_get("sv_zoom", 1.0), 0.4, 3.0)
+        bind gap = 14.0
+        bind pw = clampf(floor(((aw - 24.0 - gap) * 0.5 * zoom) / 8.0) * 8.0, 160.0, 1400.0)
+        bind opts = sv_opts()
+        bind fd = sv_fonts()
+        bind pg = clampf(st_get("sv_page", 0.0), 0.0, max(0.0, st_get("sv_pages", 1.0) - 1.0))
+        bind pg = floor(pg / 2.0) * 2.0
+        bind r0 = daw_sheet_png(opts, fd, pg, pw)
+        if len(r0) < 6.5 {
+            g_text_c(ax + aw * 0.5, ty + vh * 0.5 - 10.0, 14.0, C_TEXT, "No notes to show yet")
+            g_text_c(ax + aw * 0.5, ty + vh * 0.5 + 12.0, 12.0, C_TEXT_DIM, "Draw MIDI clips in the Arranger or Piano Roll, or click here with the Add tool once a part has notes.")
+            st_set("sv_pages", 1.0)
+        } else {
+            bind np = list_get(r0, 0)
+            st_set("sv_pages", np)
+            sv_load(0.0, r0)
+            bind two = pg + 1.0 < np
+            bind r1 = []
+            if two {
+                bind r1 = daw_sheet_png(opts, fd, pg + 1.0, pw)
+                if len(r1) > 6.5 { sv_load(1.0, r1) } else { bind two = false }
+            }
+            bind ph = list_get(r0, 4)
+            bind total_w = pw * sel(two, 2.0, 1.0) + sel(two, gap, 0.0) + 16.0
+            # scrolling: wheel = down, Shift + wheel = sideways, Ctrl + wheel = zoom
+            if u_hot(ax, ty, aw, vh) && u_ctrl() && u_scroll() != 0.0 { st_set("sv_zoom", clampf(zoom * sel(u_scroll() > 0.0, 1.1, 0.909), 0.4, 3.0)) }
+            bind hxo = clampf(st_get("sv_hx", 0.0), 0.0, max(0.0, total_w - aw))
+            if u_hot(ax, ty, aw, vh) && u_shift() && u_scroll() != 0.0 { bind hxo = clampf(hxo - u_scroll() * 48.0, 0.0, max(0.0, total_w - aw)) }
+            st_set("sv_hx", hxo)
+            bind off = st_get("sv_scroll", 0.0)
+            bind off = u_scroll_y("sv_sb", ax, ty, aw - 1.0, vh, ph + 28.0, off)
+            st_set("sv_scroll", off)
+            bind ix0 = ax + max(8.0, (aw - total_w) * 0.5 + 8.0) - hxo
+            bind iy = ty + 12.0 - off
+            bind pos = daw_position()
+            bind mx = u_mx()
+            bind my = u_my()
+            bind in_view = mx >= ax && mx < ax + aw && my >= ty && my < ty + vh
+            bind s = pw / 990.0
+            bind pgi = 0.0
+            bind seen = 0.0
+            st_set("sv_seen", 0.0)
+            while pgi < sel(two, 2.0, 1.0) {
+                bind ix = ix0 + pgi * (pw + gap)
+                bind img = st_get("sv_img" + num_str(pgi), 0.0 - 1.0)
+                if img >= 0.0 {
+                    # a shadow under the page, cut to the view by hand (the primitives ignore the clip rectangle)
+                    bind sx0 = max(ix - 3.0, ax)
+                    bind sx1 = min(ix + pw + 3.0, ax + aw)
+                    bind sy0 = max(iy - 3.0, ty)
+                    bind sy1 = min(iy + ph + 3.0, ty + vh)
+                    if sx1 > sx0 && sy1 > sy0 { px_rect(sx0, sy0, sx1 - sx0, sy1 - sy0, 0.0, 0.5) }
+                    image_draw(img, ix, iy, pw, ph, ax, ty, aw, vh)
+                }
+                bind g = daw_sheet_geo(opts, pg + pgi)
+                if len(g) > 4.0 {
+                    sv_overlay(g, s, ix, iy, ax, ty, aw, vh, pos, mx, my, in_view)
+                    if in_view && u_pressed() && mx >= ix && mx < ix + pw && my >= iy && my < iy + ph && st_get("blk", 0.0) < 0.5 { sv_click(g, s, ix, iy, mx, my) }
+                }
+                bind pgi = pgi + 1.0
+            }
+            # follow the playhead: when it is on neither page, find its page and turn to it
+            if daw_playing() > 0.5 && st_get("sv_follow", 1.0) > 0.5 && st_get("sv_seen", 0.0) < 0.5 && st_get("now", 0.0) - st_get("sv_ft", 0.0) > 0.4 {
+                st_set("sv_ft", st_get("now", 0.0))
+                bind fp = 0.0
+                while fp < np {
+                    bind fg = daw_sheet_geo(opts, fp)
+                    bind fi = 3.0
+                    bind fk = 0.0
+                    while len(fg) > 4.0 && fk < list_get(fg, 2) {
+                        if pos >= list_get(fg, fi + 1.0) && pos < list_get(fg, fi + 2.0) {
+                            st_set("sv_page", floor(fp / 2.0) * 2.0)
+                            st_set("sv_scroll", 0.0)
+                            bind fp = np
+                        }
+                        bind fi = fi + 8.0 + list_get(fg, fi + 7.0) * 3.0
+                        bind fk = fk + 1.0
+                    }
+                    bind fp = fp + 1.0
+                }
+            }
+        }
+    }
+    if st_get("sv_msg", "") != "" {
+        g_rect(ax, y + h - 22.0, aw, 22.0, C_ARR_BG)
+        g_text_fit(ax + 12.0, y + h - 17.0, aw - 24.0, 11.0, ds_col("ctl"), st_get("sv_msg", ""))
+    }
+    sv_parts_panel(x, ty, pw_parts, h - 64.0, cp)
+    sv_toolbar(x, y, w, cp)
+}

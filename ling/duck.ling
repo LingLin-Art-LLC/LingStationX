@@ -1,0 +1,253 @@
+# ━━━ duck.ling — sidechain ducking from the notes of another track ━━━
+# Pick a track (say the drum kit), what triggers it (the kick, the snare, every note ...) and the tracks that should get out of its way. Each target
+# gets a Ducker effect and a Duck route from the source; the dip is read from the source's notes, so only the kick of a kit ducks, it is exact to
+# the sample, and it works while the source is muted. State: dk_src, dk_key, dk_on:<track> ticks, dk_depth (dB), dk_attack / dk_hold / dk_release (ms),
+# dk_curve 0..1, dk_page, dk_msg.
+
+fn dk_defaults() {
+    if st_has("dk_depth") < 0.5 {
+        st_set("dk_depth", 14.0)
+        st_set("dk_attack", 3.0)
+        st_set("dk_hold", 30.0)
+        st_set("dk_release", 260.0)
+        st_set("dk_curve", 0.35)
+    }
+}
+
+# the first drum kit, else the first track
+fn dk_default_source() {
+    bind n = daw_track_count()
+    bind i = 0.0
+    while i < n {
+        if daw_track_kind(i) == "drums" { return i }
+        bind i = i + 1.0
+    }
+    return 0.0
+}
+
+fn duck_open() {
+    dk_defaults()
+    if daw_track_count() < 1.5 {
+        st_set("status", "Sidechain ducking needs at least two tracks")
+        return 0.0
+    }
+    st_set("dk_src", dk_default_source())
+    st_set("dk_src_seen", 0.0 - 1.0)
+    st_set("dk_page", 0.0)
+    st_set("dk_msg", "")
+    modal_open("duck")
+}
+
+# what the chosen source can key from: [label, notes, count]*
+fn dk_keys() { return daw_duck_keys(st_get("dk_src", 0.0)) }
+
+# a new source: choose the most useful trigger (the kick when it plays, else every hit / note) and tick the tracks that are not drums
+fn dk_source_changed() {
+    bind src = st_get("dk_src", 0.0)
+    bind keys = dk_keys()
+    bind pick = 0.0
+    bind n = len(keys) / 3.0
+    bind i = 0.0
+    bind found = false
+    while i < n {
+        if !found && list_get(keys, i * 3.0 + 2.0) > 0.5 && (i == 0.0 || list_get(keys, i * 3.0) != "Every note") { bind pick = i bind found = true }
+        bind i = i + 1.0
+    }
+    st_set("dk_key", pick)
+    bind tc = daw_track_count()
+    bind t = 0.0
+    while t < tc {
+        st_set("dk_on:" + num_str(t), sel(t != src && daw_track_kind(t) != "drums", 1.0, 0.0))
+        bind t = t + 1.0
+    }
+    st_set("dk_src_seen", src)
+    st_set("dk_page", 0.0)
+}
+
+fn dk_apply() {
+    bind src = st_get("dk_src", 0.0)
+    bind keys = dk_keys()
+    bind ki = st_get("dk_key", 0.0)
+    bind notes = sel(ki * 3.0 + 1.0 < len(keys), list_get(keys, ki * 3.0 + 1.0), "")
+    bind tc = daw_track_count()
+    bind made = 0.0
+    daw_undo_push()
+    bind t = 0.0
+    while t < tc {
+        if t != src && st_get("dk_on:" + num_str(t), 0.0) > 0.5 {
+            bind r = daw_duck_add(src, t, notes)
+            if len(r) > 0.5 {
+                daw_duck_set(t, st_get("dk_depth", 14.0), st_get("dk_attack", 3.0), st_get("dk_hold", 30.0), st_get("dk_release", 260.0), st_get("dk_curve", 0.35))
+                bind made = made + 1.0
+            }
+        }
+        bind t = t + 1.0
+    }
+    if made < 0.5 {
+        st_set("dk_msg", "Nothing was made: tick at least one other track (a track cannot duck from one that is fed by it)")
+        return 0.0
+    }
+    st_set("dk_msg", "Ducking " + num_str(made) + " track" + sel(made == 1.0, "", "s") + " from " + daw_track_name(src) + sel(notes == "", "", " (notes " + notes + ")"))
+    st_set("status", st_get("dk_msg", "") + " (Ctrl+Z undoes)")
+}
+
+# the tempo-synced release: a fraction of a beat
+fn dk_beat_ms(frac) { return clampf(60000.0 / max(daw_bpm(), 20.0) * frac, 30.0, 1200.0) }
+
+fn modal_duck() {
+    dk_defaults()
+    win_begin("Sidechain duck", 800.0, 620.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    bind tc = daw_track_count()
+    bind src = st_get("dk_src", 0.0)
+    if src >= tc { bind src = 0.0 st_set("dk_src", 0.0) }
+    if st_get("dk_src_seen", 0.0 - 1.0) != src { dk_source_changed() }
+    # who ducks whom
+    g_text(x + 16.0, y + 6.0, 12.0, C_TEXT_DIM, "Duck from")
+    bind names = []
+    bind i = 0.0
+    while i < tc {
+        bind names = list_push(names, daw_track_name(i))
+        bind i = i + 1.0
+    }
+    bind r = u_combo("dk_src_cb", x + 90.0, y + 2.0, 220.0, 24.0, names, src)
+    if r >= 0.0 && r != src { st_set("dk_src", r) bind src = r }
+    g_text(x + 330.0, y + 6.0, 12.0, C_TEXT_DIM, "triggered by")
+    bind keys = dk_keys()
+    bind nk = len(keys) / 3.0
+    bind ki = st_get("dk_key", 0.0)
+    bind kx = x + 418.0
+    bind k = 0.0
+    while k < nk {
+        bind lab = list_get(keys, k * 3.0) + " (" + num_str(list_get(keys, k * 3.0 + 2.0)) + ")"
+        bind w = g_text_w(11.0, lab) + 16.0
+        if kx + w < x + 784.0 {
+            if u_tab("dk_k" + num_str(k), kx, y + 2.0, w, 24.0, lab, ki == k, 0.0) { st_set("dk_key", k) }
+            bind kx = kx + w + 4.0
+        }
+        bind k = k + 1.0
+    }
+    # the tracks that get out of the way
+    g_text(x + 16.0, y + 42.0, 12.0, C_TEXT_DIM, "Tracks that duck")
+    bind page = st_get("dk_page", 0.0)
+    bind per = 8.0
+    bind others = []
+    bind t = 0.0
+    while t < tc {
+        if t != src { bind others = list_push(others, t) }
+        bind t = t + 1.0
+    }
+    bind no = len(others)
+    bind maxpage = max(0.0, ceil(no / per) - 1.0)
+    if page > maxpage { bind page = maxpage st_set("dk_page", page) }
+    bind rr = 0.0
+    while rr < per {
+        bind idx = page * per + rr
+        if idx < no {
+            bind tt = list_get(others, idx)
+            bind ry = y + 62.0 + floor(rr / 2.0) * 28.0
+            bind rx = x + 16.0 + (rr % 2.0) * 386.0
+            g_rrect_a(rx, ry, 378.0, 26.0, 3.0, C_BG_DEEP, 0.5)
+            bind on = st_get("dk_on:" + num_str(tt), 0.0) > 0.5
+            if u_check("dk_c" + num_str(tt), rx + 6.0, ry + 4.0, "", on) { st_set("dk_on:" + num_str(tt), sel(on, 0.0, 1.0)) }
+            g_rect(rx + 32.0, ry + 4.0, 4.0, 18.0, c_track(tt))
+            g_text_fit(rx + 42.0, ry + 7.0, 250.0, 12.0, C_TEXT, daw_track_name(tt))
+            g_text_r(rx + 370.0, ry + 8.0, 10.0, C_TEXT_DIM, daw_track_inst(tt))
+        }
+        bind rr = rr + 1.0
+    }
+    if maxpage > 0.5 {
+        if u_button("dk_prev", x + 340.0, y + 174.0, 30.0, 20.0, "<", 0.0) { st_set("dk_page", max(0.0, page - 1.0)) }
+        g_text(x + 380.0, y + 178.0, 11.0, C_TEXT_DIM, "page " + num_str(page + 1.0) + " of " + num_str(maxpage + 1.0))
+        if u_button("dk_next", x + 450.0, y + 174.0, 30.0, 20.0, ">", 0.0) { st_set("dk_page", min(maxpage, page + 1.0)) }
+    }
+    # how it ducks
+    bind cy = y + 204.0
+    g_text(x + 16.0, cy + 4.0, 12.0, C_TEXT_DIM, "Depth")
+    bind dv = u_hslider("dk_dp", x + 90.0, cy, 170.0, 20.0, st_get("dk_depth", 14.0), 0.0, 30.0, C_RED)
+    if u_has(dv) { st_set("dk_depth", dv) }
+    g_text(x + 266.0, cy + 4.0, 11.0, C_TEXT, num_str(round(st_get("dk_depth", 14.0))) + " dB")
+    g_text(x + 16.0, cy + 34.0, 12.0, C_TEXT_DIM, "Attack")
+    bind av = u_hslider("dk_at", x + 90.0, cy + 30.0, 170.0, 20.0, st_get("dk_attack", 3.0), 0.5, 40.0, C_BLUE)
+    if u_has(av) { st_set("dk_attack", av) }
+    g_text(x + 266.0, cy + 34.0, 11.0, C_TEXT, fmt1(st_get("dk_attack", 3.0)) + " ms")
+    g_text(x + 16.0, cy + 64.0, 12.0, C_TEXT_DIM, "Hold")
+    bind hv = u_hslider("dk_ho", x + 90.0, cy + 60.0, 170.0, 20.0, st_get("dk_hold", 30.0), 0.0, 200.0, C_ORANGE)
+    if u_has(hv) { st_set("dk_hold", hv) }
+    g_text(x + 266.0, cy + 64.0, 11.0, C_TEXT, num_str(round(st_get("dk_hold", 30.0))) + " ms")
+    g_text(x + 16.0, cy + 94.0, 12.0, C_TEXT_DIM, "Release")
+    bind rv = u_hslider("dk_re", x + 90.0, cy + 90.0, 170.0, 20.0, st_get("dk_release", 260.0), 30.0, 1200.0, C_GREEN)
+    if u_has(rv) { st_set("dk_release", rv) }
+    g_text(x + 266.0, cy + 94.0, 11.0, C_TEXT, num_str(round(st_get("dk_release", 260.0))) + " ms")
+    g_text(x + 16.0, cy + 124.0, 12.0, C_TEXT_DIM, "Curve")
+    bind cv = u_hslider("dk_cu", x + 90.0, cy + 120.0, 170.0, 20.0, st_get("dk_curve", 0.35), 0.0, 1.0, C_VIOLET)
+    if u_has(cv) { st_set("dk_curve", cv) }
+    g_text(x + 266.0, cy + 124.0, 11.0, C_TEXT, sel(st_get("dk_curve", 0.35) < 0.3, "quick", sel(st_get("dk_curve", 0.35) < 0.6, "smooth", "pumping")))
+    # tempo-synced releases and ready-made settings
+    g_text(x + 16.0, cy + 154.0, 12.0, C_TEXT_DIM, "Release in time")
+    bind fr = [["1/16", 0.25], ["1/8", 0.5], ["1/4", 1.0]]
+    bind fi = 0.0
+    while fi < 3.0 {
+        if u_tab("dk_f" + num_str(fi), x + 130.0 + fi * 58.0, cy + 150.0, 54.0, 22.0, list_get(list_get(fr, fi), 0.0), false, 0.0) { st_set("dk_release", dk_beat_ms(list_get(list_get(fr, fi), 1.0) * 0.9)) }
+        bind fi = fi + 1.0
+    }
+    g_text(x + 16.0, cy + 184.0, 12.0, C_TEXT_DIM, "Settings")
+    bind pn = ["Kick duck", "Hard pump", "Gentle breath", "Tight gate"]
+    bind pv = [[14.0, 3.0, 24.0, 200.0, 0.35], [25.0, 2.0, 40.0, 320.0, 0.2], [8.0, 12.0, 0.0, 480.0, 0.5], [30.0, 1.0, 60.0, 140.0, 0.7]]
+    bind pi = 0.0
+    while pi < 4.0 {
+        if u_tab("dk_p" + num_str(pi), x + 90.0 + pi * 110.0, cy + 180.0, 106.0, 22.0, list_get(pn, pi), false, 0.0) {
+            bind vv = list_get(pv, pi)
+            st_set("dk_depth", list_get(vv, 0.0))
+            st_set("dk_attack", list_get(vv, 1.0))
+            st_set("dk_hold", list_get(vv, 2.0))
+            st_set("dk_release", list_get(vv, 3.0))
+            st_set("dk_curve", list_get(vv, 4.0))
+        }
+        bind pi = pi + 1.0
+    }
+    # the dip itself
+    bind gx = x + 320.0
+    bind gy = cy
+    bind gw = 456.0
+    bind gh = 140.0
+    g_rrect(gx, gy, gw, gh, 4.0, C_BG_DEEP)
+    g_text(gx + 8.0, gy + 6.0, 10.0, C_TEXT_DIM, "one hit of the trigger")
+    bind shape = daw_duck_shape(st_get("dk_depth", 14.0), st_get("dk_attack", 3.0), st_get("dk_hold", 30.0), st_get("dk_release", 260.0), st_get("dk_curve", 0.35), 64.0)
+    g_rect(gx + 8.0, gy + 26.0, gw - 16.0, 1.0, C_GRID_MIN)
+    bind lx = gx + 10.0
+    bind ly = gy + 26.0
+    bind q = 0.0
+    while q < len(shape) {
+        bind px = gx + 10.0 + (gw - 20.0) * q / (len(shape) - 1.0)
+        bind py = gy + 26.0 + (1.0 - list_get(shape, q)) * (gh - 40.0) * 1.15
+        if q > 0.5 { g_line(lx, ly, px, py, C_GREEN) }
+        bind lx = px
+        bind ly = py
+        bind q = q + 1.0
+    }
+    g_text_r(gx + gw - 8.0, gy + gh - 14.0, 10.0, C_TEXT_DIM, "total " + num_str(round(st_get("dk_attack", 3.0) + st_get("dk_hold", 30.0) + st_get("dk_release", 260.0))) + " ms")
+    # what is set up already
+    bind ey = y + 420.0
+    g_text(x + 16.0, ey, 12.0, C_TEXT_DIM, "Ducking in this project")
+    bind list = daw_duck_list()
+    bind nl = len(list) / 5.0
+    if nl < 0.5 { g_text(x + 16.0, ey + 22.0, 11.0, C_TEXT_DIM, "none yet") }
+    bind li = 0.0
+    while li < min(nl, 3.0) {
+        bind b = li * 5.0
+        bind ly2 = ey + 20.0 + li * 24.0
+        bind notes = list_get(list, b + 3.0)
+        g_text_fit(x + 16.0, ly2 + 4.0, 560.0, 11.0, C_TEXT, daw_track_name(list_get(list, b + 1.0)) + sel(notes == "", "  (every note)", "  (notes " + notes + ")") + "   ducks   " + daw_track_name(list_get(list, b + 2.0)))
+        if u_button("dk_rm" + num_str(li), x + 700.0, ly2, 76.0, 20.0, "Remove", 0.0) {
+            daw_undo_push()
+            daw_duck_remove(list_get(list, b), 1.0)
+        }
+        bind li = li + 1.0
+    }
+    if nl > 3.5 { g_text(x + 16.0, ey + 24.0 + 3.0 * 24.0, 11.0, C_TEXT_DIM, "... and " + num_str(nl - 3.0) + " more (they are in the Node Editor)") }
+    if st_get("dk_msg", "") != "" { g_text_fit(x + 16.0, y + 540.0, 768.0, 12.0, C_GREEN, st_get("dk_msg", "")) }
+    if u_button("dk_go", x + 280.0, y + 566.0, 130.0, 28.0, "Apply", C_SEL) { dk_apply() }
+    if u_button("dk_close", x + 420.0, y + 566.0, 100.0, 28.0, "Close", 0.0) { modal_close() }
+}

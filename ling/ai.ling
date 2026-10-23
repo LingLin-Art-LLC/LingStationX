@@ -26,6 +26,10 @@ fn ai_tokenizer(gguf) {
 # load the model once per session; returns the handle or -1
 fn ai_load() {
     if st_get("ai_handle", 0.0 - 1.0) >= 0.0 { return st_get("ai_handle", 0.0 - 1.0) }
+    if st_get("ai_off", 0.0) > 0.5 {
+        st_set("ai_msg", "AI is off: this ling.exe was built without the language model (llm). Build it with: cargo build --release --features llm --bin ling")
+        return 0.0 - 1.0
+    }
     bind g = ai_gguf()
     if g == "" {
         st_set("ai_msg", "No Qwen3 model found - choose a .gguf in Settings > AI")
@@ -51,12 +55,18 @@ fn ai_genre_system() {
 }
 
 # what the plugins are, so the model can match a part to the one that suits it best
-fn ai_plugin_guide() {
+# what the plugins are and what each role will sound like in this genre (measured by the engine: only patches that play in tune and do not clash)
+fn ai_plugin_guide(genre) {
+    return daw_ai_palette(genre) + "
+"
+}
+
+fn ai_plugin_guide_old() {
     return "The instruments available are: Ling Prism (an analog-style synth for leads, pads, basses, plucks and arps; its presets are named after Sytrus and Harmor sounds, such as Hoover Dark, Bass Donk, Classic Trance Pad, Supersaw Lead, Moonlight EP), Ling Growl (bass music: wobble, neuro and reese basses, laser leads), Ling Synth X (a simple synth with Electronic GM patches: square leads, house pianos, acid bass), Ling Voice (singing voices), Ling Membrane (drum kits) and General MIDI sounds (acoustic strings, brass, piano, guitar). Parts played by the FL Studio plugins Sytrus, Harmor, Morphine, Sawer, Toxic Biohazard, Poizone or FLEX usually suit Prism; 3x Osc and MiniSynth suit Ling Synth X; FPC, Drumaxx and Kick are drums. Acoustic genres (orchestral, folk, jazz, rock, cinematic) keep acoustic parts on General MIDI. "
 }
 
-fn ai_system() {
-    return ai_plugin_guide() + "You are a music producer. For each numbered part of a song, say its musical role, using only the roles you are given. Answer with one JSON object and nothing else, like {\"style\": \"deep house\", \"parts\": [{\"part\": 0, \"role\": \"drums\"}, {\"part\": 1, \"role\": \"sub bass\"}]}. Low single-note parts are basses, sustained chords are pads or strings, short high notes are plucks or arps, single-note lines in the middle or high register are leads. Drum parts are drums."
+fn ai_system(genre) {
+    return ai_plugin_guide(genre) + "You are a music producer. For each numbered part of a song, say its musical role, using only the roles you are given. Answer with one JSON object and nothing else, like {\"style\": \"deep house\", \"parts\": [{\"part\": 0, \"role\": \"drums\"}, {\"part\": 1, \"role\": \"sub bass\"}]}. Low single-note parts are basses, sustained chords are pads or strings, short high notes are plucks or arps, single-note lines in the middle or high register are leads. Drum parts are drums."
 }
 
 # one worked example, so even a small model copies the exact shape
@@ -127,8 +137,8 @@ fn ai_tick() {
             st_set("ai_genre", g)
             bind user = daw_ai_prompt(st_get("imp_path", "")) + "
 The song's genre is " + g + "."
-            bind n = len(st_get("imp_parts", [])) / 6.0
-            bind job2 = llm_generate_start(st_get("ai_handle", 0.0), ai_system(), ai_example() + "<|user|>
+            bind n = len(st_get("imp_parts", [])) / 8.0
+            bind job2 = llm_generate_start(st_get("ai_handle", 0.0), ai_system(g), ai_example() + "<|user|>
 " + user + "
 ", 60.0 + n * 26.0, 0.1, 0.9)
             if job2 == "" {
@@ -156,7 +166,7 @@ fn ai_apply(raw) {
     println("[ai] model reply: ", raw)
     bind picks = daw_ai_choose(st_get("imp_path", ""), raw, st_get("ai_genre", ""))
     bind parts = st_get("imp_parts", [])
-    bind n = len(parts) / 6.0
+    bind n = len(parts) / 8.0
     bind done = 0.0
     bind i = 0.0
     while i < len(picks) / 4.0 {
@@ -175,6 +185,9 @@ fn ai_apply(raw) {
             bind c = ai_find(names, patch)
             st_set("imp_k" + num_str(pi), k)
             st_set("imp_c" + num_str(pi), sel(c >= 0.0, c, 0.0))
+            # a library drum sample: the model's words are what is looked for
+            if plugin == "lib" { st_set("imp_kw" + num_str(pi), patch)
+                st_set("imp_c" + num_str(pi), 0.0) }
             st_set("imp_why" + num_str(pi), why)
             bind done = done + 1.0
         }
@@ -290,7 +303,7 @@ fn cmp_ai_tick() {
 
 # ── derive: describe a synth's parameters to the model and apply its "similar but different" version ─────────
 fn derive_system() {
-    return "You are a synth sound designer. You are given some parameters of a synthesizer sound as a JSON object (every value between 0 and 1) and a request. Answer with the same JSON object, the same names in the same order, with new values that make a similar but different sound that fits the request. Answer with the JSON object and nothing else."
+    return "You are a synth sound designer. You are given some parameters of a synthesizer sound as a JSON object (every value between 0 and 1) and a request. Answer with the same JSON object: exactly the same names in the same order (never invent or rename a parameter), with new values that make a similar but different sound that fits the request. Change most of the values by a clearly audible amount. Answer with the JSON object and nothing else."
 }
 
 fn derive_example() {
@@ -353,9 +366,10 @@ fn derive_tick() {
             return 0.0
         }
         bind req = st_get("dv_hint", "")
-        bind user = daw_derive_prompt(t, floor(time_now() * 7.0)) + "
+        bind seed = floor(time_now() * 7.0)
+        bind user = daw_derive_prompt(t, seed) + "
 Request: " + sel(str_trim(req) == "", "a similar but different sound", req)
-        bind job = llm_generate_start(h, derive_system(), derive_example() + "<|user|>
+        bind job = llm_generate_start(h, derive_system(), daw_derive_example(t, seed) + "<|user|>
 " + user + "
 ", 330.0, 0.3, 0.9)
         if job == "" {
@@ -374,6 +388,115 @@ Request: " + sel(str_trim(req) == "", "a similar but different sound", req)
             println("[ai] derive reply: ", part)
             st_set("dv_state", 0.0)
             derive_finish(t, part)
+        }
+    }
+}
+
+# ── articulate: Qwen (or the local chooser) writes automation lanes for all / random / one track's parameters ─────────────
+# state ar_state: 0 idle, 1 about to load the model, 2 generating a chunk; ar_i the chunk being asked about, ar_n how many there are
+
+fn artic_open(t) {
+    st_set("ar_t", t)
+    if st_has("ar_amt") < 0.5 { st_set("ar_amt", 0.5) }
+    if st_has("ar_count") < 0.5 { st_set("ar_count", 8.0) }
+    if st_has("ar_model") < 0.5 { st_set("ar_model", 1.0) }
+    modal_open("artic")
+}
+
+# mode: "single" (track t), "random" or "all" (every melodic track)
+fn artic_start(mode, t) {
+    if st_get("ar_state", 0.0) > 0.5 { return 0.0 }
+    daw_undo_push()
+    bind n = daw_artic_begin(mode, t, st_get("ar_count", 8.0), floor(time_now() * 10.0), st_get("ar_amt", 0.5), st_get("ar_prompt", ""))
+    if n < 0.5 {
+        daw_artic_end()
+        st_set("ar_msg", "Nothing to automate: every parameter of that track is a switch, a level or already has a lane")
+        return 0.0
+    }
+    st_set("ar_n", n)
+    st_set("ar_i", 0.0)
+    st_set("ar_wait", 0.0)
+    st_set("ar_used", 0.0)
+    st_set("ar_msg", "")
+    if ai_enabled() && st_get("ar_model", 1.0) > 0.5 {
+        st_set("ar_state", 1.0)
+        st_set("ar_status", "Loading Qwen3 ...")
+    } else {
+        artic_local_all()
+    }
+}
+
+# no model: the local chooser writes every chunk at once
+fn artic_local_all() {
+    bind i = 0.0
+    while i < st_get("ar_n", 0.0) {
+        daw_artic_apply(i, "")
+        bind i = i + 1.0
+    }
+    artic_finish(false)
+}
+
+fn artic_finish(used_model) {
+    bind info = daw_artic_info()
+    daw_artic_end()
+    st_set("ar_state", 0.0)
+    bind how = sel(used_model, "Qwen chose the articulations: ", "Chose the articulations locally (no model): ")
+    st_set("status", how + info + " (Ctrl+Z undoes)")
+    st_set("ar_msg", "")
+    if st_get("modal", "") == "artic" { modal_close() }
+}
+
+fn artic_cancel() {
+    daw_artic_end()
+    st_set("ar_state", 0.0)
+    st_set("ar_msg", "Cancelled")
+}
+
+# called every frame (main.ling)
+fn artic_tick() {
+    bind state = st_get("ar_state", 0.0)
+    if state == 0.0 { return 0.0 }
+    bind i = st_get("ar_i", 0.0)
+    if state == 1.0 {
+        if st_get("ar_wait", 0.0) < 1.5 { st_set("ar_wait", st_get("ar_wait", 0.0) + 1.0) return 0.0 }
+        bind h = ai_load()
+        if h < 0.0 {
+            artic_local_all()
+            st_set("status", "Articulate: no model (" + st_get("ai_msg", "") + ") - chose locally")
+            return 0.0
+        }
+        bind job = llm_generate_start(h, daw_artic_system(), daw_artic_prompt(i), 420.0, 0.4, 0.9)
+        if job == "" {
+            artic_local_all()
+            return 0.0
+        }
+        st_set("ar_job", job)
+        st_set("ar_state", 2.0)
+    } else if state == 2.0 {
+        bind job = st_get("ar_job", "")
+        bind part = llm_generate_poll(job)
+        st_set("ar_status", "Qwen is articulating part " + num_str(i + 1.0) + " of " + num_str(st_get("ar_n", 1.0)) + " ... " + num_str(str_len(part)) + " characters")
+        if llm_generate_done(job) {
+            println("[ai] articulate reply: ", part)
+            daw_artic_apply(i, part)
+            bind i = i + 1.0
+            st_set("ar_i", i)
+            if i >= st_get("ar_n", 0.0) {
+                artic_finish(true)
+            } else {
+                bind h = ai_load()
+                bind job2 = llm_generate_start(h, daw_artic_system(), daw_artic_prompt(i), 420.0, 0.4, 0.9)
+                if job2 == "" {
+                    # the model stopped answering: the local chooser finishes the rest
+                    while i < st_get("ar_n", 0.0) {
+                        daw_artic_apply(i, "")
+                        bind i = i + 1.0
+                    }
+                    artic_finish(true)
+                } else {
+                    st_set("ar_job", job2)
+                }
+            }
         }
     }
 }

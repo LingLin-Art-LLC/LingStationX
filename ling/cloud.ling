@@ -1,0 +1,268 @@
+# ━━━ cloud.ling — File > Save to Cloud: the project, with its details, to studio.linglin.art ━━━
+# The dialog fills in the title, artist, genre, tags, description and lyrics from the project (File > Metadata, the lyrics typed on
+# the clips, the tempo / key / instruments), lets them be edited, and uploads the saved project's folder (zipped by the engine) as a
+# new project - or as a new version of the one it was saved to before (remembered in the project's meta "cloud.slug").
+# Signing in: username / e-mail and password once (POST /api/login answers with the account's API token, which is kept in
+# settings.txt; the password is not), or paste the API token from the site's Account page. Uploading needs a Studio subscription.
+# Engine: daw_cloud_* (ling-daw/src/api/cloud_api.rs); site side: studio.linglin.art /api/login, /api/me, /api/upload.
+# State keys: cl_*.
+
+fn cl_base() {
+    bind b = str_trim(st_get("cl_base", ""))
+    return sel(b == "", "https://studio.linglin.art", b)
+}
+
+# a string / boolean field of a small JSON reply ("" / false when it is not there)
+fn cl_json_str(body, key) {
+    bind at = str_find(body, "\"" + key + "\":\"")
+    if at < 0.0 { return "" }
+    bind rest = str_slice(body, at + str_len(key) + 4.0, str_len(body))
+    bind out = ""
+    bind i = 0.0
+    bind n = str_len(rest)
+    bind more = true
+    while more && i < n {
+        bind c = str_slice(rest, i, i + 1.0)
+        if c == "\\" && i + 1.0 < n {
+            bind out = out + str_slice(rest, i + 1.0, i + 2.0)
+            bind i = i + 2.0
+        } else if c == "\"" {
+            bind more = false
+        } else {
+            bind out = out + c
+            bind i = i + 1.0
+        }
+    }
+    return out
+}
+fn cl_json_true(body, key) { return str_find(body, "\"" + key + "\":true") >= 0.0 }
+
+fn cl_join(items, sep) {
+    bind out = ""
+    bind i = 0.0
+    while i < len(items) {
+        bind out = out + sel(i > 0.0, sep, "") + list_get(items, i)
+        bind i = i + 1.0
+    }
+    return out
+}
+
+fn cl_signed_in() { return st_get("cl_token", "") != "" }
+
+# the song's details, from the project
+fn cl_fill() {
+    bind nm = daw_project_name()
+    bind title = daw_meta_get("title")
+    if title == "" { bind title = nm }
+    bind artist = daw_meta_get("artist")
+    if artist == "" { bind artist = st_get("cl_display", "") }
+    if artist == "" && reg_on() { bind artist = list_get(st_get("reg_f", []), 4) }
+    bind genre = daw_meta_get("genre")
+    # what it is: tempo, key, the instruments
+    bind n = daw_track_count()
+    bind names = []
+    bind i = 0.0
+    while i < n && i < 12.0 {
+        bind names = list_push(names, daw_track_name(i))
+        bind i = i + 1.0
+    }
+    bind key = daw_meta_get("song.key")
+    bind auto = num_str(round(daw_bpm())) + " BPM" + sel(key == "", "", " in " + key) + ", " + num_str(n) + " tracks: " + cl_join(names, ", ") + ". Made in LingStationX."
+    bind desc = daw_meta_get("comment")
+    if desc == "" { bind desc = auto }
+    bind tags = str_lower(str_replace(genre, "/", ","))
+    if tags != "" { bind tags = tags + ", " }
+    st_set("cl_title", title)
+    st_set("cl_artist", artist)
+    st_set("cl_genre", genre)
+    st_set("cl_tags", tags + "lingstationx")
+    st_set("cl_desc", desc)
+    st_set("cl_lyrics", daw_cloud_lyrics())
+    st_set("cl_note", "Saved from LingStationX")
+    st_set("cl_slug", daw_meta_get("cloud.slug"))
+    st_set("cl_newver", sel(daw_meta_get("cloud.slug") == "", 0.0, 1.0))
+}
+
+fn cloud_open() {
+    if daw_project_path() == "" {
+        st_set("status", "Save to Cloud: save the project first (File > Save Project)")
+        do_action("file.save")
+        if daw_project_path() == "" { return 0.0 }
+    }
+    cl_fill()
+    st_set("cl_msg", "")
+    st_set("cl_url", "")
+    modal_open("cloud")
+    if cl_signed_in() && st_get("cl_job", "") == "" {
+        if daw_cloud_me(cl_base(), st_get("cl_token", "")) { st_set("cl_job", "me") }
+    }
+}
+
+fn cl_signin() {
+    bind u = str_trim(st_get("cl_login", ""))
+    if u == "" || st_get("cl_pw", "") == "" {
+        st_set("cl_msg", "Enter your username (or e-mail) and password.")
+        return 0.0
+    }
+    if daw_cloud_login(cl_base(), u, st_get("cl_pw", "")) {
+        st_set("cl_job", "login")
+        st_set("cl_msg", "Signing in ...")
+    }
+}
+
+fn cl_signout() {
+    st_set("cl_token", "")
+    st_set("cl_user", "")
+    st_set("cl_display", "")
+    st_set("cl_sub", 0.0)
+    settings_save()
+}
+
+fn cl_upload() {
+    if !cl_signed_in() {
+        st_set("cl_msg", "Sign in first.")
+        return 0.0
+    }
+    if str_trim(st_get("cl_title", "")) == "" {
+        st_set("cl_msg", "Give the song a title.")
+        return 0.0
+    }
+    # the latest edits go up: save first, and keep the details in the project too
+    daw_meta_set("title", st_get("cl_title", ""))
+    daw_meta_set("artist", st_get("cl_artist", ""))
+    daw_meta_set("genre", st_get("cl_genre", ""))
+    do_action("file.save")
+    bind vis = list_get(["private", "unlisted", "public"], st_get("cl_vis", 0.0))
+    bind f = ["title", st_get("cl_title", ""), "artist", st_get("cl_artist", ""), "genre", st_get("cl_genre", ""), "tags", st_get("cl_tags", ""), "description", st_get("cl_desc", ""), "lyrics", st_get("cl_lyrics", ""), "visibility", vis, "note", st_get("cl_note", "")]
+    if st_get("cl_newver", 0.0) > 0.5 && st_get("cl_slug", "") != "" { bind f = list_push(list_push(f, "project"), st_get("cl_slug", "")) }
+    if daw_cloud_upload(cl_base(), st_get("cl_token", ""), daw_project_path(), f) {
+        st_set("cl_job", "upload")
+        st_set("cl_msg", "Uploading ...")
+        st_set("cl_url", "")
+    } else { st_set("cl_msg", daw_status()) }
+}
+
+# every frame: follow the request
+fn cloud_tick() {
+    bind job = st_get("cl_job", "")
+    if job == "" { return 0.0 }
+    bind r = daw_cloud_poll()
+    bind state = list_get(r, 0)
+    if state > 0.5 && state < 1.5 {
+        st_set("cl_pct", list_get(r, 2))
+        return 0.0
+    }
+    st_set("cl_job", "")
+    if state < 0.0 {
+        st_set("cl_msg", sel(job == "upload", "Upload failed: ", sel(job == "login", "Sign-in failed: ", "")) + list_get(r, 1))
+        if job == "me" && str_starts_with(list_get(r, 1), "401") { cl_signout() }
+        return 0.0
+    }
+    bind body = list_get(r, 3)
+    if job == "login" {
+        st_set("cl_token", cl_json_str(body, "token"))
+        st_set("cl_user", cl_json_str(body, "username"))
+        st_set("cl_display", cl_json_str(body, "display"))
+        st_set("cl_sub", sel(cl_json_true(body, "subscriber"), 1.0, 0.0))
+        st_set("cl_pw", "")
+        settings_save()
+        if st_get("cl_artist", "") == "" { st_set("cl_artist", st_get("cl_display", "")) }
+        st_set("cl_msg", "Signed in as @" + st_get("cl_user", ""))
+    }
+    if job == "me" {
+        st_set("cl_user", cl_json_str(body, "username"))
+        if cl_json_str(body, "display") != "" { st_set("cl_display", cl_json_str(body, "display")) }
+        st_set("cl_sub", sel(cl_json_true(body, "subscriber"), 1.0, 0.0))
+    }
+    if job == "upload" {
+        bind slug = cl_json_str(body, "slug")
+        if slug != "" {
+            daw_meta_set("cloud.slug", slug)
+            st_set("cl_slug", slug)
+            st_set("cl_newver", 1.0)
+            do_action("file.save")
+        }
+        st_set("cl_url", cl_json_str(body, "url"))
+        st_set("cl_msg", "Saved to the cloud: " + sel(cl_json_str(body, "url") == "", slug, cl_json_str(body, "url")))
+        st_set("status", st_get("cl_msg", ""))
+    }
+}
+
+fn cl_field(id, key, x, y, w, label) {
+    g_text(x, y + 5.0, 11.0, C_TEXT_DIM, label)
+    bind v = u_textfield(id, x + 90.0, y, w - 90.0, 22.0, st_get(key, ""))
+    if v != st_get(key, "") { st_set(key, v) }
+}
+
+fn modal_cloud() {
+    win_begin("Save to Cloud", 780.0, 720.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    bind lx = x + 16.0
+    bind w = 748.0
+    ds_word(lx, y + 2.0, 11.0, "SAVE TO CLOUD", ds_col("func"), true)
+    g_text_fit(lx + 170.0, y + 4.0, w - 170.0, 11.0, C_TEXT_DIM, "the project and its details to " + cl_base())
+    # the account
+    bind ay = y + 30.0
+    if cl_signed_in() {
+        bind who = sel(st_get("cl_display", "") == "", "@" + st_get("cl_user", ""), st_get("cl_display", "") + " (@" + st_get("cl_user", "") + ")")
+        g_text(lx, ay + 5.0, 12.0, C_GREEN, "Signed in as " + who)
+        g_text(lx + 380.0, ay + 5.0, 11.0, sel(st_get("cl_sub", 0.0) > 0.5, C_GREEN, C_ORANGE), sel(st_get("cl_sub", 0.0) > 0.5, "Studio subscription: uploads on", "No Studio subscription: uploading needs one"))
+        if u_button("cl_out", lx + w - 90.0, ay, 90.0, 22.0, "Sign out", 0.0) { cl_signout() }
+    } else {
+        g_text(lx, ay + 5.0, 11.0, C_TEXT_DIM, "Sign in")
+        bind lv = u_textfield("cl_login_f", lx + 60.0, ay, 200.0, 22.0, st_get("cl_login", ""))
+        if lv != st_get("cl_login", "") { st_set("cl_login", lv) }
+        bind pv = u_textfield("cl_pass_pw", lx + 268.0, ay, 180.0, 22.0, st_get("cl_pw", ""))
+        if pv != st_get("cl_pw", "") { st_set("cl_pw", pv) }
+        if u_button("cl_in", lx + 456.0, ay, 90.0, 22.0, "Sign in", C_SEL) { cl_signin() }
+        if u_button("cl_tok", lx + 554.0, ay, 194.0, 22.0, "Paste API token", 0.0) {
+            bind t = str_trim(daw_clipboard_get())
+            if str_starts_with(t, "lsx_") {
+                st_set("cl_token", t)
+                settings_save()
+                if daw_cloud_me(cl_base(), t) { st_set("cl_job", "me") }
+            } else { st_set("cl_msg", "Copy the token (lsx_...) from your Account page on the site first.") }
+        }
+        g_text_fit(lx + 60.0, ay + 26.0, w - 60.0, 10.0, C_TEXT_DIM, "username or e-mail, password - only the account's API token is kept on this computer")
+    }
+    g_text(lx, ay + 46.0, 11.0, C_TEXT_DIM, "Site")
+    bind bv = u_textfield("cl_base_f", lx + 60.0, ay + 42.0, 300.0, 22.0, cl_base())
+    if bv != cl_base() { st_set("cl_base", bv) }
+    g_rect(lx, y + 104.0, w, 1.0, C_BG_DEEP)
+    # the details
+    bind fy = y + 114.0
+    cl_field("cl_title_f", "cl_title", lx, fy, 370.0, "Title")
+    cl_field("cl_artist_f", "cl_artist", lx + 378.0, fy, 370.0, "Artist")
+    cl_field("cl_genre_f", "cl_genre", lx, fy + 30.0, 370.0, "Genre")
+    cl_field("cl_tags_f", "cl_tags", lx + 378.0, fy + 30.0, 370.0, "Tags")
+    g_text(lx, fy + 66.0, 11.0, C_TEXT_DIM, "Who can see it")
+    bind vs = ds_selector("cl_vis_s", lx + 120.0, fy + 64.0, 9.0, ["PRIVATE", "UNLISTED", "PUBLIC"], st_get("cl_vis", 0.0), ds_col("bind"), "Private: only you. Unlisted: anyone with the link. Public: on your artist page and in Explore")
+    if vs >= 0.0 { st_set("cl_vis", vs) }
+    if st_get("cl_slug", "") != "" {
+        bind nv = ds_switch("cl_nv_s", lx + 420.0, fy + 62.0, 13.0, "NEW VERSION OF " + str_upper(st_get("cl_slug", "")), st_get("cl_newver", 1.0) > 0.5, ds_col("ctl"), "On: adds a version to the project it was saved to before. Off: a new project")
+        if nv >= 0.0 { st_set("cl_newver", nv) }
+    }
+    g_text(lx, fy + 98.0, 11.0, C_TEXT_DIM, "Description")
+    bind dv = u_textarea("cl_desc_box", lx + 90.0, fy + 94.0, w - 90.0, 80.0, st_get("cl_desc", ""))
+    if dv != st_get("cl_desc", "") { st_set("cl_desc", dv) }
+    g_text(lx, fy + 186.0, 11.0, C_TEXT_DIM, "Lyrics")
+    bind yv = u_textarea("cl_lyr_box", lx + 90.0, fy + 182.0, w - 90.0, 170.0, st_get("cl_lyrics", ""))
+    if yv != st_get("cl_lyrics", "") { st_set("cl_lyrics", yv) }
+    u_textarea_tools("cl_lyr_box", "cl_lyrics", lx + 90.0, fy + 358.0)
+    cl_field("cl_note_f", "cl_note", lx, fy + 392.0, w, "Version note")
+    if u_button("cl_refill", lx + w - 200.0, fy + 358.0, 200.0, 22.0, "Fill in from the project again", 0.0) { cl_fill() }
+    # go
+    bind by = y + 652.0
+    bind busy = st_get("cl_job", "") == "upload"
+    if busy {
+        bind pct = clampf(st_get("cl_pct", 0.0), 0.0, 100.0)
+        g_rect(lx, by, w - 120.0, 28.0, C_BG_DEEP)
+        g_rect(lx, by, (w - 120.0) * pct / 100.0, 28.0, ds_col("mod"))
+        g_text(lx + 8.0, by + 8.0, 11.0, C_TEXT_STRONG, sel(pct < 30.0, "Packing the project ... ", "Uploading ... ") + num_str(round(pct)) + " %")
+    } else {
+        if u_button("cl_go", lx, by, 220.0, 30.0, sel(st_get("cl_newver", 0.0) > 0.5 && st_get("cl_slug", "") != "", "Upload a new version", "Upload to the cloud"), C_SEL) { cl_upload() }
+    }
+    if u_button("cl_close", lx + w - 100.0, by, 100.0, 30.0, "Close", 0.0) { modal_close() }
+    if st_get("cl_msg", "") != "" { g_text_fit(lx + 232.0, by + 9.0, w - 350.0, 11.0, sel(str_find(st_get("cl_msg", ""), "failed") >= 0.0, C_ORANGE, C_GREEN), st_get("cl_msg", "")) }
+}

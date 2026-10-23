@@ -226,7 +226,7 @@ fn th_tools(t, c, x, y, w, h) {
         return 0.0
     }
     if daw_clip_get(t, c, "audio") > 0.5 {
-        vocal_panel(t, c, x, y + 52.0, w)
+        th_wrap(x + 10.0, y + 60.0, w - 20.0, 11.0, C_TEXT_DIM, "This is an audio clip: the vocal editor is in the Tools tab (pitch, timing, stretch, correct to a scale, align to the score, notes to MIDI).", 6.0)
         return 0.0
     }
     bind by = y + 72.0

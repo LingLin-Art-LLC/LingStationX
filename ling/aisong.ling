@@ -1,0 +1,407 @@
+# ━━━ aisong.ling — File > New AI Track: a whole song from a description, lyrics and an optional reference recording ━━━
+# Describe it ("dark uplifting trance at 138 bpm in F# minor, female vocal, intro verse chorus ..."), paste lyrics ([Verse] / [Chorus]
+# labels or blank lines between stanzas; " / " is a line break in the box), pick a reference WAV / MP3 to borrow its tempo, key, chords
+# and form from. Plan shows the plan as one editable line (genre, bpm, key, chords, structure, instruments, voice, seed); Generate builds
+# it: instruments for the genre, a phrase per section for every part, drum fills, a Ling Voice singing the lyrics, filter / pump
+# automation and articulation, section tags; then Mix AI levels and masters it, and the vocal can be sung by an RVC voice (Voice Skin).
+# Engine: daw_song_* (ling-daw/src/songgen.rs, api/song_api.rs). State keys: as_*.
+
+fn as_lengths() { return [0.5, 1.0, 1.5, 1.0, 1.0, 1.0] }
+# the length rule for the engine: SHORT / NORMAL / LONG scale the form (and the lyrics still get room); FIT LYRICS sizes every sung
+# section to its words; FIT MIDI takes the guide MIDI's form, bars and tempo; DURATION aims at the m:ss typed beside it
+fn as_fit() {
+    bind m = st_get("as_len", 1.0)
+    if m > 4.5 { return "duration:" + st_get("as_dur", "3:00") }
+    if m > 3.5 { return "midi" }
+    if m > 2.5 { return "lyrics" }
+    return "auto"
+}
+
+fn as_open() {
+    if st_has("as_len") < 0.5 {
+        st_set("as_len", 1.0)
+        st_set("as_seed", 1.0 + floor(time_now() * 1000.0) % 9000.0)
+        st_set("as_new", 1.0)
+        st_set("as_mix", 1.0)
+        st_set("as_qwen", sel(ai_enabled(), 1.0, 0.0))
+        st_set("as_genre", 0.0)
+    }
+    st_set("as_msg", "")
+    rvc_refresh()
+    modal_open("aisong")
+}
+
+# the description the engine reads: the genre picked in the combo goes first
+fn as_desc() {
+    bind g = st_get("as_genre", 0.0)
+    bind d = str_replace(str_replace(st_get("as_prompt", ""), "\r", ""), "\n", " ")
+    if g > 0.5 { return list_get(daw_song_genres(), g - 1.0) + ", " + d }
+    return d
+}
+fn as_lyrics() { return str_replace(st_get("as_lyrics", ""), " / ", "\n") }
+
+# how closely the song follows the guide MIDI: 0 when there is none
+fn as_conf() {
+    if st_get("as_guide", "") == "" { return 0.0 }
+    return st_get("as_conf", 0.6)
+}
+
+fn as_conf_words() {
+    bind c = as_conf()
+    if st_get("as_guide", "") == "" { return "pick a MIDI file to guide the song" }
+    if c < 0.05 { return "the MIDI is ignored" }
+    if c < 0.35 { return "borrows its tempo, key, chords and form" }
+    if c < 0.7 { return "some bars play the MIDI's notes, the rest is written new over the same chords" }
+    if c < 0.98 { return "mostly the MIDI's notes, a few new bars" }
+    return "the MIDI's own notes everywhere, in new instruments"
+}
+
+fn as_plan_now(reply) {
+    bind r = daw_song_plan(as_desc(), as_lyrics(), reply, st_get("as_ref", ""), list_get(as_lengths(), st_get("as_len", 1.0)), st_get("as_seed", 1.0), st_get("as_guide", ""), as_conf(), as_fit())
+    st_set("as_line", list_get(r, 0))
+    st_set("as_notes", list_get(r, 1))
+}
+
+# every frame: the model's reading, the reference, the build, the mix and the voice skin, one step at a time
+fn as_tick() {
+    bind s = st_get("as_state", 0.0)
+    if s < 0.5 { return 0.0 }
+    # 1-2: Qwen reads the description
+    if s == 1.0 {
+        bind h = ai_load()
+        if h < 0.0 {
+            as_plan_now("")
+            st_set("as_msg", "Planned without Qwen (" + st_get("ai_msg", "no model") + ")")
+            st_set("as_state", sel(st_get("as_go", 0.0) > 0.5, 10.0, 0.0))
+            return 0.0
+        }
+        bind job = llm_generate_start(h, daw_song_model_system(), "<|user|>\n" + daw_song_model_prompt(as_desc(), as_lyrics()) + "\n", 160.0, 0.2, 0.9)
+        if job == "" {
+            as_plan_now("")
+            st_set("as_state", sel(st_get("as_go", 0.0) > 0.5, 10.0, 0.0))
+            return 0.0
+        }
+        st_set("as_job", job)
+        st_set("as_state", 2.0)
+        st_set("as_msg", "Qwen is reading the description ...")
+        return 0.0
+    }
+    if s == 2.0 {
+        bind job = st_get("as_job", "")
+        bind part = llm_generate_poll(job)
+        if llm_generate_done(job) {
+            println("[ai] song plan reply: ", part)
+            as_plan_now(part)
+            st_set("as_msg", "Planned (Qwen read the description)")
+            st_set("as_state", sel(st_get("as_go", 0.0) > 0.5, 10.0, 0.0))
+        }
+        return 0.0
+    }
+    # 22: read the guide MIDI
+    if s == 22.0 {
+        st_set("as_state", 23.0)
+        return 0.0
+    }
+    if s == 23.0 {
+        bind gr = daw_song_guide(st_get("as_guide", ""))
+        if len(gr) > 0.5 {
+            st_set("as_guideinfo", list_get(gr, 0))
+        } else {
+            st_set("as_guideinfo", daw_status())
+            st_set("as_guide", "")
+        }
+        st_set("as_state", 0.0)
+        st_set("as_line", "")
+        return 0.0
+    }
+    # 20: read the reference (a frame later, so "Reading ..." is on screen first)
+    if s == 20.0 {
+        st_set("as_state", 21.0)
+        return 0.0
+    }
+    if s == 21.0 {
+        bind r = daw_song_reference(st_get("as_ref", ""))
+        st_set("as_refinfo", sel(len(r) > 0.5, list_get(r, 0), daw_status()))
+        st_set("as_state", 0.0)
+        st_set("as_line", "")
+        return 0.0
+    }
+    # 10-11: build
+    if s == 10.0 {
+        st_set("as_state", 11.0)
+        st_set("as_msg", "Writing the song ...")
+        return 0.0
+    }
+    if s == 11.0 {
+        if st_get("as_line", "") == "" { as_plan_now("") }
+        daw_undo_push()
+        if st_get("as_new", 1.0) > 0.5 { do_action("file.new_now") }
+        bind r = daw_song_build(st_get("as_line", ""), as_desc(), as_lyrics(), st_get("as_ref", ""), st_get("as_seed", 1.0), st_get("as_guide", ""), as_conf(), as_fit())
+        on_tracks_changed()
+        st_set("tab", 0.0)
+        st_set("as_voice", list_get(r, 1))
+        # the singer's character: the type chosen, else the one the description asks for
+        bind vty = sel(st_get("as_vtype", 0.0) > 0.5, st_get("as_vtype", 0.0) - 1.0, vg_type_from_words(as_desc()))
+        if list_get(r, 1) >= 0.0 && vty >= 0.0 {
+            vg_load_type(vty)
+            vg_apply(list_get(r, 1), vty)
+        }
+        st_set("as_summary", list_get(r, 4))
+        st_set("as_msg", "Wrote " + list_get(r, 4))
+        if st_get("as_mix", 1.0) > 0.5 {
+            daw_mix_style(list_get(r, 2), list_get(r, 3), 0.6, 0.55)
+            if daw_mix_start(0.0) {
+                st_set("as_state", 30.0)
+                st_set("as_msg", "Mixing and mastering ...")
+                return 0.0
+            }
+        }
+        st_set("as_state", 40.0)
+        return 0.0
+    }
+    # 30: Mix AI measures every track, then its plan is applied
+    if s == 30.0 {
+        bind p = daw_mix_poll()
+        st_set("as_msg", "Mixing and mastering ... " + num_str(round(list_get(p, 0) * 100.0)) + " %")
+        if list_get(p, 1) > 0.5 {
+            if list_get(p, 2) == "" {
+                bind plan = daw_mix_plan()
+                bind n = daw_mix_apply("")
+                st_set("as_summary", st_get("as_summary", "") + "; mixed (" + num_str(n) + " moves)")
+            } else { st_set("as_summary", st_get("as_summary", "") + "; mix skipped: " + list_get(p, 2)) }
+            st_set("as_state", 40.0)
+        }
+        return 0.0
+    }
+    # 40: the vocal sung by an RVC voice
+    if s == 40.0 {
+        if st_get("as_rvc", 0.0) > 0.5 && st_get("as_voice", 0.0 - 1.0) >= 0.0 {
+            st_set("rvc_t", st_get("as_voice", 0.0))
+            st_set("rvc_c", 0.0 - 1.0)
+            rvc_go()
+            if st_get("rvc_busy", 0.0) > 0.5 {
+                st_set("as_state", 41.0)
+                st_set("as_msg", "The voice model sings the vocal ...")
+                return 0.0
+            }
+        }
+        st_set("as_state", 0.0)
+        st_set("as_msg", "Done: " + st_get("as_summary", ""))
+        st_set("status", "AI song: " + st_get("as_summary", ""))
+        return 0.0
+    }
+    if s == 41.0 {
+        if st_get("rvc_busy", 0.0) < 0.5 {
+            st_set("as_state", 0.0)
+            st_set("as_msg", "Done: " + st_get("as_summary", "") + "; " + st_get("rvc_msg", ""))
+        } else { st_set("as_msg", "The voice model sings the vocal ... " + num_str(round(st_get("rvc_pct", 0.0))) + " %") }
+    }
+}
+
+fn as_field(id, label, x, y, w, key, tip) {
+    ds_word(x, y + 4.0, 9.0, label, ds_col("ink"), false)
+    bind v = u_textfield(id, x + 110.0, y, w - 110.0, 22.0, st_get(key, ""))
+    if v != st_get(key, "") {
+        st_set(key, v)
+        st_set("as_line", "")
+    }
+    if u_hot(x, y, 104.0, 22.0) { u_tip(tip) }
+}
+
+fn modal_aisong() {
+    win_begin("New AI Track", 780.0, 770.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    bind lx = x + 16.0
+    bind w = 748.0
+    bind busy = st_get("as_state", 0.0) > 0.5
+    ds_word(lx, y + 2.0, 11.0, "AI SONG", ds_col("mod"), true)
+    g_text_fit(lx + 110.0, y + 4.0, w - 110.0, 11.0, C_TEXT_DIM, "instruments, phrases, arrangement, articulation, automation, mix and master from a description")
+    ds_word(lx, y + 36.0, 9.0, "DESCRIBE IT", ds_col("ink"), false)
+    bind dbefore = st_get("as_prompt", "")
+    bind dv = u_textarea("as_prompt_box", lx + 110.0, y + 30.0, w - 110.0, 92.0, dbefore)
+    if dv != dbefore {
+        st_set("as_prompt", dv)
+        st_set("as_line", "")
+    }
+    if u_button("as_prompt_paste", lx, y + 58.0, 70.0, 22.0, "Paste", 0.0) {
+        bind pv = st_get("as_prompt", "")
+        bind pv = pv + sel(pv == "" || str_ends_with(pv, " ") || str_ends_with(pv, "\n"), "", " ") + str_replace(str_replace(daw_clipboard_get(), "\r", ""), "\n", " ")
+        st_set("as_prompt", pv)
+        st_set("as_line", "")
+        if st_get("focus", "") == "as_prompt_box" { text_set(pv) }
+    }
+    if u_button("as_prompt_clear", lx, y + 84.0, 70.0, 22.0, "Clear", 0.0) {
+        st_set("as_prompt", "")
+        st_set("as_line", "")
+        if st_get("focus", "") == "as_prompt_box" { text_set("") }
+    }
+    if u_hot(lx, y + 30.0, 104.0, 24.0) { u_tip("Genre, mood, tempo (128 bpm), key (in F# minor), chords (i VI III VII), sections (intro verse chorus ...), instruments, singer (female / male vocal), short / long") }
+    ds_word(lx, y + 136.0, 9.0, "LYRICS", ds_col("ink"), false)
+    g_text_fit(lx, y + 154.0, 104.0, 9.0, C_TEXT_DIM, "[Verse] [Chorus]")
+    g_text_fit(lx, y + 168.0, 104.0, 9.0, C_TEXT_DIM, "or blank lines")
+    bind before = st_get("as_lyrics", "")
+    bind lv = u_textarea("as_lyr_box", lx + 110.0, y + 132.0, w - 110.0, 100.0, before)
+    if lv != before { st_set("as_lyrics", lv) }
+    bind lt = u_textarea_tools("as_lyr_box", "as_lyrics", lx + 110.0, y + 236.0)
+    if st_get("as_lyrics", "") != before { st_set("as_line", "") }
+    # the reference
+    ds_word(lx, y + 276.0, 9.0, "REFERENCE", ds_col("ink"), false)
+    bind rv = u_textfield("as_ref_f", lx + 110.0, y + 272.0, w - 110.0 - 184.0, 22.0, st_get("as_ref", ""))
+    if rv != st_get("as_ref", "") {
+        st_set("as_ref", rv)
+        st_set("as_refinfo", "")
+    }
+    if u_button("as_ref_b", lx + w - 178.0, y + 272.0, 84.0, 22.0, "Browse", 0.0) {
+        bind p = dlg_open("A reference song", "wav,mp3,flac,ogg,m4a,aif,aiff", "")
+        if p != "" {
+            st_set("as_ref", p)
+            st_set("as_state", 20.0)
+            st_set("as_refinfo", "Reading the reference ...")
+        }
+    }
+    if u_button("as_ref_a", lx + w - 88.0, y + 272.0, 88.0, 22.0, "Analyze", 0.0) && st_get("as_ref", "") != "" && !busy {
+        st_set("as_state", 20.0)
+        st_set("as_refinfo", "Reading the reference ...")
+    }
+    bind ri = st_get("as_refinfo", "")
+    g_text_fit(lx + 110.0, y + 298.0, w - 110.0, 10.0, sel(ri == "", C_TEXT_DIM, C_GREEN), sel(ri == "", "Optional: the new song borrows its tempo, key, chords and form (and its sound guides the mix)", ri))
+    # the guide MIDI: its notes steer the song, the slider says how closely
+    ds_word(lx, y + 324.0, 9.0, "GUIDE MIDI", ds_col("ink"), false)
+    bind gv = u_textfield("as_guide_f", lx + 110.0, y + 320.0, w - 110.0 - 184.0, 22.0, st_get("as_guide", ""))
+    if gv != st_get("as_guide", "") {
+        st_set("as_guide", gv)
+        st_set("as_guideinfo", "")
+        st_set("as_line", "")
+    }
+    if u_button("as_guide_b", lx + w - 178.0, y + 320.0, 84.0, 22.0, "Browse", 0.0) {
+        bind gp = dlg_open("A MIDI file to guide the song", "mid,midi", "")
+        if gp != "" {
+            st_set("as_guide", gp)
+            st_set("as_state", 22.0)
+            st_set("as_guideinfo", "Reading the MIDI ...")
+        }
+    }
+    if u_button("as_guide_x", lx + w - 88.0, y + 320.0, 88.0, 22.0, "Clear", 0.0) {
+        st_set("as_guide", "")
+        st_set("as_guideinfo", "")
+        st_set("as_line", "")
+    }
+    bind gi2 = st_get("as_guideinfo", "")
+    g_text_fit(lx + 110.0, y + 346.0, w - 110.0, 10.0, sel(gi2 == "", C_TEXT_DIM, C_GREEN), sel(gi2 == "", "Optional: the song takes its tempo, key, chords, form and (with the slider) its notes from this MIDI", gi2))
+    ds_word(lx, y + 368.0, 9.0, "FOLLOW IT", ds_col("ink"), false)
+    bind cn = ul_slider(lx + 110.0, y + 376.0, 300.0, st_get("as_conf", 0.6), 0.0, 1.0, ds_col("mod"))
+    if cn > 0.0 - 990.0 {
+        st_set("as_conf", cn)
+        st_set("as_line", "")
+    }
+    g_text(lx + 424.0, y + 370.0, 11.0, sel(st_get("as_guide", "") == "", C_TEXT_DIM, C_TEXT_STRONG), num_str(round(as_conf() * 100.0)) + " %")
+    g_text_fit(lx + 470.0, y + 371.0, w - 470.0, 10.0, C_TEXT_DIM, as_conf_words())
+    if u_hot(lx, y + 364.0, 420.0, 24.0) { u_tip("0 ignores the MIDI; low borrows tempo, key, chords and form; in the middle some bars play its notes; 100 plays its notes everywhere") }
+    # choices
+    bind cy = y + 400.0
+    ds_word(lx, cy + 4.0, 9.0, "GENRE", ds_col("ink"), false)
+    bind gn = ["Auto (from the words / reference)"]
+    bind gs = daw_song_genres()
+    bind i = 0.0
+    while i < len(gs) {
+        bind gn = list_push(gn, list_get(gs, i))
+        bind i = i + 1.0
+    }
+    bind gi = u_combo("as_genre_c", lx + 110.0, cy, 230.0, 22.0, gn, st_get("as_genre", 0.0))
+    if gi >= 0.0 {
+        st_set("as_genre", gi)
+        st_set("as_line", "")
+    }
+    ds_word(lx + 352.0, cy + 4.0, 9.0, "LENGTH", ds_col("ink"), false)
+    bind ln = u_combo("as_len_c", lx + 408.0, cy, 120.0, 22.0, ["Short", "Normal", "Long", "Fit lyrics", "Fit MIDI", "Duration"], st_get("as_len", 1.0))
+    if ln >= 0.0 {
+        st_set("as_len", ln)
+        st_set("as_line", "")
+    }
+    if u_hot(lx + 408.0, cy, 120.0, 22.0) { u_tip("Short / Normal / Long: the genre's form (sung sections still get room for their lyrics). Fit lyrics: every sung section is as long as its words need (about 2.2 syllables a second). Fit MIDI: the guide MIDI's form, bars and tempo. Duration: the m:ss beside it") }
+    if st_get("as_len", 1.0) > 4.5 {
+        bind dv = u_textfield("as_dur_f", lx + 534.0, cy, 56.0, 22.0, st_get("as_dur", "3:00"))
+        if dv != st_get("as_dur", "3:00") {
+            st_set("as_dur", dv)
+            st_set("as_line", "")
+        }
+    }
+    ds_word(lx + 600.0, cy + 4.0, 9.0, "SEED", ds_col("ink"), false)
+    bind sv = u_dragval("as_seed_d", lx + 646.0, cy, 60.0, 22.0, st_get("as_seed", 1.0), 1.0, 99999.0, 1.0, num_str(st_get("as_seed", 1.0)))
+    if u_has(sv) {
+        st_set("as_seed", round(sv))
+        st_set("as_line", "")
+    }
+    if u_button("as_dice", lx + 712.0, cy, 36.0, 22.0, "new", 0.0) {
+        st_set("as_seed", 1.0 + floor(time_now() * 1000.0) % 99000.0)
+        st_set("as_line", "")
+    }
+    bind sy = cy + 32.0
+    bind q = ds_switch("as_qwen_s", lx, sy, 13.0, "QWEN READS IT", st_get("as_qwen", 0.0) > 0.5, ds_col("mod"), sel(ai_enabled(), "The language model fills in what the description leaves open", "This ling.exe has no language model"))
+    if q >= 0.0 { st_set("as_qwen", q) }
+    bind nw = ds_switch("as_new_s", lx + 210.0, sy, 13.0, "NEW PROJECT", st_get("as_new", 1.0) > 0.5, ds_col("ctl"), "Start a new project (off: add the song to this one)")
+    if nw >= 0.0 { st_set("as_new", nw) }
+    bind mx = ds_switch("as_mix_s", lx + 400.0, sy, 13.0, "MIX AND MASTER", st_get("as_mix", 1.0) > 0.5, ds_col("ctl"), "Mix AI levels, pans and masters the song for the genre's loudness")
+    if mx >= 0.0 { st_set("as_mix", mx) }
+    bind ry = sy + 28.0
+    bind rs = ds_switch("as_rvc_s", lx, ry, 13.0, "SING WITH AN RVC VOICE", st_get("as_rvc", 0.0) > 0.5, ds_col("mod"), "After the mix, the Ling Voice vocal is sung by an RVC voice model (Voice Skin)")
+    if rs >= 0.0 { st_set("as_rvc", rs) }
+    bind ms = st_get("rvc_models", [])
+    bind mn = []
+    bind k = 0.0
+    while k < len(ms) / 3.0 {
+        bind mn = list_push(mn, list_get(ms, k * 3.0))
+        bind k = k + 1.0
+    }
+    if len(mn) < 0.5 { bind mn = ["(no RVC models: Edit > Voice Skin)"] }
+    bind mi = u_combo("as_rvc_c", lx + 360.0, ry - 2.0, 200.0, 22.0, mn, rvc_model_idx())
+    if mi >= 0.0 && len(ms) > 2.5 { st_set("rvc_model", list_get(ms, mi * 3.0)) }
+    g_text_fit(lx + 570.0, ry + 2.0, w - 570.0, 10.0, C_TEXT_DIM, "settings: Edit > Voice Skin")
+    # the singer's character (a smoky jazz singer is not a choir alto); Auto reads it from the description
+    ds_word(lx, ry + 34.0, 9.0, "VOICE TYPE", ds_col("ink"), false)
+    bind vt = ["Auto (from the description)"]
+    bind vn = vg_type_names()
+    bind q2 = 0.0
+    while q2 < len(vn) {
+        bind vt = list_push(vt, list_get(vn, q2))
+        bind q2 = q2 + 1.0
+    }
+    bind vs = u_combo("as_vtype_c", lx + 110.0, ry + 30.0, 240.0, 22.0, vt, st_get("as_vtype", 0.0))
+    if vs >= 0.0 { st_set("as_vtype", vs) }
+    bind auto_t = vg_type_from_words(as_desc())
+    g_text_fit(lx + 360.0, ry + 34.0, w - 360.0, 10.0, C_TEXT_DIM, sel(st_get("as_vtype", 0.0) > 0.5, "the Ling Voice singer gets this character", sel(auto_t >= 0.0, "Auto: " + list_get(vn, auto_t), "Auto: the genre's singer")))
+    # the plan
+    bind py = ry + 66.0
+    u_hsep(x, py - 6.0, 780.0)
+    if u_button("as_plan_b", lx, py, 110.0, 24.0, "Plan", 0.0) && !busy {
+        if st_get("as_qwen", 0.0) > 0.5 && ai_enabled() {
+            st_set("as_go", 0.0)
+            st_set("as_state", 1.0)
+            st_set("as_msg", "Loading Qwen3 ...")
+        } else {
+            as_plan_now("")
+            st_set("as_msg", "Planned")
+        }
+    }
+    bind pl = u_textfield("as_line_f", lx + 118.0, py, w - 118.0, 24.0, st_get("as_line", ""))
+    if pl != st_get("as_line", "") { st_set("as_line", pl) }
+    if u_hot(lx + 118.0, py, w - 118.0, 24.0) { u_tip("The plan: change anything (genre, bpm, key, prog, structure, parts, voice, seed) before Generate") }
+    bind nt = st_get("as_notes", "")
+    th_wrap(lx + 118.0, py + 30.0, w - 118.0, 10.0, C_TEXT_DIM, sel(st_get("as_line", "") == "", "Plan to see what will be made (or just Generate)", nt), 3.0)
+    # go
+    bind by = y + 680.0
+    if busy {
+        g_text_fit(lx, by + 6.0, w - 120.0, 12.0, C_YELLOW, st_get("as_msg", "Working ..."))
+    } else {
+        if u_button("as_go_b", lx, by, 200.0, 30.0, "Generate", C_SEL) {
+            st_set("as_go", 1.0)
+            if st_get("as_line", "") == "" && st_get("as_qwen", 0.0) > 0.5 && ai_enabled() {
+                st_set("as_state", 1.0)
+                st_set("as_msg", "Loading Qwen3 ...")
+            } else { st_set("as_state", 10.0) }
+        }
+        if st_get("as_msg", "") != "" { g_text_fit(lx + 210.0, by + 8.0, w - 330.0, 11.0, C_GREEN, st_get("as_msg", "")) }
+    }
+    if u_button("as_close", lx + w - 100.0, by, 100.0, 30.0, "Close", 0.0) { modal_close() }
+}

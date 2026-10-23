@@ -1,0 +1,19 @@
+# tubedrive.ling - a custom effect written in LingDSP (the little sample-by-sample language of the DAW): warm tube-style drive.
+# tubedrive_info() names it; tubedrive_dsp() returns the program that runs on every sample. Save the file and every copy of the effect updates.
+fn tubedrive_info() { return ["Tube Drive", "Warm asymmetric saturation with a tone control (custom effect)", "fx"] }
+fn tubedrive_dsp() {
+    return "param drive 0.3 0 1
+param tone 0.6 0 1
+param mix 1 0 1
+param level 0.7 0 1.5
+state lpl = 0
+state lpr = 0
+g = 1 + drive * 40
+xl = tanh(l * g + 0.15 * drive) - 0.15 * drive
+xr = tanh(r * g + 0.15 * drive) - 0.15 * drive
+cut = 800 + tone * 9000
+yl = lp(xl, cut)
+yr = lp(xr, cut)
+out_l = mix(l, yl * level, mix)
+out_r = mix(r, yr * level, mix)"
+}

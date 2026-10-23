@@ -1,0 +1,16 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+name = "toxic squeal"
+type = growl
+table=0.667 pos=0.032 detn=0.219 stack=0.000 b_wave=0.000 b_rat=0.143 b_fm=0.000
+b_lvl=0.000 sub=0.354 nois=0.000 ftype=0.000 cut=0.627 res=0.444 vow=0.500 drv=0.616
+shaper=0.500 amp_a=0.020 amp_d=0.400 amp_s=1.000 amp_r=0.200 env_a=0.010 env_d=0.350
+env_s=0.000 env_r=0.200 glid=0.052 wide=0.215 dely=0.000 verb=0.189 out=0.800
+tempo=0.571 bend=0.500 whl=0.000 hold=0.000 l1_len=0.400 l1_int=1.000 l1_loop=1.000
+l1_trig=0.000 l1_p0=0.000 l1_p1=0.038 l1_p2=0.146 l1_p3=0.309 l1_p4=0.500 l1_p5=0.691
+l1_p6=0.854 l1_p7=0.962 l1_p8=1.000 l1_p9=0.962 l1_p10=0.854 l1_p11=0.691 l1_p12=0.500
+l1_p13=0.309 l1_p14=0.146 l1_p15=0.038 l2_len=0.200 l2_int=0.500 l2_loop=1.000
+l2_trig=0.000 l3_len=0.600 l3_int=0.500 l3_loop=1.000 l3_trig=0.000 l3_p0=0.000
+l3_p1=1.000 l3_p2=0.250 l3_p3=0.750 l3_p4=0.500 l3_p5=1.000 l3_p6=0.000 l3_p7=0.500
+l3_p8=0.000 l3_p9=1.000 l3_p10=0.250 l3_p11=0.750 l3_p12=0.500 l3_p13=1.000
+l3_p14=0.000 l3_p15=0.500 l4_len=0.200 l4_int=0.500 l4_loop=1.000 l4_trig=0.000
+m_l1c=0.750 m_veld=0.625 m_whlc=0.750 sync=0.315 s_mod=0.734

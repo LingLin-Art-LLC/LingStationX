@@ -1,0 +1,11 @@
+# Ling Prism patch - edit freely; load from the Parameters tab
+name = "Gnash Lead"
+type = prism
+scale=0.0000 root=0.0000 stretch=0.5000 a_wave=0.2857 a_uni=0.3333 a_det=0.7342 a_sprd=1.0000
+a_oct=0.5000 a_fine=0.5000 a_lvl=0.7000 a_warp=0.0000 b_wave=0.4286 b_uni=0.0000 b_det=0.6298
+b_sprd=0.8000 b_oct=0.5000 b_semi=0.3542 b_fine=0.5000 b_lvl=0.4000 b_warp=0.0000 mode=0.2000
+amt=0.6000 ftype=0.2500 cut=0.6777 res=0.5000 drive=0.1500 keytr=0.5000 fenv=0.7500 amp_a=0.0516
+amp_d=0.2693 amp_s=0.8500 amp_r=0.2191 flt_a=0.0516 flt_d=0.2915 flt_s=0.3000 flt_r=0.2408
+hz_mix=0.3000 hz_1=0.3958 hz_2=0.6458 ph_mix=0.0000 ph_rate=0.3693 ph_dep=0.6000 ph_fb=0.4000
+ph_st=0.3333 ch_mix=0.2000 ch_rate=0.0667 dl_mix=0.2000 dl_time=0.4286 dl_fb=0.3500
+rv_mix=0.2500 rv_size=0.6000

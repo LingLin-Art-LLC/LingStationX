@@ -1,0 +1,103 @@
+# arp.ling — Arpeggiate: every chord of the clip becomes a run of 16th notes going up through its notes.
+# Edit the numbers below and save: the script reloads by itself (no restart). Every function in this file starts with "arp_".
+
+fn arp_info() { return ["Arpeggiate chords", "Spread every chord into 16th-note runs, low to high", "notes"] }
+
+# how long one step of the run is, in beats (0.25 = a 16th)
+fn arp_step() { return 0.25 }
+
+fn arp_lowest(keys, used) {
+    bind best = 0.0 - 1.0
+    bind i = 0.0
+    while i < len(keys) {
+        if list_get(used, i) < 0.5 {
+            if best < 0.0 { bind best = i }
+            else if list_get(keys, i) < list_get(keys, best) { bind best = i }
+        }
+        bind i = i + 1.0
+    }
+    return best
+}
+
+fn arp_run(t, c) {
+    bind notes = daw_clip_notes(t, c)
+    bind n = len(notes) / 7.0
+    if n < 1.0 { return "the clip has no notes" }
+    bind done = []
+    bind i = 0.0
+    while i < n {
+        bind done = list_push(done, 0.0)
+        bind i = i + 1.0
+    }
+    bind out = []
+    bind made = 0.0
+    bind i = 0.0
+    while i < n {
+        if list_get(done, i) < 0.5 {
+            bind s0 = list_get(notes, i * 7.0)
+            # the notes that start together are one chord
+            bind keys = []
+            bind lens = []
+            bind vels = []
+            bind j = 0.0
+            while j < n {
+                if abs(list_get(notes, j * 7.0) - s0) < 0.02 {
+                    if list_get(done, j) < 0.5 {
+                        bind keys = list_push(keys, list_get(notes, j * 7.0 + 2.0))
+                        bind lens = list_push(lens, list_get(notes, j * 7.0 + 1.0))
+                        bind vels = list_push(vels, list_get(notes, j * 7.0 + 3.0))
+                        bind done = list_set(done, j, 1.0)
+                    }
+                }
+                bind j = j + 1.0
+            }
+            if len(keys) < 2.0 {
+                bind out = list_push(out, s0)
+                bind out = list_push(out, list_get(lens, 0))
+                bind out = list_push(out, list_get(keys, 0))
+                bind out = list_push(out, list_get(vels, 0))
+                bind out = list_push(out, 0.0)
+                bind out = list_push(out, 0.5)
+                bind out = list_push(out, 0.5)
+            } else {
+                # sort low to high, then walk the chord for as long as it lasts
+                bind used = []
+                bind k = 0.0
+                while k < len(keys) {
+                    bind used = list_push(used, 0.0)
+                    bind k = k + 1.0
+                }
+                bind sorted = []
+                bind k = 0.0
+                while k < len(keys) {
+                    bind lo = arp_lowest(keys, used)
+                    bind sorted = list_push(sorted, list_get(keys, lo))
+                    bind used = list_set(used, lo, 1.0)
+                    bind k = k + 1.0
+                }
+                bind span = 0.0
+                bind k = 0.0
+                while k < len(lens) {
+                    bind span = max(span, list_get(lens, k))
+                    bind k = k + 1.0
+                }
+                bind steps = max(len(sorted), floor(span / arp_step()))
+                bind s = 0.0
+                while s < steps {
+                    bind out = list_push(out, s0 + s * arp_step())
+                    bind out = list_push(out, arp_step() * 0.9)
+                    bind out = list_push(out, list_get(sorted, s % len(sorted)))
+                    bind out = list_push(out, list_get(vels, 0))
+                    bind out = list_push(out, 0.0)
+                    bind out = list_push(out, 0.5)
+                    bind out = list_push(out, 0.5)
+                    bind made = made + 1.0
+                    bind s = s + 1.0
+                }
+            }
+        }
+        bind i = i + 1.0
+    }
+    daw_clip_set_notes(t, c, out)
+    return "Arpeggiated: " + num_str(made) + " notes"
+}

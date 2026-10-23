@@ -1,7 +1,7 @@
 # ━━━ keys.ling — FL-Studio-style keyboard shortcuts ━━━
 #
 # GLOBAL            Space play/pause · Enter play from start · Home rewind · End jump to end · R record · L loop
-#                   F5 Arranger · F6 Parameters · F7 Piano Roll · F8 Node Editor · F9 Mixer · F10 Settings · F11 Performance · F12 Sidebar
+#                   F5 Arranger · F6 Parameters · F7 Piano Roll · F8 Node Editor · F4 Tracker · F9 Mixer · F10 Settings · F11 Performance · F3 Sheet · F12 Sidebar
 #                   Tab / Shift+Tab next / previous view · F1 help · F2 rename · Esc deselect · Caps Lock typing keyboard = piano
 #                   Ctrl+Z/Y undo/redo · Ctrl+S/O/N · Ctrl+Shift+S · Ctrl+R render · Ctrl+I import · Ctrl+C/X/V · Ctrl+A · Ctrl+B duplicate
 #                   Ctrl+D duplicate track · Shift+M mute track · Shift+S solo track (several can be soloed; unsoloing a soloed track clears them all) · + / - zoom · , / . grid snap
@@ -18,8 +18,8 @@ fn kb_go_tab(n) {
 }
 fn kb_tab_step(dir) {
     bind n = st_get("tab", 0.0) + dir
-    if n < 0.0 { bind n = 4.0 }
-    if n > 4.0 { bind n = 0.0 }
+    if n < 0.0 { bind n = 6.0 }
+    if n > 6.0 { bind n = 0.0 }
     kb_go_tab(n)
 }
 
@@ -168,7 +168,7 @@ fn kb_global(shift) {
     if key_pressed("end") { daw_seek(ceil(daw_end_beat())) }
     if key_pressed("r") { do_action("transport.rec") }
     if key_pressed("l") { do_action("transport.loop") }
-    if key_pressed("delete") || key_pressed("backspace") { do_action("edit.delete") }
+    if st_get("tab", 0.0) != 6.0 && (key_pressed("delete") || key_pressed("backspace")) { do_action("edit.delete") }
     if key_pressed("escape") { kb_deselect() }
     if key_pressed("f1") { do_action("help.help") }
     if key_pressed("f2") { kb_rename() }
@@ -178,7 +178,9 @@ fn kb_global(shift) {
     if key_pressed("f8") { kb_go_tab(3.0) }
     if key_pressed("f9") { do_action("view.mixer") }
     if key_pressed("f10") { do_action("file.settings") }
-    if key_pressed("f11") { kb_go_tab(4.0) }
+    if key_pressed("f4") { kb_go_tab(4.0) }
+    if key_pressed("f11") { kb_go_tab(5.0) }
+    if key_pressed("f3") { kb_go_tab(6.0) }
     if key_pressed("f12") { do_action("view.sidebar") }
     if key_pressed("tab") { kb_tab_step(sel(shift, 0.0 - 1.0, 1.0)) }
     if key_pressed("=") || key_pressed("numpad+") { kb_zoom(1.0) }
@@ -190,8 +192,8 @@ fn kb_global(shift) {
     # arrows: nudge sideways; up/down depend on the view
     bind tab = st_get("tab", 0.0)
     bind step = sel(shift, 4.0, 1.0)
-    if key_pressed("left") { nudge(0.0 - step) }
-    if key_pressed("right") { nudge(step) }
+    if tab != 6.0 && key_pressed("left") { nudge(0.0 - step) }
+    if tab != 6.0 && key_pressed("right") { nudge(step) }
     if tab == 0.0 {
         if key_pressed("up") { kb_sel_track(0.0 - 1.0) }
         if key_pressed("down") { kb_sel_track(1.0) }

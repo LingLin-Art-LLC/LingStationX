@@ -1,0 +1,177 @@
+# ━━━ register.ling — Help > Register LingStationX: a license file from studio.linglin.art ━━━
+# Nothing in LingStationX is locked: registering puts your name on the app (title bar, About) and lets you set a wallpaper behind the
+# editors. A license file (LingStationX Lifetime License, or a Studio subscription until it runs out) is downloaded from your account
+# or download page on studio.linglin.art and opened here (or pasted). It is plain text signed twice over everything above the
+# signatures - ML-DSA-87 (FIPS 204, post-quantum) and Ed25519 - and accepted only when BOTH verify against the keys below; nothing is
+# sent anywhere. The accepted file is kept as license.lsxlicense next to the app and checked again at every start.
+# Issuer side: studio.linglin.art models/licfile.ling. State keys: reg_*, wp_*.
+
+fn reg_pub_ed25519() { return "24a416686807da76eb1b46e786dd82e5080bf975bd650270c3c4b1da0a5e17c1" }
+fn reg_pub_mldsa87() { return "b74da73d4a1bd742c89a464a0d485f5130f19083b6a9d252c223a9666a0ef98d400b67221e08fc42eef6dd298f522f78342005295653ccf8644a9febed57fec3b7e56b9b1c8f958958ee545abde2b924f4c788e0cff02a28078550c51d1eac63531420861967f8403bda1091b45dce6dc4606a7dc6aa564775dbb493926ffe89b7303f960a596153bd304a0edc2396ddab90153c297bef5dd4bbc42fd0a318b0e55c7973a8b0a5b1e538a7e4fab4c6395187395e4f01b273072cb0ffa80d052d6239356742ab3e9a03441fe47146560bc2bd6674e10f5b2e991c252493a88a9f5531b866bd1546b57ac6901ac5c52e08de9b8b68075c68b21b89b23d171255e01e420e404193d0d27070c33c5de2a1863b6a696880be4ce2dd00aad11c211334bd164d9230f8aa93011d6c5830da559a022b0acc1585d754e2f00bf24d6ff6480d5447d94c7116ff105a2a556f0ef7ce5443ab6195d1cce9777e432b496fd719d78e20606ebd1b7a47ba02ea2e74e992f760ade5d2042e83c56a6feef5fae1ce5c555d1782b7c2f72767e5827c3892caedb94e56c63c180c072b266666e9d867d86660c16b5acbcc8ac8d5b879cdd260a19738b3d401c0075df27b6976a5041f553b414da4fa549c35c9005396e1243ddb09dee697d0a53210b488100945792f39de4be56756e95dd46a85aafa4385eeaae4db94d646be5c204cd6eed7f3c154a385d35c4e1e36d71962cf8b1994872934226d817bba26afecb4ad19c82985ff18f66077da8f51b0f28f8b12a8782bf8f6e3e58ac01585f4e07d26b9d1a69a0f7a0a48b9c23c7a1ba8a550911296a5b0477c8c5806d1b014dfe81b338cca515ef9399be2cd9634fe5551c48c2c28521f437f7a4b4dcdcef0f2ff7c29567219ef560b27c8d1ffed4bc49b7c5e3849b96560c44723601acfd8c45e817bdb53bc462fa477dc505234e3d50c4646e9146598610e648eba6a1cb90a87cc596989f9fa49a7afb4352fdb461ab1a7880764eae8a53caf71fd3e4352ea4ae208bb1e2fa5668cd91237778fe33c8c767ded5cd5cff9fc1eb58a54fd5eefe1534a2f8d8e8d71f931caf0780e34e100066a8caa19cfb17f37e2c6a92df1d4b4e8e393df0315ed52a70b091055e1f5488d1765b9f4b5a2736f91ef09e928d46bb2b9990d6bb36170929a8cb4cef7fa345548c97f38f22346cef879962977e820efc5651a7029a407616cb825a70e13eab46786512698b00318c142e7348c1ca37ffe58de61c54cbc09a0715088a27a9aaf1d13db65c8a7b2a214c14573a7ef43521a13cb383c3a7e0132b3f4b4b48ec021b183f4cb5752f74ac6c8cefe5ef836fdc970459dd901bbc5343c7853e7a7f45f82cf30be52d20482fc91eac2142527323076c68a280bbdfff3a50eaca3b910f9829ec883140eb130fc008198e094f544565ba80164798f80c14290019951f2c4af0d16c9919cbe47915415d753aa9b51270610606c66acaa544843f724440767737e140819b4fc10cb161906f037d9e5af54bdba5429d58d4e5d6f1fca2f29d6b071cd189b32a08fcdeba585b83614dfcaa8f09d546e7d7a9a9458c948411d2002eb63fbfb1f39ed9525f743a00614de03dd2cfe2d8fb8b683b4e49653e543c102d2c96818659d8462c55300cb32ee40cc2d50874e424642b3deaeb80d2ced9fa1c7e9221cd29dda1129e22a3e3cd256abaab53aa2a2a6e56eb4f32148ffc12c464fcb9abbc34fdc3280c776b5e2f125ad7de688b4e437b0ad454f44a8652a01a307219954a06b265a30529e75aeb8ecdb3bad0368588d53bbba7ad6b3ae1b869ecc74f35983d3654e57c88be973ea2d8dbcc167e60e0647b977eda11d6172b13c1a601f2dbbd7622997d8acbca62494fdf5468bab97429e9ad1af8ccb2fa64c0eb05a59abaca8893c49b1783031e3550fdabcaa1123617c41d45a4f617fbabe50bd3ff8b0e6055551cac787d538c1f8a82d4e7582cd25333957603e47d150a51bd2f17b2f42762624054be2e764b0597da61ae53b57dace34e3336459d41a04316726f654d6428b80d32ee324c0293356295238c4b8b7599a2d6c3511bd5dfee5276710cf59641c01106596a1e4cf6031fb18fc6ccb5eb889da1066f8f484d6fdf79335277516b7e490ed380e28c931c0b5497f91623eca95a0558cea7c093829a50b654bb29a68290c8d03483cd904eea80f9602c3df50cd417cd22b0297b596f7afec9e7eb9ce3cd5498233f64ce2108fc680d422e45dd9959da154b88fbe5874a464b2fb76f6f6c5b0d31c72a39e3d1d23fb06d8564cd737b2120a682c688fc524b9248a17c6fe1ea35c35a90f187e8b8d218198fccb8b8c2a9092dc83141c16b291592cb9bceda2d48c3ca63e5c849f584138a7fbefa9a65cfeed2fd8dae79c2289d183bed8ba324337239c4b7059e413f2b853b56b5a820628acc3f129d074c1925d5567d4509ec2d2153aa80559083c3107bac9bf245cee69f817bf5186dc05e1dc9c639eaecd0f371b4d9546d19d4db7028e1d9fe6fea9d2998f657e35978018f4b2af7cced7a641b8921a910e558273538b79fe1dd1a6c8fa386beef981745d83898a9ab4980ca9785579503c2b70742306551abea7621ad56ffe879aa01e4bf8bf85fa359aff0a3bc48838a56890f8e473e7a6871694c1d2eaff01a7ad105483ba8179eca8cdf8ad0eceb3cb239db14dc6d7623d40f0cd4da67f4765866a4f47f240d67ce0d6510f0b982fd9c6855e1a53785cbf40124364faf53f1feffba8f74e27975d1b33e8b463ef568019165b3d8b79c60f39ba31ac0954cd7d62e2ff3d5b9e18edf0efb6fbc5e62291f2d015913c3d78207c4090b738436f0e7cfc38c25ee400952c1a8deafe9882d01b2069d0df3fbcca913183a94ed0acc6b61a839bca6158741e9a03a8dd78d4aaba0ba56ada9179c2dbc06be53b5570c5d67e6af1ebc9b97e31f00740b7744194fa71bf855b727c5826a81bc5f80d587e8ae7e038b7b87eb61a6349a2114dfe2e30e6fb0932292a6c3f9494ef5e7d1d59af87bfaa28b1278636fc394e333582077dcbca6c4fa3897ac9be7c3a544605f17ef91064d14fbf56bfb12277d7413a37299e2046331f11f59cce4061fdfe2cbb2bde4d11c155b17e04c69d25bd00ec2d1b65e7a85bcc64d407bf93de32d20f8bbe4dfe23525aca2b2d78b1be6f296823d0da6d0be29ac4c3513a76696beda9dc2e3c1ae31598d0515f8a27cf72396a6f2cad11c306ba5bc0195c8d358f0e45e54f9bc35c2682680c83890f81be320478adb1cb74052844fc4a760547fbf71702d72d51f5ec5271e495c5e1a637dbd3ac6227aa0f2e9c6b6b57d1e6ac72c688d14d88a349434d82b42c39b7fb2d74ec0d99fb3ff70a915aa8f7a097476f901fe3b0373e3e3a1c3ac8cf32ffa75aad195855280b32ea3819d414450a071982bba58bcf6f22409dc51986bceb3cdd88edf748289da71c039c9ab819e69fd4c3eebfbfe08cbcbb546c06e766b6956210a3db9a67679d0e902b5688974faf2a5af82a6b9b3930ab65c911ec0de6fefe4a077b24bd6772de0330f4f43d5fbfc717ec37e0bcbc71fa3b9f8bf7b98b60f9d59af5a321597119623a74a911e4d5bf1758b03b90a8bf4041c680ee53b73d39851e232a6d7c30" }
+
+fn reg_field(lines, k) {
+    bind i = 0.0
+    while i < len(lines) {
+        bind l = list_get(lines, i)
+        if str_starts_with(l, k + "=") { return str_slice(l, str_len(k) + 1.0, str_len(l)) }
+        bind i = i + 1.0
+    }
+    return ""
+}
+
+# [1 = valid / 0, message, [kind, product, key, licensee, name, issued, expires]]
+fn reg_verify(text) {
+    bind t = str_replace(text, "\r", "")
+    bind at = str_find(t, "sig-mldsa87=")
+    bind none = [0.0, "This is not a LingStationX license file.", []]
+    if at < 0.0 { return none }
+    bind body = str_slice(t, 0.0, at)
+    if !str_starts_with(body, "LingStationX license file v1\n") { return none }
+    bind sigs = str_split(str_slice(t, at, str_len(t)), "\n")
+    bind ml = reg_field(sigs, "sig-mldsa87")
+    bind ed = reg_field(sigs, "sig-ed25519")
+    bind lines = str_split(body, "\n")
+    bind f = [reg_field(lines, "kind"), reg_field(lines, "product"), reg_field(lines, "key"), reg_field(lines, "licensee"), reg_field(lines, "name"), reg_field(lines, "issued"), reg_field(lines, "expires")]
+    if ml == "" || ed == "" { return [0.0, "The license file has no signatures.", f] }
+    bind ok_ml = mldsa87_verify(reg_pub_mldsa87(), body, ml) == true
+    bind ok_ed = ed25519_verify(reg_pub_ed25519(), body, ed) == true
+    if !ok_ml || !ok_ed {
+        return [0.0, "The signatures do not match: the file was changed, or it is not from studio.linglin.art.", f]
+    }
+    # a subscription's key ends in the unix time it runs out (SUB-<user>-<until>)
+    if list_get(f, 0) == "subscription" {
+        bind parts = str_split(list_get(f, 2), "-")
+        bind until = to_number(list_get(parts, len(parts) - 1.0))
+        if until > 0.0 && until < now_unix() { return [0.0, "This Studio subscription ran out on " + list_get(f, 6) + ". Download a new license file after renewing.", f] }
+    }
+    return [1.0, "Registered to " + reg_who(f), f]
+}
+
+fn reg_who(f) {
+    bind nm = list_get(f, 4)
+    bind u = list_get(f, 3)
+    if nm == "" || nm == u { return "@" + u }
+    return nm + " (@" + u + ")"
+}
+
+fn reg_apply(r) {
+    st_set("reg_ok", list_get(r, 0))
+    st_set("reg_msg", list_get(r, 1))
+    st_set("reg_f", list_get(r, 2))
+}
+
+# at start: the kept license file, checked again
+fn reg_load() {
+    st_set("reg_ok", 0.0)
+    st_set("reg_f", [])
+    if file_exists("license.lsxlicense") { reg_apply(reg_verify(read_file("license.lsxlicense"))) }
+    wp_load()
+}
+
+fn reg_on() { return st_get("reg_ok", 0.0) > 0.5 }
+# "Registered to Ling (@admin)" / "Unregistered"
+fn reg_label() {
+    if reg_on() { return "Registered to " + reg_who(st_get("reg_f", [])) }
+    return "Unregistered"
+}
+
+# a license text from a file or the clipboard: kept when it verifies
+fn reg_take(text) {
+    bind r = reg_verify(text)
+    if list_get(r, 0) > 0.5 {
+        write_file("license.lsxlicense", str_replace(text, "\r", ""))
+        reg_apply(r)
+        st_set("status", list_get(r, 1) + " - thank you for supporting LingStationX")
+    } else {
+        st_set("reg_msg", list_get(r, 1))
+    }
+}
+
+fn reg_open() {
+    st_set("reg_note", "")
+    modal_open("register")
+}
+
+# ── wallpaper (registered) ─────────────────────────────────────────────────
+fn wp_load() {
+    st_set("wp_img", 0.0 - 1.0)
+    bind p = st_get("wp_path", "")
+    if p != "" && file_exists(p) { st_set("wp_img", image_load(p)) }
+}
+
+# behind / over the editor area: the picture covers it (cropped, not stretched), faint enough to read the notes through
+fn wp_draw(x, y, w, h) {
+    if !reg_on() { return 0.0 }
+    bind img = st_get("wp_img", 0.0 - 1.0)
+    if img < 0.0 || w < 8.0 || h < 8.0 { return 0.0 }
+    bind iw = max(1.0, image_width(img))
+    bind ih = max(1.0, image_height(img))
+    bind k = max(w / iw, h / ih)
+    bind dw = iw * k
+    bind dh = ih * k
+    image_draw(img, x + (w - dw) * 0.5, y + (h - dh) * 0.5, dw, dh, x, y, w, h, st_get("wp_opacity", 0.18))
+}
+
+fn modal_register() {
+    win_begin("Register LingStationX", 640.0, 470.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    bind lx = x + 16.0
+    bind w = 608.0
+    ds_word(lx, y + 2.0, 11.0, "REGISTRATION", ds_col("func"), true)
+    bind f = st_get("reg_f", [])
+    if reg_on() {
+        g_text(lx, y + 36.0, 16.0, C_GREEN, reg_label())
+        g_text(lx, y + 62.0, 12.0, C_TEXT, list_get(f, 1) + "   " + list_get(f, 2))
+        g_text(lx, y + 80.0, 11.0, C_TEXT_DIM, "Issued " + list_get(f, 5) + "   -   " + sel(list_get(f, 6) == "never", "never expires", "valid until " + list_get(f, 6)))
+        g_text(lx, y + 98.0, 11.0, C_TEXT_DIM, "Signed by studio.linglin.art with ML-DSA-87 + Ed25519 (both verified on this computer).")
+    } else {
+        g_text(lx, y + 36.0, 16.0, C_TEXT_STRONG, "Unregistered")
+        th_wrap(lx, y + 62.0, w, 11.0, C_TEXT_DIM, "Everything in LingStationX works without a license. Registering puts your name on it and lets you set a wallpaper. Get a LingStationX Lifetime License or a Studio subscription at studio.linglin.art, then open the license file from your account page here.", 3.0)
+    }
+    if st_get("reg_msg", "") != "" && !reg_on() { g_text_fit(lx, y + 112.0, w, 11.0, C_ORANGE, st_get("reg_msg", "")) }
+    bind by = y + 134.0
+    if u_button("reg_file", lx, by, 170.0, 26.0, "Open license file...", C_SEL) {
+        bind p = dlg_open("LingStationX license file", "lsxlicense,txt", fs_join(fs_home(), "Downloads"))
+        if p != "" { reg_take(read_file(p)) }
+    }
+    if u_button("reg_paste", lx + 178.0, by, 150.0, 26.0, "Paste license text", 0.0) { reg_take(daw_clipboard_get()) }
+    if reg_on() {
+        if u_button("reg_rm", lx + w - 150.0, by, 150.0, 26.0, "Remove license", 0.0) {
+            write_file("license.lsxlicense", "")
+            reg_load()
+            st_set("reg_msg", "")
+        }
+    }
+    # wallpaper
+    g_rect(lx, y + 178.0, w, 1.0, C_BG_DEEP)
+    ds_word(lx, y + 190.0, 9.0, "WALLPAPER", ds_col("mod"), true)
+    if reg_on() {
+        bind wp = st_get("wp_path", "")
+        g_text_fit(lx, y + 218.0, w - 270.0, 11.0, C_TEXT, sel(wp == "", "No wallpaper", path_base(wp)))
+        if u_button("wp_pick", lx + w - 262.0, y + 212.0, 130.0, 24.0, "Choose image...", 0.0) {
+            bind p = dlg_open("Wallpaper", "png,jpg,jpeg,bmp,webp,gif", fs_join(fs_home(), "Pictures"))
+            if p != "" {
+                st_set("wp_path", p)
+                wp_load()
+                settings_save()
+            }
+        }
+        if u_button("wp_none", lx + w - 124.0, y + 212.0, 124.0, 24.0, "No wallpaper", 0.0) {
+            st_set("wp_path", "")
+            wp_load()
+            settings_save()
+        }
+        g_text(lx, y + 252.0, 11.0, C_TEXT_DIM, "Strength")
+        bind ov = u_hslider("wp_op", lx + 80.0, y + 248.0, 300.0, 16.0, st_get("wp_opacity", 0.18), 0.04, 0.6, ds_col("mod"))
+        if ov > 0.0 - 900.0 {
+            st_set("wp_opacity", ov)
+            settings_save()
+        }
+        g_text(lx + 392.0, y + 252.0, 11.0, C_TEXT, num_str(round(st_get("wp_opacity", 0.18) * 100.0)) + " %")
+        g_text_fit(lx, y + 278.0, w, 10.0, C_TEXT_DIM, "The picture fills the editor area behind the arrangement, piano roll and other views (cropped to fit).")
+    } else {
+        g_text_fit(lx, y + 218.0, w, 11.0, C_TEXT_DIM, "Register to set a wallpaper behind the editors.")
+    }
+    if u_button("reg_close", x + 270.0, y + 420.0, 100.0, 28.0, "Close", 0.0) { modal_close() }
+}

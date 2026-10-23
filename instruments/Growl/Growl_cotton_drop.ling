@@ -1,0 +1,13 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+name = "cotton drop"
+type = growl
+table=0.000 pos=0.000 detn=0.395 stack=0.000 b_wave=0.000 b_rat=0.143 b_fm=0.000
+b_lvl=0.000 sub=0.828 nois=0.000 ftype=0.000 cut=0.216 res=0.279 vow=0.500 drv=0.421
+shaper=0.000 amp_a=0.020 amp_d=0.753 amp_s=0.738 amp_r=0.200 env_a=0.010 env_d=0.350
+env_s=0.000 env_r=0.200 glid=0.123 wide=0.241 dely=0.000 verb=0.100 out=0.800
+tempo=0.571 bend=0.500 whl=0.000 hold=0.000 l1_len=0.400 l1_int=0.500 l1_loop=0.000
+l1_trig=1.000 l1_p0=1.000 l1_p1=0.938 l1_p2=0.875 l1_p3=0.812 l1_p4=0.750 l1_p5=0.688
+l1_p6=0.625 l1_p7=0.562 l1_p8=0.500 l1_p9=0.438 l1_p10=0.375 l1_p11=0.312 l1_p12=0.250
+l1_p13=0.188 l1_p14=0.125 l1_p15=0.062 l2_len=0.200 l2_int=0.500 l2_loop=1.000
+l2_trig=0.000 l3_len=0.200 l3_int=0.500 l3_loop=1.000 l3_trig=0.000 l4_len=0.200
+l4_int=0.500 l4_loop=1.000 l4_trig=0.000 m_l1p=1.000 m_veld=0.625 m_whlc=0.750

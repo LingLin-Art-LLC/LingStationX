@@ -477,4 +477,8 @@ def register(P, preset, NAMES):
     pluck('Pluck Just Intonation', 'saw', 2, 6, 700, 0.35, b='tri', semi=12, env=0.5, tune='just 5-limit', rv=0.3)
     pad('Pelog Dreamers', 'tri', 4, 14, 3000, a=0.8, r=2.0, b='bell', semi=12, ch=0.6, rv=0.6, tune='pelog')
 
+    # ── the genre banks (HyperPop, Deep House, Disco, Dance, EDM, Industrial, Atmos & Space, Synthwave, Lo-Fi) ──
+    import gen_prism_genre
+    gen_prism_genre.register(dict(pad=pad, lead=lead, bass=bass, pluck=pluck, arp=arp, keys=keys, stab=stab, bell=bell, fx=fx), P, add)
+
     return table

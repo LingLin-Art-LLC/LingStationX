@@ -1,0 +1,217 @@
+# ━━━ stt.ling — File > Transcribe Vocals: speech to text with Whisper on this machine (no hosted service) ━━━
+# Writes an SRT (cues of a chosen length from the word timings), a plain text of the lyrics and optionally fits the words to the selected
+# MIDI clip. The ling-lang builtins behind it are stt_start / stt_poll / stt_done / stt_segments / stt_words / stt_srt (see ling/src/runtime/stt.rs).
+# State keys: stt_*.
+
+fn stt_open() {
+    st_set("stt_msg", "")
+    st_set("stt_job", "")
+    st_set("stt_ok", stt_available())
+    st_set("stt_models", stt_models())
+    if st_has("stt_model") < 0.5 {
+        st_set("stt_model", "small")
+        st_set("stt_lang", "auto")
+        st_set("stt_words", 1.0)
+        st_set("stt_chars", 42.0)
+        st_set("stt_txt", 1.0)
+    }
+    bind t = st_get("sel_t", 0.0)
+    if st_get("stt_audio", "") == "" && t < daw_track_count() && daw_track_get(t, "audio") > 0.5 {
+        bind c = st_get("sel_c", 0.0 - 1.0)
+        if c >= 0.0 { st_set("stt_audio", daw_clip_file(t, c)) }
+    }
+    modal_open("stt")
+}
+
+fn stt_out_base() {
+    bind a = st_get("stt_audio", "")
+    if a == "" { return "" }
+    bind dot = 0.0 - 1.0
+    bind i = 0.0
+    while i < str_len(a) {
+        if str_slice(a, i, 1.0) == "." { bind dot = i }
+        bind i = i + 1.0
+    }
+    if dot < 0.0 { return a }
+    return str_slice(a, 0.0, dot)
+}
+
+fn stt_start_job() {
+    bind a = st_get("stt_audio", "")
+    if a == "" || !file_exists(a) { st_set("stt_msg", "Choose an audio file first.") return 0.0 }
+    bind job = stt_start(a, st_get("stt_model", "small"), st_get("stt_lang", "auto"), st_get("stt_words", 1.0) > 0.5)
+    if job == "" { st_set("stt_msg", "Could not start the speech recognizer.") return 0.0 }
+    st_set("stt_job", job)
+    st_set("stt_msg", "Starting Whisper...")
+}
+
+# called every frame: follows the job and writes the files when it is done
+fn stt_tick() {
+    bind job = st_get("stt_job", "")
+    if job == "" { return 0.0 }
+    if !stt_done(job) {
+        bind info = stt_info(job)
+        st_set("stt_msg", sel(info == "", "Loading the model...", info + " - " + num_str(round(stt_poll(job) * 100.0)) + "%"))
+        return 0.0
+    }
+    st_set("stt_job", "")
+    bind err = stt_error(job)
+    if err != "" { st_set("stt_msg", "Failed: " + err) return 0.0 }
+    bind base = stt_out_base()
+    bind lyr = st_get("stt_lyr", "")
+    bind segs = stt_segments(job)
+    bind txt = ""
+    if lyr != "" {
+        # pasted lyrics: one cue per line of the lyrics, timed from what was heard
+        write_file(base + ".srt", stt_align_srt(job, lyr))
+        bind al = stt_align(job, lyr)
+        bind segs = al
+        bind pv = ""
+        bind i = 0.0
+        while i < len(al) / 3.0 {
+            bind txt = txt + list_get(al, i * 3.0 + 2.0) + "\n"
+            bind pv = pv + fmt1(list_get(al, i * 3.0)) + "s  " + list_get(al, i * 3.0 + 2.0) + "\n"
+            bind i = i + 1.0
+        }
+        st_set("stt_prev", pv)
+    } else {
+        write_file(base + ".srt", stt_srt(job, st_get("stt_chars", 42.0)))
+        st_set("stt_prev", "")
+        bind i = 0.0
+        while i < len(segs) / 3.0 {
+            bind txt = txt + list_get(segs, i * 3.0 + 2.0) + "\n"
+            bind i = i + 1.0
+        }
+    }
+    if st_get("stt_txt", 1.0) > 0.5 { write_file(base + ".txt", txt) }
+    st_set("stt_text", txt)
+    st_set("stt_lang_found", stt_language(job))
+    bind n = len(segs) / 3.0
+    st_set("stt_msg", "Done: " + num_str(n) + " lines (" + sel(lyr != "", "your lyrics timed from the audio", stt_language(job)) + ") written to " + path_base(base) + ".srt")
+    st_set("status", "Transcribed " + path_base(st_get("stt_audio", "")) + " -> " + path_base(base) + ".srt")
+}
+
+# the pasted lyrics (clipboard) guide the timing: the audio is transcribed with word times, then every lyric line is placed where it is heard
+fn stt_paste_start() {
+    bind t = str_replace(daw_clipboard_get(), "\r", "")
+    if str_trim(t) == "" {
+        st_set("stt_msg", "Copy the lyrics first (Ctrl+C in your text editor), then press this button.")
+        return 0.0
+    }
+    st_set("stt_lyr", t)
+    st_set("stt_words", 1.0)
+    stt_start_job()
+}
+
+fn stt_apply_lyrics() {
+    bind t = st_get("sel_t", 0.0)
+    bind c = st_get("sel_c", 0.0 - 1.0)
+    if c < 0.0 || t >= daw_track_count() || daw_track_get(t, "audio") > 0.5 {
+        st_set("stt_msg", "Select a MIDI clip (on a Ling Voice track) to fit the words to.")
+        return 0.0
+    }
+    daw_undo_push()
+    daw_lyrf_apply(t, c, st_get("stt_text", ""), "fit:fit:0:0.3:all:1.0:auto")
+    st_set("stt_msg", "Words fitted to " + daw_clip_name(t, c))
+}
+
+fn modal_stt() {
+    win_begin("Transcribe Vocals - speech to text", 700.0, 470.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    ds_word(x + 16.0, y + 2.0, 11.0, "SPEECH TO TEXT", ds_col("mod"), true)
+    stt_tick()
+    bind ok = st_get("stt_ok", false)
+    g_text(x + 200.0, y + 4.0, 12.0, sel(ok, ds_col("ctl"), ds_col("asm")), sel(ok, "Whisper ready - runs on this computer, nothing is uploaded", "no Whisper model found: put one in models/whisper/<name> (see docs/DEV_NOTES.md)"))
+    bind lx = x + 16.0
+    g_text(lx, y + 40.0, 11.0, C_TEXT_DIM, "Audio")
+    bind av = u_textfield("stt_audio_f", lx + 60.0, y + 36.0, 440.0, 22.0, st_get("stt_audio", ""))
+    if av != st_get("stt_audio", "") { st_set("stt_audio", av) }
+    if u_button("stt_browse", lx + 508.0, y + 36.0, 80.0, 22.0, "Browse", 0.0) {
+        bind p = dlg_open("Audio to transcribe", "wav,flac,ogg,mp3,m4a,wv", st_get("smp_dir", ""))
+        if p != "" { st_set("stt_audio", p) }
+    }
+    if u_button("stt_clip", lx + 594.0, y + 36.0, 80.0, 22.0, "Clip", 0.0) {
+        bind t = st_get("sel_t", 0.0)
+        bind c = st_get("sel_c", 0.0 - 1.0)
+        if t < daw_track_count() && c >= 0.0 && daw_track_get(t, "audio") > 0.5 { st_set("stt_audio", daw_clip_file(t, c)) } else { st_set("stt_msg", "Select an audio clip in the Arranger first.") }
+    }
+    if u_hot(lx + 594.0, y + 36.0, 80.0, 22.0) { u_tip("Use the audio file of the selected clip") }
+    # model
+    ds_word(lx, y + 76.0, 9.0, "MODEL", ds_col("ink"), false)
+    bind ms = st_get("stt_models", [])
+    bind nm = len(ms) / 2.0
+    bind mx = lx + 70.0
+    bind i = 0.0
+    while i < nm {
+        bind name = list_get(ms, i * 2.0)
+        bind lab = name + " (" + num_str(round(list_get(ms, i * 2.0 + 1.0) / 100.0) / 10.0) + " GB)"
+        bind w = g_text_w(11.0, lab) + 16.0
+        if u_tab("stt_m" + num_str(i), mx, y + 72.0, w, 22.0, lab, st_get("stt_model", "small") == name, ds_col("mod")) { st_set("stt_model", name) }
+        bind mx = mx + w + 4.0
+        bind i = i + 1.0
+    }
+    if nm < 0.5 { g_text(lx + 70.0, y + 76.0, 11.0, ds_col("asm"), "no model found: copy a faster-whisper folder (model.bin, tokenizer.json, config.json) to models/whisper/small") }
+    g_text(lx, y + 112.0, 11.0, C_TEXT_DIM, "Language")
+    bind lv = u_textfield("stt_lang_f", lx + 70.0, y + 108.0, 70.0, 22.0, st_get("stt_lang", "auto"))
+    if lv != st_get("stt_lang", "auto") { st_set("stt_lang", lv) }
+    g_text(lx + 150.0, y + 112.0, 10.0, C_TEXT_DIM, "auto, or en ja ko zh es fr de ...")
+    bind w1 = ds_switch("stt_sw_w", lx + 360.0, y + 110.0, 14.0, "WORD TIMES", st_get("stt_words", 1.0) > 0.5, ds_col("ctl"), "Time every word (needed for short cues and for fitting the words to notes)")
+    if w1 >= 0.0 { st_set("stt_words", w1) }
+    g_text(lx, y + 148.0, 11.0, C_TEXT_DIM, "Cue length")
+    bind cv = u_hslider("stt_chars_s", lx + 70.0, y + 146.0, 200.0, 18.0, st_get("stt_chars", 42.0), 0.0, 90.0, ds_col("bind"))
+    if u_has(cv) { st_set("stt_chars", round(cv)) }
+    g_text(lx + 280.0, y + 148.0, 11.0, C_TEXT, sel(st_get("stt_chars", 42.0) < 1.0, "whole sentences", num_str(st_get("stt_chars", 42.0)) + " characters"))
+    bind w2 = ds_switch("stt_sw_t", lx + 460.0, y + 146.0, 14.0, "ALSO .TXT", st_get("stt_txt", 1.0) > 0.5, ds_col("call"), "Also write the words as a text file")
+    if w2 >= 0.0 { st_set("stt_txt", w2) }
+    # what it heard
+    ds_word(lx, y + 186.0, 9.0, "TEXT", ds_col("ink"), false)
+    px_rect(lx, y + 204.0, 668.0, 170.0, c_rgb(10.0, 12.0, 16.0))
+    px_outline(lx, y + 204.0, 668.0, 170.0, ds_col("ink"), 0.6)
+    bind job = st_get("stt_job", "")
+    bind segs = sel(job != "", stt_segments(job), [])
+    if job == "" { bind segs = [] }
+    bind shown = sel(st_get("stt_prev", "") != "", st_get("stt_prev", ""), st_get("stt_text", ""))
+    if job != "" {
+        bind shown = ""
+        bind k = max(0.0, len(segs) / 3.0 - 8.0)
+        while k < len(segs) / 3.0 {
+            bind shown = shown + fmt1(list_get(segs, k * 3.0)) + "s  " + list_get(segs, k * 3.0 + 2.0) + "\n"
+            bind k = k + 1.0
+        }
+    }
+    bind lines = str_split(shown, "\n")
+    bind li = 0.0
+    while li < min(len(lines), 9.0) {
+        g_text_fit(lx + 8.0, y + 210.0 + li * 18.0, 650.0, 12.0, C_TEXT, list_get(lines, li))
+        bind li = li + 1.0
+    }
+    if job != "" {
+        bind pg = stt_poll(job)
+        px_outline(lx, y + 384.0, 668.0, 12.0, ds_col("ctl"), 0.7)
+        px_rect(lx + 1.0, y + 385.0, max(3.0, 666.0 * pg), 10.0, ds_col("ctl"), 0.8)
+    }
+    g_text_fit(lx, y + 400.0, 668.0, 12.0, sel(str_starts_with(st_get("stt_msg", ""), "Failed"), ds_col("asm"), ds_col("ctl")), st_get("stt_msg", ""))
+    bind busy = job != ""
+    bind has = st_get("stt_lyr", "") != ""
+    if has {
+        g_text(lx + 380.0, y + 400.0, 11.0, ds_col("bind"), "your pasted lyrics guide the timing")
+        if u_button("stt_clr", x + 600.0, y + 396.0, 78.0, 20.0, "No lyrics", 0.0) {
+            st_set("stt_lyr", "")
+            st_set("stt_prev", "")
+        }
+        if u_hot(x + 600.0, y + 396.0, 78.0, 20.0) { u_tip("Forget the pasted lyrics: transcribe by listening only") }
+    }
+    if u_button("stt_paste", x + 16.0, y + 424.0, 236.0, 28.0, "Paste lyrics + detect timings", sel(busy, 0.0, ds_col("bind"))) { if !busy { stt_paste_start() } }
+    if u_hot(x + 16.0, y + 424.0, 236.0, 28.0) { u_tip("Copy your lyrics, press this: each line is timed from where it is sung in the audio (writes an .srt)") }
+    if u_button("stt_go", x + 258.0, y + 424.0, 110.0, 28.0, sel(busy, "Working...", sel(has, "Detect", "Transcribe")), sel(busy, 0.0, C_SEL)) { if !busy { stt_start_job() } }
+    if u_button("stt_stop", x + 374.0, y + 424.0, 70.0, 28.0, "Stop", 0.0) {
+        if busy {
+            stt_cancel(job)
+            st_set("stt_job", "")
+        }
+    }
+    if u_button("stt_fit", x + 450.0, y + 424.0, 120.0, 28.0, "Fit to clip", 0.0) { if st_get("stt_text", "") != "" { stt_apply_lyrics() } }
+    if u_hot(x + 450.0, y + 424.0, 120.0, 28.0) { u_tip("Spread the words over the selected MIDI clip's notes (Lyrics > Fit)") }
+    if u_button("stt_close", x + 578.0, y + 424.0, 100.0, 28.0, "Close", 0.0) { modal_close() }
+}

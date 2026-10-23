@@ -1,0 +1,364 @@
+# ━━━ stomp.ling — the Ringstorm window: a pedalboard of modular pedals, amps and racks you wire up ━━━
+# Every pedal is a card with its knobs. Pedals are laid out by their wiring: a pedal fed by the rig input starts a lane, a pedal fed by
+# another pedal sits to its right, two lanes side by side are a parallel rack. "IN" picks what feeds a pedal, "OUT" sends it to the output.
+# Engine: the Ringstorm effect (ling-daw/src/dsp/guitar.rs) through daw_fx_command / daw_rig_view. State keys: rg_*.
+
+fn rig_col(kind) {
+    if kind == "Noise Gate" || kind == "Compressor" { return ds_col("ctl") }
+    if kind == "Boost" || kind == "Overdrive" || kind == "Distortion" || kind == "Fuzz" { return ds_col("asm") }
+    if kind == "Amp" || kind == "Cab" { return ds_col("lit") }
+    if kind == "EQ" || kind == "Wah" || kind == "Octaver" { return ds_col("func") }
+    if kind == "Chorus" || kind == "Flanger" || kind == "Phaser" || kind == "Tremolo" || kind == "Vibrato" || kind == "Slicer" { return ds_col("call") }
+    if kind == "Delay" || kind == "Reverb" { return ds_col("mod") }
+    return ds_col("ink")
+}
+
+# a wire as a curve from (x0, y0) to (x1, y1)
+fn rig_wire(x0, y0, x1, y1, col, alpha) {
+    bind segs = clampf(floor(sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)) / 14.0), 4.0, 28.0)
+    bind px = x0
+    bind py = y0
+    bind i = 1.0
+    while i <= segs {
+        bind t = i / segs
+        bind nx = nd_curve_x(x0, y0, x1, y1, t)
+        bind ny = nd_curve_y(x0, y0, x1, y1, t)
+        px_line(px, py, nx, ny, col, alpha)
+        px_line(px, py + 1.0, nx, ny + 1.0, col, alpha * 0.5)
+        bind px = nx
+        bind py = ny
+        bind i = i + 1.0
+    }
+}
+
+# the height of a card: its knob rows (three to a row) plus the title and the wiring row
+fn rig_card_h(node) { return 74.0 + ceil(len(list_get(node, 5)) / 2.0 / 3.0) * 62.0 + 40.0 }
+
+fn rig_cmd(t, f, cmd, args, text) { return daw_fx_command(t, f, cmd, args, text) }
+
+# depth (columns from the rig input) and row (lane) of every pedal
+fn rig_places(nodes) {
+    bind n = len(nodes)
+    bind depth = []
+    bind row = []
+    bind rows_at = []
+    bind i = 0.0
+    while i < n {
+        bind inp = list_get(list_get(nodes, i), 1)
+        bind d = sel(inp < 0.0, 0.0, list_get(depth, inp) + 1.0)
+        bind depth = list_push(depth, d)
+        # rows already used at this depth
+        bind used = 0.0
+        bind j = 0.0
+        while j < i {
+            if list_get(depth, j) == d { bind used = used + 1.0 }
+            bind j = j + 1.0
+        }
+        bind row = list_push(row, used)
+        bind i = i + 1.0
+    }
+    return [depth, row]
+}
+
+fn rig_knob_label(nm) {
+    if nm == "feedback" { return "fdbk" }
+    if nm == "threshold" { return "thresh" }
+    if nm == "distortion" { return "dist" }
+    if nm == "presence" { return "presnc" }
+    if nm == "pingpong" { return "pong" }
+    if nm == "predelay" { return "predly" }
+    if nm == "bass_cut" { return "bcut" }
+    return str_slice(nm, 0.0, min(5.0, str_len(nm)))
+}
+
+fn rig_card(t, f, i, node, x, y, nodes) {
+    bind kind = list_get(node, 0)
+    bind inp = list_get(node, 1)
+    bind outf = list_get(node, 2) > 0.5
+    bind byp = list_get(node, 3) > 0.5
+    bind ps = list_get(node, 5)
+    bind peak = list_get(node, 6)
+    bind col = sel(byp, c_mix(rig_col(kind), 0.0, 0.6), rig_col(kind))
+    bind w = 172.0
+    bind h = rig_card_h(node)
+    px_rect(x, y, w, h, c_mix(C_BG_DEEP, col, 0.07))
+    px_outline(x, y, w, h, col, 0.8)
+    px_outline(x + 3.0, y + 3.0, w - 6.0, h - 6.0, col, 0.3)
+    ds_brackets(x - 1.0, y - 1.0, w + 2.0, h + 2.0, 8.0, col)
+    # title, bypass LED, remove
+    ds_word(x + 10.0, y + 9.0, 11.0, str_upper(kind), col, false)
+    bind led = x + w - 54.0
+    px_disc(led + 6.0, y + 14.0, 5.0, sel(byp, c_rgb(60.0, 30.0, 30.0), c_rgb(255.0, 80.0 + peak * 150.0, 40.0)))
+    if u_hot(led - 2.0, y + 5.0, 16.0, 18.0) {
+        u_tip(sel(byp, "Pedal off (click: on)", "Pedal on (click: bypass)"))
+        if u_pressed() {
+            daw_undo_push()
+            rig_cmd(t, f, "bypass", [i, sel(byp, 0.0, 1.0)], "")
+        }
+    }
+    ds_tile(x + w - 28.0, y + 8.0, 16.0, "x", ds_col("asm"), false)
+    if u_hot(x + w - 28.0, y + 8.0, 16.0, 16.0) {
+        u_tip("Remove this pedal")
+        if u_pressed() {
+            daw_undo_push()
+            rig_cmd(t, f, "remove", [i], "")
+            return 0.0
+        }
+    }
+    # level meter strip
+    px_rect(x + 10.0, y + 30.0, w - 20.0, 3.0, c_rgb(20.0, 22.0, 28.0))
+    px_rect(x + 10.0, y + 30.0, (w - 20.0) * clampf(peak, 0.0, 1.0), 3.0, col)
+    # knobs: three per row
+    bind np = len(ps) / 2.0
+    bind k = 0.0
+    while k < np {
+        bind pn = list_get(ps, k * 2.0)
+        bind pv = list_get(ps, k * 2.0 + 1.0)
+        bind kx = x + 30.0 + (k % 3.0) * 56.0
+        bind ky = y + 62.0 + floor(k / 3.0) * 62.0
+        bind nv = ds_knob("rgk" + num_str(i) + pn, kx, ky, 13.0, rig_knob_label(pn), pv, col, num_str(round(pv * 100.0)), kind + " " + pn)
+        if u_has(nv) {
+            if st_get("rg_drag", "") != "rgk" + num_str(i) + pn {
+                daw_undo_push()
+                st_set("rg_drag", "rgk" + num_str(i) + pn)
+            }
+            rig_cmd(t, f, "param", [i, nv], pn)
+        }
+        bind k = k + 1.0
+    }
+    if !u_down() { st_set("rg_drag", "") }
+    # wiring row: what feeds this pedal, whether it goes to the output, and moving it
+    bind wy = y + h - 30.0
+    bind inl = sel(inp < 0.0, "IN: rig", "IN: " + num_str(inp + 1.0) + " " + str_slice(list_get(list_get(nodes, inp), 0), 0.0, 6.0))
+    bind iw = g_text_w(10.0, inl) + 14.0
+    px_outline(x + 8.0, wy, iw, 20.0, ds_col("call"), 0.6)
+    g_text(x + 15.0, wy + 5.0, 10.0, ds_col("call"), inl)
+    if u_hot(x + 8.0, wy, iw, 20.0) {
+        u_tip("What feeds this pedal: click to cycle through the rig input and the pedals before it")
+        if u_pressed() {
+            bind nx = inp + 1.0
+            if nx >= i { bind nx = 0.0 - 1.0 }
+            daw_undo_push()
+            rig_cmd(t, f, "set_input", [i, nx], "")
+        }
+    }
+    bind ox = x + 8.0 + iw + 6.0
+    px_outline(ox, wy, 36.0, 20.0, sel(outf, ds_col("ctl"), ds_col("ink")), 0.7)
+    if outf { ds_cross(ox + 1.0, wy + 1.0, 34.0, 18.0, ds_col("ctl"), 4.0, 0.45) }
+    g_text(ox + 7.0, wy + 5.0, 10.0, sel(outf, C_TEXT_STRONG, C_TEXT_DIM), "OUT")
+    if u_hot(ox, wy, 36.0, 20.0) {
+        u_tip("Send this pedal to the rig output (several = a parallel rack)")
+        if u_pressed() {
+            daw_undo_push()
+            rig_cmd(t, f, "set_out", [i, sel(outf, 0.0, 1.0)], "")
+        }
+    }
+    bind mx = x + w - 44.0
+    ds_tile(mx, wy + 1.0, 18.0, "<", ds_col("ink"), false)
+    if u_hot(mx, wy + 1.0, 18.0, 18.0) {
+        u_tip("Move earlier in the chain")
+        if u_pressed() && i > 0.5 {
+            daw_undo_push()
+            rig_cmd(t, f, "move", [i, i - 1.0], "")
+        }
+    }
+    ds_tile(mx + 20.0, wy + 1.0, 18.0, ">", ds_col("ink"), false)
+    if u_hot(mx + 20.0, wy + 1.0, 18.0, 18.0) {
+        u_tip("Move later in the chain")
+        if u_pressed() && i < len(nodes) - 1.5 {
+            daw_undo_push()
+            rig_cmd(t, f, "move", [i, i + 1.0], "")
+        }
+    }
+}
+
+fn rig_window(t, f) {
+    bind W = get_width()
+    bind H = get_height()
+    bind pw = min(W - 40.0, 1240.0)
+    bind ph = min(H - 30.0, 620.0)
+    bind px = floor((W - pw) * 0.5)
+    bind py = max(8.0, floor((H - ph) * 0.5))
+    g_rect_a(0.0, 0.0, W, H, 0.0, 0.62)
+    g_rect(px, py, pw, ph, 0.0)
+    ds_frame(px, py, pw, ph, ds_col("ink"), "")
+    bind fx = "Ringstorm"
+    bind col = ki_col(fx)
+    bind owner = sel(t < 0.0, "master", daw_track_name(t))
+    ki_icon(fx, px + 40.0, py + 34.0, 40.0)
+    ds_word(px + 70.0, py + 16.0, 18.0, "RINGSTORM", ds_col("lit"), false)
+    g_text(px + 72.0, py + 40.0, 10.0, C_TEXT_DIM, "on " + owner + "  -  wire pedals into chains, lanes and racks")
+    bind hx = px + pw - 34.0
+    ds_tile(hx, py + 14.0, 22.0, "x", ds_col("asm"), false)
+    if u_hot(hx, py + 14.0, 22.0, 22.0) {
+        u_tip("Close (Esc)")
+        if u_pressed() { modal_close() }
+    }
+    bind byp = daw_fx_bypassed(t, f) > 0.5
+    bind rb = ds_switch("rg_on", hx - 74.0, py + 16.0, 18.0, "on", !byp, ds_col("ctl"), "Rig on or bypassed")
+    if rb >= 0.0 {
+        daw_undo_push()
+        daw_fx_bypass(t, f, sel(rb > 0.5, 0.0, 1.0))
+    }
+    # presets: a stepper over the rig presets
+    bind pres = daw_rig_presets(t, f)
+    bind pk = st_get("rg_pre", 0.0)
+    bind bx = px + 360.0
+    bind bc = ds_col("bind")
+    ds_word(bx - 68.0, py + 20.0, 9.0, "PRESET", bc, false)
+    ds_tile(bx, py + 14.0, 22.0, "<", bc, false)
+    bind step = 0.0
+    if u_hot(bx, py + 14.0, 22.0, 22.0) {
+        u_tip("Previous rig")
+        if u_pressed() { bind step = 0.0 - 1.0 }
+    }
+    bind pnm = sel(len(pres) > 0.5, list_get(pres, pk % len(pres)), "-")
+    bind pwid = 230.0
+    px_outline(bx + 26.0, py + 14.0, pwid, 22.0, bc, 0.5)
+    ds_hatch(bx + 27.0, py + 15.0, pwid - 2.0, 20.0, bc, 45.0, 5.0, 0.15)
+    g_text_c(bx + 26.0 + pwid * 0.5, py + 19.0, 12.0, 16777215.0, pnm)
+    if u_hot(bx + 26.0, py + 14.0, pwid, 22.0) {
+        u_tip("Click for the next preset")
+        if u_pressed() { bind step = 1.0 }
+    }
+    ds_tile(bx + 30.0 + pwid, py + 14.0, 22.0, ">", bc, false)
+    if u_hot(bx + 30.0 + pwid, py + 14.0, 22.0, 22.0) {
+        u_tip("Next rig")
+        if u_pressed() { bind step = 1.0 }
+    }
+    if step != 0.0 && len(pres) > 0.5 {
+        bind pk = (pk + step + len(pres)) % len(pres)
+        st_set("rg_pre", pk)
+        daw_undo_push()
+        rig_cmd(t, f, "load_preset", [], list_get(pres, pk))
+    }
+    # the static knobs: input, output, mix
+    bind ps = daw_fx_params(t, f)
+    bind kx0 = bx + pwid + 140.0
+    bind i = 0.0
+    while i * 2.0 < len(ps) {
+        bind pn = list_get(ps, i * 2.0)
+        bind pv = list_get(ps, i * 2.0 + 1.0)
+        bind nv = ds_knob("rgs" + num_str(i), kx0 + i * 56.0, py + 30.0, 13.0, pn, pv, ds_col("ink"), num_str(round(pv * 100.0)), "Rig " + pn)
+        if u_has(nv) {
+            if st_get("rg_drag", "") != "rgs" + num_str(i) {
+                daw_undo_push()
+                st_set("rg_drag", "rgs" + num_str(i))
+            }
+            daw_fx_set(t, f, i, nv)
+        }
+        bind i = i + 1.0
+    }
+    u_hsep(px + 14.0, py + 62.0, pw - 28.0)
+    # the board
+    bind nodes = daw_rig_view(t, f)
+    bind n = len(nodes)
+    bind pl = rig_places(nodes)
+    bind depth = list_get(pl, 0)
+    bind row = list_get(pl, 1)
+    bind bx0 = px + 70.0
+    bind by0 = py + 90.0
+    bind gapx = 206.0
+    bind gapy = 30.0
+    bind i = 0.0
+    while i < n {
+        bind gapy = max(gapy, rig_card_h(list_get(nodes, i)) + 16.0)
+        bind i = i + 1.0
+    }
+    bind maxd = 0.0
+    bind maxr = 0.0
+    bind i = 0.0
+    while i < n {
+        bind maxd = max(maxd, list_get(depth, i))
+        bind maxr = max(maxr, list_get(row, i))
+        bind i = i + 1.0
+    }
+    bind viewh = ph - 90.0 - 90.0
+    bind vieww = pw - 140.0 - 24.0
+    bind total_w = (maxd + 1.0) * gapx + 60.0
+    bind maxoff = max(0.0, total_w - vieww)
+    bind off = clampf(st_get("rg_scroll", 0.0), 0.0, maxoff)
+    if maxoff > 1.0 {
+        bind sv = u_hslider("rg_sb", bx0, by0 + viewh - 14.0, vieww, 14.0, off, 0.0, maxoff, ds_col("ink"))
+        if u_has(sv) { bind off = sv }
+        if u_hot(bx0, by0 - 12.0, vieww, viewh) && u_scroll() != 0.0 && st_get("wheel_used", 0.0) < 0.5 && u_shift() {
+            bind off = clampf(off - u_scroll() * 60.0, 0.0, maxoff)
+            st_set("wheel_used", 1.0)
+        }
+    }
+    st_set("rg_scroll", off)
+    # the lanes stack downwards: the wheel scrolls them when they do not all fit
+    bind total_h = (maxr + 1.0) * gapy + 20.0
+    bind maxv = max(0.0, total_h - (viewh - 18.0))
+    bind voff = clampf(st_get("rg_vs", 0.0), 0.0, maxv)
+    if maxv > 1.0 && u_hot(bx0, by0 - 12.0, vieww, viewh) && u_scroll() != 0.0 && st_get("wheel_used", 0.0) < 0.5 {
+        bind voff = clampf(voff - u_scroll() * 60.0, 0.0, maxv)
+        st_set("wheel_used", 1.0)
+    }
+    st_set("rg_vs", voff)
+    ds_word(px + 14.0, by0 + 16.0, 9.0, "IN", ds_col("call"), false)
+    px_disc(px + 48.0, by0 + 32.0, 7.0, ds_col("call"))
+    u_clip(bx0 - 8.0, by0 - 12.0, vieww + 16.0, viewh)
+    # wires first, so the cards sit on top
+    bind i = 0.0
+    while i < n {
+        bind nd = list_get(nodes, i)
+        bind x1 = bx0 + list_get(depth, i) * gapx - off
+        bind y1 = by0 + list_get(row, i) * gapy + 32.0 - voff
+        bind inp = list_get(nd, 1)
+        if inp < 0.0 {
+            rig_wire(px + 55.0, by0 + 32.0, x1, y1, ds_col("call"), 0.85)
+        } else {
+            rig_wire(bx0 + list_get(depth, inp) * gapx - off + 172.0, by0 + list_get(row, inp) * gapy + 32.0 - voff, x1, y1, rig_col(list_get(list_get(nodes, inp), 0)), 0.85)
+        }
+        bind i = i + 1.0
+    }
+    bind i = 0.0
+    while i < n {
+        bind nd = list_get(nodes, i)
+        bind cx = bx0 + list_get(depth, i) * gapx - off
+        bind cy = by0 + list_get(row, i) * gapy - 12.0 - voff
+        if cx + 172.0 > bx0 - 20.0 && cx < bx0 + vieww + 20.0 { rig_card(t, f, i, nd, cx, cy, nodes) }
+        bind i = i + 1.0
+    }
+    # the output jack at the end of the lanes
+    bind jx = bx0 + (maxd + 1.0) * gapx - 30.0 - off
+    bind i = 0.0
+    while i < n {
+        bind nd = list_get(nodes, i)
+        if list_get(nd, 2) > 0.5 {
+            rig_wire(bx0 + list_get(depth, i) * gapx - off + 172.0, by0 + list_get(row, i) * gapy + 32.0 - voff, jx, by0 + 32.0, ds_col("ctl"), 0.85)
+        }
+        bind i = i + 1.0
+    }
+    px_disc(jx, by0 + 32.0, 7.0, ds_col("ctl"))
+    ds_word(jx - 10.0, by0 + 48.0, 9.0, "OUT", ds_col("ctl"), false)
+    if n < 0.5 { g_text(bx0 + 30.0, by0 + 90.0, 13.0, C_TEXT_DIM, "An empty board: pick a preset above or add a pedal below.") }
+    u_unclip()
+    # the pedal shelf: add one
+    bind cat = daw_rig_catalog(t, f)
+    bind sy = py + ph - 62.0
+    ds_word(px + 14.0, sy + 6.0, 9.0, "ADD", ds_col("bind"), false)
+    bind sx = px + 60.0
+    bind ci = 0.0
+    while ci < len(cat) {
+        bind kn = list_get(list_get(cat, ci), 0)
+        bind kw = g_text_w(11.0, kn) + 16.0
+        if sx + kw > px + pw - 16.0 { bind sx = px + 60.0 bind sy = sy + 24.0 }
+        bind kc = rig_col(kn)
+        bind hot = u_hot(sx, sy, kw, 22.0) && st_get("blk", 0.0) < 0.5
+        px_rect(sx, sy, kw, 22.0, c_mix(C_BG_DEEP, kc, sel(hot, 0.3, 0.1)))
+        px_outline(sx, sy, kw, 22.0, kc, sel(hot, 1.0, 0.55))
+        g_text(sx + 8.0, sy + 5.0, 11.0, sel(hot, C_TEXT_STRONG, C_TEXT), kn)
+        if hot {
+            u_tip("Add a " + kn + " pedal after the last one")
+            if u_pressed() {
+                daw_undo_push()
+                rig_cmd(t, f, "add", [], kn)
+            }
+        }
+        bind sx = sx + kw + 6.0
+        bind ci = ci + 1.0
+    }
+    if key_pressed("escape") { modal_close() }
+}

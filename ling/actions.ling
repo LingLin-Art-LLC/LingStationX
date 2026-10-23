@@ -18,6 +18,8 @@ fn settings_load() {
             else if k == "autosave" { st_set("autosave", to_number(v)) }
             else if k == "show_labels" { st_set("hide_labels", 1.0 - to_number(v)) }
             else if k == "snap" { st_set("snap", to_number(v)) }
+            else if k == "follow" { st_set("a_follow", to_number(v)) }
+            else if k == "loop_end" { st_set("a_loopend", to_number(v)) }
             else if k == "device" { st_set("pref_device", v) }
             else if k == "audio_buffer" { st_set("pref_buffer", to_number(v)) }
             else if k == "audio_latency" { st_set("pref_latency", to_number(v)) }
@@ -29,12 +31,29 @@ fn settings_load() {
             else if k == "audio_norm" { st_set("pref_innorm", to_number(v)) }
             else if k == "gm_sf2" { st_set("pref_sf2", v) }
             else if k == "load_last" { st_set("load_last", to_number(v)) }
+            else if k == "wp_path" { st_set("wp_path", v) }
+            else if k == "cl_token" { st_set("cl_token", v) }
+            else if k == "cl_user" { st_set("cl_user", v) }
+            else if k == "cl_display" { st_set("cl_display", v) }
+            else if k == "cl_base" { st_set("cl_base", v) }
+            else if k == "cl_login" { st_set("cl_login", v) }
+            else if k == "wp_opacity" { st_set("wp_opacity", clampf(to_number(v), 0.04, 0.6)) }
+            else if k == "font_scale" { st_set("font_scale", clampf(to_number(v), 0.7, 1.6)) }
             else if k == "startup_sound" { st_set("startup_sound", to_number(v)) }
             else if k == "theme_black" { st_set("theme_black", to_number(v)) }
             else if k == "reduce_motion" { st_set("reduce_motion", to_number(v)) }
             else if k == "ai_gguf" { st_set("ai_gguf", v) }
             else if k == "ai_tok" { st_set("ai_tok", v) }
             else if k == "ai_dev" { st_set("ai_dev", to_number(v)) }
+            else if k == "rvc_dir" { st_set("rvc_dir", v) }
+            else if k == "rvc_model" { st_set("rvc_model", v) }
+            else if k == "rvc_key" { st_set("rvc_key", to_number(v)) }
+            else if k == "rvc_method" { st_set("rvc_method", to_number(v)) }
+            else if k == "rvc_index" { st_set("rvc_index", to_number(v)) }
+            else if k == "rvc_protect" { st_set("rvc_protect", to_number(v)) }
+            else if k == "rvc_mix" { st_set("rvc_mix", to_number(v)) }
+            else if k == "rvc_gpu" { st_set("rvc_gpu", to_number(v)) }
+            else if k == "rvc_engine" { st_set("rvc_engine", to_number(v)) }
         }
         bind i = i + 1.0
     }
@@ -68,6 +87,8 @@ fn settings_save() {
     bind s = s + "autosave=" + num_str(st_get("autosave", 5.0)) + "\n"
     bind s = s + "show_labels=" + num_str(1.0 - st_get("hide_labels", 0.0)) + "\n"
     bind s = s + "snap=" + num_str(st_get("snap", 1.0)) + "\n"
+    bind s = s + "follow=" + num_str(st_get("a_follow", 1.0)) + "\n"
+    bind s = s + "loop_end=" + num_str(st_get("a_loopend", 0.0)) + "\n"
     bind s = s + "reduce_motion=" + num_str(st_get("reduce_motion", 0.0)) + "
 "
     bind s = s + "ai_gguf=" + st_get("ai_gguf", "") + "
@@ -76,9 +97,12 @@ fn settings_save() {
 "
     bind s = s + "ai_dev=" + num_str(st_get("ai_dev", 0.0)) + "
 "
-    bind s = s + "load_last=" + num_str(st_get("load_last", 0.0)) + "\n"
+    bind s = s + "load_last=" + num_str(st_get("load_last", 0.0)) + "\n" + "font_scale=" + num_str(st_get("font_scale", 1.0)) + "\n" + "wp_path=" + st_get("wp_path", "") + "\n" + "cl_token=" + st_get("cl_token", "") + "\n" + "cl_user=" + st_get("cl_user", "") + "\n" + "cl_display=" + st_get("cl_display", "") + "\n" + "cl_base=" + st_get("cl_base", "") + "\n" + "cl_login=" + st_get("cl_login", "") + "\n" + "wp_opacity=" + num_str(st_get("wp_opacity", 0.18)) + "\n"
     bind s = s + "startup_sound=" + num_str(st_get("startup_sound", 1.0)) + "\n"
     bind s = s + "theme_black=" + num_str(st_get("theme_black", 0.0)) + "\n"
+    bind s = s + "rvc_dir=" + st_get("rvc_dir", "") + "\n" + "rvc_model=" + st_get("rvc_model", "") + "\n" + "rvc_key=" + num_str(st_get("rvc_key", 0.0)) + "\n"
+    bind s = s + "rvc_method=" + num_str(st_get("rvc_method", 0.0)) + "\n" + "rvc_index=" + num_str(st_get("rvc_index", 0.66)) + "\n" + "rvc_protect=" + num_str(st_get("rvc_protect", 0.33)) + "\n"
+    bind s = s + "rvc_mix=" + num_str(st_get("rvc_mix", 0.25)) + "\n" + "rvc_gpu=" + num_str(st_get("rvc_gpu", 1.0)) + "\n" + "rvc_engine=" + num_str(st_get("rvc_engine", 0.0)) + "\n"
     write_file("settings.txt", s)
 }
 
@@ -210,7 +234,10 @@ fn path_base(p) { return fs_basename(p) }
 fn midi_import_finish(path, beat, choices) {
     daw_undo_push()
     bind n0 = daw_track_count()
-    bind made = daw_midi_import(path, beat, choices)
+    # FL Studio automation clips: the dialog leaves its choice here ("map" / "lanes" / "skip" and one [part, mode] per clip)
+    bind made = daw_midi_import(path, beat, choices, st_get("imp_auto_mode", ""), st_get("imp_auto_over", []))
+    st_set("imp_auto_mode", "")
+    st_set("imp_auto_over", [])
     if made > 0.5 {
         on_tracks_changed()
         sel_clear()
@@ -266,6 +293,7 @@ fn ctx_open(kind, arg, x, y) {
 
 fn ctx_items(kind) {
     if kind == "autoparam" { return autoparam_items(to_number(st_get("ctx_arg", "0"))) }
+    if kind == "autoremap" { return autoparam_items(to_number(st_get("ctx_arg", "0"))) }
     if kind == "knob" { return knob_items() }
     if kind == "clip" {
         return ["Open in Piano Roll|clip.open||edit", "Cut|edit.cut|Ctrl+X|slice", "Copy|edit.copy|Ctrl+C|copy", "Duplicate|clip.dup||layers", "Split at Playhead|clip.split||slice", "Rename...|clip.rename||edit", "-", "Delete|edit.delete|Del|trash"]
@@ -367,6 +395,15 @@ fn do_ctx_action(a) {
     }
     if kind == "knob" {
         knob_action(a)
+        return 0.0
+    }
+    if kind == "autoremap" {
+        # the same list as for a new lane: point the clicked lane at the chosen parameter
+        if str_starts_with(a, "ap:") {
+            daw_undo_push()
+            bind ok = daw_auto_lane_set_param(to_number(arg), st_get("auto_remap", 0.0), str_slice(a, 3.0, str_len(a)))
+            st_set("status", sel(ok, "The lane now moves " + auto_label(to_number(arg), str_slice(a, 3.0, str_len(a))), "That parameter cannot be automated"))
+        }
         return 0.0
     }
     if kind == "autoparam" {
@@ -486,6 +523,29 @@ fn do_action(a) {
         on_tracks_changed()
         return 0.0
     }
+    # test hook: a voice track with two chords and a short run, and the Fit lyrics window open on it with some words pasted
+    if a == "demo.fit" {
+        daw_undo_push()
+        bind ft = daw_track_add("voice", fs_join("instruments", fs_join("Voice", "Voice_aria.ling")))
+        st_set("sel_t", ft)
+        bind fc = daw_clip_add_midi(ft, 0.0, 16.0)
+        bind ci = 0.0
+        while ci < 3.0 {
+            daw_note_add(ft, fc, 0.0, 4.0, 60.0 + ci * 4.0 - sel(ci > 1.5, 1.0, 0.0), 0.8)
+            daw_note_add(ft, fc, 4.0, 4.0, 62.0 + ci * 3.0 + sel(ci > 1.5, 1.0, 0.0), 0.8)
+            bind ci = ci + 1.0
+        }
+        daw_note_add(ft, fc, 8.0, 1.0, 72.0, 0.9)
+        daw_note_add(ft, fc, 9.0, 1.0, 71.0, 0.9)
+        daw_note_add(ft, fc, 10.0, 1.0, 69.0, 0.9)
+        daw_note_add(ft, fc, 11.0, 1.0, 67.0, 0.9)
+        on_tracks_changed()
+        lf_open(ft, fc, "")
+        st_set("lf_text", "[Verse 1]
+Wonderful tonight, my darling
+I will hold you in the morning light (x2)")
+        return 0.0
+    }
     # a ready-made sung example: a Ling Voice track with a clip whose notes carry lyrics
     if a == "demo.voice" {
         daw_undo_push()
@@ -532,6 +592,375 @@ fn do_action(a) {
     }
     if str_starts_with(a, "derive:") {
         derive_start(st_get("sel_t", 0.0), str_slice(a, 7.0, str_len(a)))
+        return 0.0
+    }
+    if str_starts_with(a, "dv.run:") {
+        # test hook: dv.run:<track>:<part>:<hint>  derives a similar sound for that track (drum part selected first)
+        bind dp = str_split(a, ":")
+        daw_inst_select_part(to_number(list_get(dp, 1)), to_number(list_get(dp, 2)))
+        derive_start(to_number(list_get(dp, 1)), sel(len(dp) > 3.5, list_get(dp, 3), ""))
+        return 0.0
+    }
+    if str_starts_with(a, "fx.pick:") {
+        # test hook: fx.pick:<track>  opens the Add Effect window for that track (-1 = master)
+        st_set("fx_target", to_number(str_slice(a, 8.0, str_len(a) - 8.0)))
+        modal_open("fxpicker")
+        return 0.0
+    }
+    if a == "file.transcribe" {
+        stt_open()
+        return 0.0
+    }
+    if str_starts_with(a, "stt.run:") {
+        # test hook: stt.run:<audio file>  transcribes it with the dialog defaults
+        stt_open()
+        st_set("stt_audio", str_slice(a, 8.0, str_len(a)))
+        stt_start_job()
+        return 0.0
+    }
+    if str_starts_with(a, "stt.lyr:") {
+        # test hook: stt.lyr:<audio file>|<lyrics, lines separated by " / ">  the pasted-lyrics flow without the clipboard
+        stt_open()
+        bind parts = str_split(str_slice(a, 8.0, str_len(a)), "|")
+        st_set("stt_audio", list_get(parts, 0))
+        st_set("stt_lyr", str_replace(list_get(parts, 1), " / ", "\n"))
+        st_set("stt_words", 1.0)
+        stt_start_job()
+        return 0.0
+    }
+    if str_starts_with(a, "vox.demo:") {
+        # test hook: vox.demo:<audio file>  puts the file on a new audio track, analyzes it and opens the vocal editor (Piano Roll)
+        bind at = daw_track_add("audio", "")
+        bind ac = daw_clip_add_audio(at, str_slice(a, 9.0, str_len(a)), 0.0)
+        st_set("sel_t", at)
+        st_set("sel_c", ac)
+        daw_ve_analyze(at, ac)
+        st_set("tab", 2.0)
+        return 0.0
+    }
+    if a == "pb.demo" {
+        # test hook: a Prism track with the preset browser open
+        bind nt = daw_track_add("prism", "")
+        st_set("sel_t", nt)
+        pb_open(nt)
+        return 0.0
+    }
+    if a == "rig.demo" {
+        # test hook: a track with a Ringstorm (a preset loaded) and its window open
+        bind nt = daw_track_add("synth", "")
+        st_set("sel_t", nt)
+        bind fi = daw_fx_add(nt, "Ringstorm")
+        daw_fx_command(nt, fi, "load_preset", [], "Dual Rig Parallel")
+        st_set("fx_view_t", nt)
+        st_set("fx_view_i", fi)
+        modal_open("fxview")
+        return 0.0
+    }
+    if a == "mix.open" {
+        mx_open()
+        return 0.0
+    }
+    if a == "mix.demo" {
+        # test hook: open the dialog and start an analysis at once
+        mx_open()
+        mx_start()
+        return 0.0
+    }
+    if a == "voc.demo" {
+        # test hook: a track with a Vocoder and its window open
+        bind nt = daw_track_add("synth", "")
+        st_set("sel_t", nt)
+        bind fi = daw_fx_add(nt, "Vocoder")
+        st_set("fx_view_t", nt)
+        st_set("fx_view_i", fi)
+        modal_open("fxview")
+        return 0.0
+    }
+    if a == "pluck.demo" {
+        bind nt = daw_track_add("pluck", "")
+        st_set("sel_t", nt)
+        daw_inst_preset(nt, "Sitar")
+        st_set("tab", 1.0)
+        return 0.0
+    }
+    if a == "mem.demo" {
+        bind nt = daw_track_add("drums", "")
+        st_set("sel_t", nt)
+        daw_inst_select_part(nt, 1.0)
+        daw_inst_set(nt, "strike", 0.8)
+        daw_inst_set(nt, "fx filter", 0.4)
+        daw_inst_set(nt, "fx cutoff", 0.35)
+        daw_inst_set(nt, "fx echo", 0.3)
+        st_set("tab", 1.0)
+        return 0.0
+    }
+    if a == "smp.demo" {
+        bind nt = daw_track_add("sampler", "")
+        st_set("sel_t", nt)
+        daw_smp_add(nt, "C:/Users/User/Programs/LingStationX/tools/vox_test.wav")
+        daw_smp_set(nt, 0.0, 100.0, 0.4)
+        daw_smp_set(nt, 0.0, 101.0, 0.3)
+        daw_smp_set(nt, 0.0, 108.0, 0.3)
+        st_set("smp_tab", 1.0)
+        st_set("tab", 1.0)
+        return 0.0
+    }
+    if a == "scripts.open" {
+        scr_open()
+        return 0.0
+    }
+    if a == "vocal.gen" {
+        vg_open()
+        return 0.0
+    }
+    if str_starts_with(a, "vg.go:") {
+        # test hook: vg.go:<voice type>  a synth melody + sample lyrics, the Generate Vocal Track dialog, generated
+        bind mt = daw_track_add("synth", "")
+        daw_track_set_name(mt, "Melody")
+        bind mc = daw_clip_add_midi(mt, 0.0, 16.0)
+        bind q = 0.0
+        while q < 16.0 {
+            daw_note_add(mt, mc, q, 0.9, list_get([69.0, 72.0, 74.0, 76.0, 74.0, 72.0, 69.0, 67.0, 69.0, 72.0, 76.0, 79.0, 76.0, 74.0, 72.0, 69.0], q), 0.8)
+            bind q = q + 1.0
+        }
+        st_set("sel_t", mt)
+        vg_open()
+        st_set("vg_lyrics", "[Verse]
+smoke curls in the blue light
+your name on my lips tonight
+[Chorus]
+stay a little longer
+love grows a little stronger")
+        vg_load_type(to_number(str_slice(a, 6.0, str_len(a))))
+        vg_generate()
+        return 0.0
+    }
+    if a == "file.new_ai" {
+        as_open()
+        return 0.0
+    }
+    if str_starts_with(a, "as.go:") {
+        # test hook: as.go:<description>  plans and generates a song (no Qwen, no mix) - lyrics from as_lyrics
+        as_open()
+        st_set("as_prompt", str_slice(a, 6.0, str_len(a)))
+        st_set("as_qwen", 0.0)
+        st_set("as_mix", 0.0)
+        st_set("as_go", 1.0)
+        st_set("as_state", 10.0)
+        return 0.0
+    }
+    if a == "vg.rvc" {
+        # test hook: the next vg.go also sings the take with the saved RVC voice
+        st_set("vg_rvc", 1.0)
+        return 0.0
+    }
+    if a == "rvc.open" {
+        rvc_open()
+        return 0.0
+    }
+    if a == "rvc.go" {
+        # test hook: the Voice Skin dialog on the selected clip, started with the saved settings
+        rvc_open()
+        rvc_go()
+        return 0.0
+    }
+    if a == "vox.convert" || a == "vox.tuner" {
+        # the vocal editor replaced Vocal to MIDI and the Vocal Tuner: analyze the selected audio clip and open it in the Piano Roll
+        bind tc = roll_clip()
+        if list_get(tc, 1) >= 0.0 && daw_clip_get(list_get(tc, 0), list_get(tc, 1), "audio") > 0.5 {
+            daw_undo_push()
+            if list_get(daw_ve_info(list_get(tc, 0), list_get(tc, 1)), 0) < 0.5 { daw_ve_analyze(list_get(tc, 0), list_get(tc, 1)) }
+            st_set("tab", 2.0)
+        } else { st_set("status", "Vocal editor: select an audio clip first") }
+        return 0.0
+    }
+    if str_starts_with(a, "ve.do:") {
+        # test hook: ve.do:<what>  on the vocal editor's clip: up (first note +2), stretch (second note longer), all (select all), render
+        bind w = str_slice(a, 6.0, str_len(a))
+        bind t = st_get("ve_t", 0.0)
+        bind c = st_get("ve_c", 0.0)
+        if w == "up" {
+            st_lclear("vesel")
+            st_lpush("vesel", 0.0)
+            daw_ve_set(t, c, "0", "dshift", 2.0)
+        }
+        if w == "stretch" {
+            bind b = daw_ve_blobs(t, c)
+            daw_ve_set(t, c, "1", "off", list_get(b, 9.0 + 3.0) + 0.2)
+        }
+        if w == "all" { ve_keys(true, false) }
+        if w == "render" { ve_render_now(t, c) }
+        return 0.0
+    }
+    if a == "arr.glue" {
+        gl_open()
+        return 0.0
+    }
+    if str_starts_with(a, "trkx.go:") {
+        # test hook: trkx.go:<folder>  every module format and the PDF into the folder
+        tp_open()
+        st_set("tp_dir", str_slice(a, 8.0, str_len(a)))
+        st_set("tp_f_mod", 1.0)
+        st_set("tp_f_s3m", 1.0)
+        st_set("tp_f_xm", 1.0)
+        st_set("tp_f_it", 1.0)
+        st_set("tp_f_mptm", 1.0)
+        tp_export()
+        return 0.0
+    }
+    if a == "file.export_tracker" {
+        tp_open()
+        return 0.0
+    }
+    if a == "file.export_musescore" {
+        st_set("tab", 6.0)
+        sv_export(false)
+        return 0.0
+    }
+    # test hooks for the Sheet tab: select a note, edit the selected note, hide a part
+    if str_starts_with(a, "sv.sel:") {
+        bind p = str_split(a, ":")
+        sv_select(to_number(list_get(p, 1)), to_number(list_get(p, 2)), to_number(list_get(p, 3)))
+        return 0.0
+    }
+    if str_starts_with(a, "sv.op:") {
+        bind p = str_split(a, ":")
+        sv_edit(to_number(list_get(p, 1)), to_number(list_get(p, 2)))
+        return 0.0
+    }
+    if str_starts_with(a, "sv.hide:") {
+        bind p = str_split(a, ":")
+        st_set("sh_tr" + list_get(p, 1), 0.0)
+        return 0.0
+    }
+    if a == "trk.demo" {
+        # test hook: two named synth tracks with a riff (sharps, a chord) for the Tracker tab
+        bind t1 = daw_track_add("synth", "")
+        daw_track_set_name(t1, "Bass Synth")
+        daw_clip_add_midi(t1, 0.0, 8.0)
+        bind q = 0.0
+        while q < 8.0 {
+            daw_note_add(t1, 0.0, q, 0.5, list_get([36.0, 36.0, 43.0, 42.0, 36.0, 39.0, 41.0, 42.0], q), 0.9)
+            bind q = q + 1.0
+        }
+        bind t2 = daw_track_add("synth", "")
+        daw_track_set_name(t2, "Lead Piano")
+        daw_clip_add_midi(t2, 0.0, 8.0)
+        bind q = 0.0
+        while q < 8.0 {
+            daw_note_add(t2, 0.0, q, 1.0, list_get([60.0, 63.0, 67.0, 70.0, 72.0, 70.0, 66.0, 61.0], q), 0.8)
+            bind q = q + 1.0
+        }
+        daw_note_add(t2, 0.0, 0.0, 2.0, 55.0, 0.7)
+        st_set("tab", 4.0)
+        return 0.0
+    }
+    if a == "sheet.demo" {
+        bind nt = daw_track_add("synth", "")
+        daw_clip_add_midi(nt, 0.0, 16.0)
+        bind q = 0.0
+        while q < 12.0 {
+            daw_note_add(nt, 0.0, q, 1.0, list_get([60.0, 62.0, 64.0, 65.0, 67.0, 69.0, 71.0, 72.0, 71.0, 67.0, 64.0, 60.0], q), 0.8)
+            bind q = q + 1.0
+        }
+        st_set("tab", 6.0)
+        return 0.0
+    }
+    if a == "file.export_sheet" {
+        sh_open()
+        return 0.0
+    }
+    if a == "file.export_karaoke" {
+        kar_open()
+        return 0.0
+    }
+    if a == "imp.go" {
+        imp_go()
+        return 0.0
+    }
+    if str_starts_with(a, "sel.track:") {
+        st_set("sel_t", to_number(str_slice(a, 10.0, str_len(a))))
+        return 0.0
+    }
+    if str_starts_with(a, "imp.open:") {
+        # test hook: open the import dialog for a file
+        import_file_at(str_slice(a, 9.0, str_len(a)), 0.0)
+        return 0.0
+    }
+    if str_starts_with(a, "kar.run:") {
+        # test hook: kar.run:<folder>  exports everything (with the MP4 when ffmpeg is there) into the folder
+        kar_open()
+        st_set("kar_dir", str_slice(a, 8.0, str_len(a)))
+        st_set("kar_base", "demo")
+        st_set("kar_f_video", sel(st_get("kar_ff", "") != "", 1.0, 0.0))
+        st_set("kar_audio", 1.0)
+        kar_export()
+        return 0.0
+    }
+    if a == "kar.demo" {
+        # test hook: fit sample lyrics to the first track's first clip
+        daw_lyrf_apply(0.0, 0.0, "Hello wonderful world tonight
+We are singing together now
+La la la la", "fit:fit:1:0.3:all:1.0:auto")
+        return 0.0
+    }
+    if a == "duck.open" {
+        duck_open()
+        return 0.0
+    }
+    if str_starts_with(a, "duck.run:") {
+        # test hook: duck.run:<source track>  ducks every other non-drum track from the source's kick (or whatever it can key from) with the defaults
+        bind dp = str_split(a, ":")
+        duck_open()
+        st_set("dk_src", to_number(list_get(dp, 1)))
+        st_set("dk_src_seen", 0.0 - 1.0)
+        dk_source_changed()
+        dk_apply()
+        return 0.0
+    }
+    if a == "key.open" {
+        km_open()
+        return 0.0
+    }
+    if str_starts_with(a, "key.run:") {
+        # test hook: key.run:<tonic>:<minor>  matches every ticked track to that key without asking
+        bind kp = str_split(a, ":")
+        km_open()
+        st_set("km_tonic", to_number(list_get(kp, 1)))
+        st_set("km_minor", to_number(list_get(kp, 2)))
+        st_set("km_list_key", "")
+        km_apply()
+        return 0.0
+    }
+    if str_starts_with(a, "lf.open:") {
+        # test hook: lf.open:<track>:<clip>  opens the Fit lyrics window
+        bind lp = str_split(a, ":")
+        lf_open(to_number(list_get(lp, 1)), to_number(list_get(lp, 2)), "")
+        return 0.0
+    }
+    if str_starts_with(a, "lf.text:") {
+        # test hook: lf.text:<words with " / " for line breaks>  sets the pasted lyrics of the Fit window
+        st_set("lf_text", str_replace(str_slice(a, 8.0, str_len(a) - 8.0), " / ", "\n"))
+        return 0.0
+    }
+    if a == "lf.qwen" {
+        lf_ai_start()
+        return 0.0
+    }
+    if a == "lf.apply" {
+        lf_apply()
+        return 0.0
+    }
+    if str_starts_with(a, "artic.open:") {
+        # test hook: artic.open:<track>  opens the Automate dialog
+        artic_open(to_number(str_slice(a, 11.0, str_len(a) - 11.0)))
+        return 0.0
+    }
+    if str_starts_with(a, "artic.run:") {
+        # test hook: artic.run:<mode>:<track>:<prompt>  runs it (mode single / random / all); set:ar_model=0 first to skip the model
+        bind ap = str_split(a, ":")
+        st_set("ar_prompt", sel(len(ap) > 3.5, list_get(ap, 3), ""))
+        artic_start(list_get(ap, 1), to_number(list_get(ap, 2)))
         return 0.0
     }
     if str_starts_with(a, "kn.open:") {
@@ -752,7 +1181,7 @@ fn do_action(a) {
         return 0.0
     }
     if a == "file.import_midi" {
-        bind p = dlg_open("Import MIDI or FL Studio project", "mid,midi,flp", fs_join(fs_home(), "Documents"))
+        bind p = dlg_open("Import MIDI, FL Studio project or tracker module", "mid,midi,flp,mod,xm,s3m,it,mptm", fs_join(fs_home(), "Documents"))
         if p != "" { import_file_at(p, daw_position()) }
         return 0.0
     }
@@ -858,6 +1287,25 @@ fn do_action(a) {
         return 0.0 }
     if a == "view.metadata" { modal_open("metadata")
         return 0.0 }
+    if a == "file.cloud" {
+        cloud_open()
+        return 0.0
+    }
+    if a == "help.register" {
+        reg_open()
+        return 0.0
+    }
+    if str_starts_with(a, "reg.take:") {
+        # test hook: reg.take:<license file>  registers with that file (when it verifies)
+        reg_take(read_file(str_slice(a, 9.0, str_len(a))))
+        return 0.0
+    }
+    if str_starts_with(a, "wp.set:") {
+        # test hook: wp.set:<image>  sets the wallpaper
+        st_set("wp_path", str_slice(a, 7.0, str_len(a)))
+        wp_load()
+        return 0.0
+    }
     if a == "help.about" { modal_open("about")
         return 0.0 }
     if a == "help.shortcuts" { modal_open("shortcuts")
@@ -869,7 +1317,7 @@ fn do_action(a) {
         daw_undo_push()
         bind ns = daw_perf_auto(mode)
         daw_arr_name(6.0)
-        st_set("tab", 4.0)
+        st_set("tab", 5.0)
         st_set("status", "Created " + num_str(ns) + " scene(s) from the arrangement")
         return 0.0
     }

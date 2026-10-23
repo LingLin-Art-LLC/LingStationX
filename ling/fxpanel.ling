@@ -27,8 +27,12 @@ fn fxp_spec(name) {
     if name == "Vox Filter" { return ["filter|func|4|hp,slope,lp,res", "tone|bind|3|tilt,dyn,mix"] }
     if name == "Vox Reverb" { return ["space|call|4|mix,decay,predelay,size", "tone|func|3|damp,lowcut,highcut", "motion|ctl|4|duck,width,early,mod"] }
     if name == "Vocal Halo" { return ["stereo|call|3|width,halo,double", "tone|func|3|presence,air,deess", "dynamics|ctl|4|punch,bloom,focus,mix"] }
+    if name == "Ducker" { return ["duck|call|5|depth,attack,hold,release,curve", "key|ctl|2|thresh,mix"] }
+    if name == "Vocoder" {
+        return ["source|mod|6|@source:auto/aux/vowel/robot/noise/gate,modgain,cargain,hiss,flatten,freeze", "bands|func|6|bands,lo,hi,q,formant,width", "envelope|ctl|4|attack,release,out,mix", "talker|lit|7|pitch,rate,vowel,shape,cons,gate,grate"]
+    }
     if name == "Rainbow Hypergrowl" {
-        return ["drive|asm|6|drive,fold,bias,crush,ring,ringhz", "comb|lit|3|comb,ctune,cmod", "out|ink|3|width,level,mix", "table|func|5|@table:" + fxp_join(fxp_tables(), "/") + ",@tableb:" + fxp_join(fxp_tables(), "/") + ",~bands,blend,pos,res,shift,spread,tilt,body|n", "motion|ctl|4|@shape:sin/tri/saw/sqr/s&h,rate,motion,steps,follow,drift,wobble", "grain|call|5|gmix,gtime,gsize,gdens,gspray,gpitch,grand,grev,gfb,gwidth", "spectral|mod|3|squash,focus,sshift,sgate,blur,stilt", "sample|lit|3|^file,smix,spos,sscan,xsyn,freeze,gsrc"]
+        return ["drive|asm|8|drive,fold,bias,crush,ring,ringhz,warm,sub", "comb|lit|3|comb,ctune,cmod", "out|ink|3|width,level,mix", "table|func|5|@table:" + fxp_join(fxp_tables(), "/") + ",@tableb:" + fxp_join(fxp_tables(), "/") + ",~bands,blend,pos,res,shift,spread,tilt,body|n", "motion|ctl|4|@shape:sin/tri/saw/sqr/s&h,rate,motion,steps,follow,drift,wobble", "grain|call|5|gmix,gtime,gsize,gdens,gspray,gpitch,grand,grev,gfb,gwidth", "spectral|mod|3|squash,focus,sshift,sgate,blur,stilt", "sample|lit|3|^file,smix,spos,sscan,xsyn,freeze,gsrc"]
     }
     return []
 }
@@ -62,6 +66,14 @@ fn fxp_hz(x) { return sel(x >= 1000.0, num_str(round(x / 100.0) / 10.0) + "k", n
 # the readout shown while a knob is being dragged
 fn fxp_read(fx, nm, i, v) {
     if fx == "Compressor" { return comp_display(i, v) }
+    if fx == "Ducker" {
+        if nm == "depth" { return num_str(round(v * 30.0)) + "db" }
+        if nm == "attack" { return fmt1((0.0005 + v * v * 0.04) * 1000.0) + "ms" }
+        if nm == "hold" { return num_str(round(v * 200.0)) + "ms" }
+        if nm == "release" { return num_str(round((0.03 + v * v * 1.17) * 1000.0)) + "ms" }
+        if nm == "curve" { return sel(v < 0.3, "quick", sel(v < 0.6, "smooth", "pumping")) }
+        if nm == "thresh" { return num_str(round(-50.0 + v * 44.0)) + "db" }
+    }
     if fx == "EQ" { return fxp_db((v - 0.5) * 24.0) }
     if fx == "Delay" {
         if nm == "time" { return num_str(round((0.02 + v * 1.5) * 1000.0)) + "ms" }
@@ -138,6 +150,8 @@ fn fxp_tip(fx, nm) {
         if nm == "sgate" { return "Spectral gate: silences the weak bins, leaving only the strongest partials" }
         if nm == "blur" { return "Blur: smears the spectrum in time" }
         if nm == "stilt" { return "Spectral tilt: a gentle slope across the whole spectrum" }
+        if nm == "warm" { return "Warm: an even-harmonic saturation before the fold, tube-like body" }
+        if nm == "sub" { return "Sub: an octave-down note generated from the input's low end (it follows the level), for bass that needs to be bigger" }
         if nm == "smix" { return "Sample table: how much the sample's own spectrum (band by band) replaces the table in the filter bank" }
         if nm == "spos" { return "Where in the sample the spectrum is read from, start to end" }
         if nm == "sscan" { return "Sample scan: how far the motion (LFO / follower) sweeps the reading position through the sample" }
@@ -147,6 +161,15 @@ fn fxp_tip(fx, nm) {
         if nm == "width" { return "Stereo width: 100% is as it is, 0 is mono, more is wider" }
         if nm == "level" { return "Output level, +- 12 dB" }
         if nm == "mix" { return "Mix of the effect against the dry sound (the dry is delayed to line up)" }
+    }
+    if fx == "Ducker" {
+        if nm == "depth" { return "Depth: how far the volume dips on a trigger, 0 to 30 dB (a harder note ducks a little deeper)" }
+        if nm == "attack" { return "Attack: how fast the volume drops (a few ms keeps the kick's click clear)" }
+        if nm == "hold" { return "Hold: how long the volume stays down before it comes back" }
+        if nm == "release" { return "Release: how long the volume takes to come back" }
+        if nm == "curve" { return "Curve: low comes back quickly then eases, high stays down then swells back (the pumping feel)" }
+        if nm == "thresh" { return "Threshold for an audio sidechain key: the key level that counts as a hit (notes from a Duck route do not need it)" }
+        if nm == "mix" { return "How much of the ducking is applied" }
     }
     if nm == "mix" { return "Mix of the effect against the dry sound" }
     if nm == "feedback" { return "Feedback: how much of the echo goes round again" }
@@ -231,9 +254,11 @@ fn fxp_file_row(t, f, x, y, w, col) {
             if daw_fx_load(t, f, pth) > 0.5 { st_set("status", "Loaded " + path_base(pth) + " as the growl's sample") } else { st_set("status", "Could not read " + path_base(pth)) }
         }
     }
-    if src != "" && fxp_btn(x + 56.0, y + 2.0, "demo", col, "Back to the built-in vowel sweep") {
-        daw_undo_push()
-        daw_fx_load(t, f, "")
+    if src != "" {
+        if fxp_btn(x + 56.0, y + 2.0, "demo", col, "Back to the built-in vowel sweep") {
+            daw_undo_push()
+            daw_fx_load(t, f, "")
+        }
     }
     g_text_fit(x + sel(src != "", 112.0, 62.0), y + 3.0, max(20.0, w - sel(src != "", 116.0, 66.0)), 10.0, C_TEXT_DIM, sel(src != "", path_base(src), "built-in vowel sweep"))
 }
@@ -366,6 +391,10 @@ fn modal_fxview() {
         modal_close()
         return 0.0
     }
+    if fx == "Ringstorm" {
+        rig_window(t, f)
+        return 0.0
+    }
     bind owner = sel(t < 0.0, "master", daw_track_name(t))
     bind ps = daw_fx_params(t, f)
     bind W = get_width()
@@ -373,7 +402,7 @@ fn modal_fxview() {
     bind maxw = min(W - 60.0, 1270.0)
     bind size = fxp_flow(t, f, fx, ps, maxw - 40.0, 0.0, 0.0, false)
     bind pw = max(520.0, list_get(size, 0) + 40.0)
-    bind ph = min(H - 24.0, list_get(size, 1) + 104.0)
+    bind ph = min(H - 24.0, list_get(size, 1) + 104.0 + sel(fx == "Vocoder", 40.0, 0.0))
     bind px = floor((W - pw) * 0.5)
     bind py = max(8.0, floor((H - ph) * 0.5))
     g_rect_a(0.0, 0.0, W, H, 0.0, 0.6)
@@ -382,8 +411,9 @@ fn modal_fxview() {
     if !u_down() { st_set("fxp_drag", "") }
     # header: the name in tiles, the owner, then the switches
     bind nc = ds_col("mod")
-    ds_word(px + 22.0, py + 16.0, 18.0, fx, nc, false)
-    g_text(px + 24.0, py + 40.0, 10.0, C_TEXT_DIM, "on " + owner)
+    ki_icon(fx, px + 40.0, py + 34.0, 40.0)
+    ds_word(px + 70.0, py + 16.0, 18.0, fx, nc, false)
+    g_text(px + 72.0, py + 40.0, 10.0, C_TEXT_DIM, "on " + owner)
     bind hx = px + pw - 34.0
     # close
     ds_tile(hx, py + 14.0, 22.0, "x", ds_col("asm"), false)
@@ -412,7 +442,7 @@ fn modal_fxview() {
     if len(pres) > 0.5 {
         bind pk = "fxp_pre:" + fx
         bind pi = st_get(pk, 0.0)
-        bind bx = px + 40.0 + ds_word_w(18.0, fx)
+        bind bx = px + 88.0 + ds_word_w(18.0, fx)
         bind bc = ds_col("bind")
         ds_tile(bx, py + 14.0, 22.0, "<", bc, false)
         if u_hot(bx, py + 14.0, 22.0, 22.0) {
@@ -438,13 +468,70 @@ fn modal_fxview() {
                 daw_fx_preset(t, f, pi)
             }
         }
+        ds_tile(bx + 56.0 + pwid, py + 14.0, 22.0, "@", bc, false)
+        if u_hot(bx + 56.0 + pwid, py + 14.0, 22.0, 22.0) {
+            u_tip("A random preset")
+            if u_pressed() {
+                bind pi = floor(rand() * len(pres) * 0.999)
+                st_set(pk, pi)
+                daw_undo_push()
+                daw_fx_preset(t, f, pi)
+            }
+        }
     }
     u_hsep(px + 14.0, py + 54.0, pw - 28.0)
     # the sections
     bind ps2 = daw_fx_params(t, f)
     fxp_flow(t, f, fx, ps2, maxw - 40.0, px + 20.0, py + 70.0, true)
+    if fx == "Vocoder" { vc_mod_row(t, px + 22.0, py + ph - 62.0, pw - 44.0) }
     # footer hint
     g_text(px + 22.0, py + ph - 20.0, 10.0, C_TEXT_DIM, "Drag a knob (Shift = fine, wheel works too). Right-click a knob to automate it, program a shape, reset it or type a value.")
 }
 
 fn fx_param_text(name, i, v) { return fxp_read(name, "", i, v) }
+
+# the Vocoder's modulator: the tracks whose sound talks through this track's carrier (routes of kind 3), and a picker to add one
+fn vc_mod_row(t, x, y, w) {
+    ds_word(x, y + 4.0, 10.0, "MODULATOR", ds_col("mod"), false)
+    bind cx = x + 120.0
+    bind rc = daw_route_count()
+    bind i = 0.0
+    bind any = false
+    while i < rc {
+        if daw_route_get(i, "kind") > 2.5 && daw_route_get(i, "to") == t {
+            bind any = true
+            bind fr = daw_route_get(i, "from")
+            bind nm = daw_track_name(fr)
+            bind cw = g_text_w(12.0, nm) + 40.0
+            px_rect(cx, y, cw, 22.0, c_mix(C_BG_PANEL, c_track(fr), 0.25))
+            px_outline(cx, y, cw, 22.0, c_track(fr), 0.8)
+            g_text(cx + 8.0, y + 5.0, 12.0, C_TEXT_STRONG, nm)
+            ds_tile(cx + cw - 20.0, y + 3.0, 16.0, "x", ds_col("asm"), false)
+            if u_hot(cx + cw - 20.0, y + 3.0, 16.0, 16.0) {
+                u_tip("Remove this modulator")
+                if u_pressed() {
+                    daw_undo_push()
+                    daw_route_remove(i)
+                    return 0.0
+                }
+            }
+            bind cx = cx + cw + 8.0
+        }
+        bind i = i + 1.0
+    }
+    if !any { g_text(cx, y + 5.0, 11.0, C_TEXT_DIM, "none: the built-in talker (source) speaks through this track") bind cx = cx + 400.0 }
+    # add a track as the modulator
+    bind names = []
+    bind k = 0.0
+    while k < daw_track_count() {
+        bind names = list_push(names, daw_track_name(k))
+        bind k = k + 1.0
+    }
+    bind pick = u_combo("vc_pick", min(cx, x + w - 190.0), y, 190.0, 22.0, names, 0.0 - 1.0)
+    if pick >= 0.0 && pick != t {
+        daw_undo_push()
+        bind r = daw_route_add(3.0, pick, t)
+        if r < 0.0 { st_set("status", "That would make a feedback loop") }
+        else { st_set("status", daw_track_name(pick) + " now modulates " + daw_track_name(t)) }
+    }
+}

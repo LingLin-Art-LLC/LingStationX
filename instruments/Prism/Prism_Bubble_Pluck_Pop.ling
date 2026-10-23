@@ -1,0 +1,12 @@
+# Ling Prism patch - edit freely; load from the Parameters tab
+name = "Bubble Pluck Pop"
+type = prism
+scale=0.0000 root=0.0000 stretch=0.5000 a_wave=0.0000 a_uni=0.0000 a_det=0.0000 a_sprd=0.7000
+a_oct=0.5000 a_fine=0.5000 a_lvl=0.8000 a_warp=0.0000 b_wave=0.8571 b_uni=0.0000 b_det=0.0000
+b_sprd=0.5000 b_oct=0.5000 b_semi=0.8958 b_fine=0.5000 b_lvl=0.4500 b_warp=0.0000 ftype=0.2500
+cut=0.7581 res=0.2200 drive=0.1000 keytr=0.5000 fenv=0.5000 amp_a=0.0000 amp_d=0.2291
+amp_s=0.0000 amp_r=0.1949 m1_len=0.1429 m1_time=0.2410 m1_loop=0.0000 m1_int=0.5000 m1_x0=0.0000
+m1_y0=1.0000 m1_x1=0.2500 m1_y1=0.3500 m1_x2=0.6000 m1_y2=0.1000 m1_x3=1.0000 m1_y3=0.0000
+x_m1cut=0.7500 hz_mix=0.0000 hz_1=0.7500 hz_2=0.6458 ph_mix=0.0000 ph_rate=0.3693 ph_dep=0.6000
+ph_fb=0.4000 ph_st=0.3333 ch_mix=0.3000 ch_rate=0.0667 dl_mix=0.3500 dl_time=0.4286 dl_fb=0.4000
+rv_mix=0.3000 rv_size=0.6000

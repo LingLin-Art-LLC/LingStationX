@@ -1,0 +1,16 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+name = "ashen throat"
+type = growl
+table=0.000 pos=0.541 detn=0.434 stack=0.000 b_wave=0.000 b_rat=0.143 b_fm=0.000
+b_lvl=0.000 sub=0.665 nois=0.000 ftype=1.000 cut=0.372 res=0.639 vow=0.253 drv=0.270
+shaper=0.500 amp_a=0.020 amp_d=0.400 amp_s=1.000 amp_r=0.200 env_a=0.010 env_d=0.350
+env_s=0.000 env_r=0.200 glid=0.248 wide=0.138 dely=0.000 verb=0.206 out=0.800
+tempo=0.571 bend=0.500 whl=0.000 hold=0.000 l1_len=0.400 l1_int=0.500 l1_loop=1.000
+l1_trig=1.000 l1_p0=0.000 l1_p1=1.000 l1_p2=0.250 l1_p3=0.750 l1_p4=0.500 l1_p5=1.000
+l1_p6=0.000 l1_p7=0.500 l1_p8=0.000 l1_p9=1.000 l1_p10=0.250 l1_p11=0.750 l1_p12=0.500
+l1_p13=1.000 l1_p14=0.000 l1_p15=0.500 l2_len=0.200 l2_int=0.500 l2_loop=1.000
+l2_trig=0.000 l3_len=0.200 l3_int=0.500 l3_loop=1.000 l3_trig=0.000 l4_len=0.200
+l4_int=0.500 l4_loop=1.000 l4_trig=0.000 m_l1v=0.875 m_veld=0.625 m_whlc=0.750
+talk=0.325 t_rate=0.750 t_glid=0.615 t_s1=0.750 t_s3=1.000 t_s5=0.000 t_s6=1.000
+t_s7=0.000 t_s8=1.000 t_s9=0.750 t_s10=0.000 t_s11=0.750 t_s12=0.000 t_s13=1.000
+t_s14=0.500

@@ -1,0 +1,157 @@
+# ━━━ sheet.ling — File > Export Sheet Music: the notes as a colour-coded schematic (SVG pages + a printable HTML) ━━━
+# Time runs across on a bar / beat grid, height is pitch, tile colour is the pitch class, the letter is in English, Daemon or Chesilin.
+# State keys: sh_*.
+
+fn sh_opts() {
+    bind fonts = ["english", "daemon", "chesilin"]
+    bind schemes = ["rainbow", "pastel", "ink", "track"]
+    bind o = "style=" + sel(st_get("sh_style", 0.0) > 0.5, "grid", "staff") + ";font=" + list_get(fonts, st_get("sh_font", 1.0)) + ";scheme=" + list_get(schemes, st_get("sh_scheme", 0.0))
+    bind o = o + ";bars=" + num_str(list_get([2.0, 4.0, 6.0, 8.0], st_get("sh_bars", 1.0))) + ";landscape=" + num_str(1.0 - st_get("sh_portrait", 0.0))
+    bind o = o + ";lyrics=" + num_str(st_get("sh_lyrics", 1.0)) + ";names=" + num_str(st_get("sh_names", 1.0)) + ";octaves=" + num_str(st_get("sh_oct", 1.0))
+    bind o = o + ";dark=" + num_str(st_get("sh_dark", 0.0)) + ";square=" + num_str(st_get("sh_square", 0.0))
+    bind o = o + ";from=" + num_str(max(1.0, st_get("sh_from", 1.0))) + ";to=" + num_str(max(0.0, st_get("sh_to", 0.0))) + ";title=" + st_get("sh_title", "")
+    bind sc = st_get("sh_scan", [])
+    bind n = (len(sc) - 1.0) / 5.0
+    bind tl = ""
+    bind i = 0.0
+    while i < n {
+        bind t = list_get(sc, 1.0 + i * 5.0)
+        if st_get("sh_tr" + num_str(t), 1.0) > 0.5 { bind tl = tl + sel(tl == "", "", ",") + num_str(t) }
+        bind i = i + 1.0
+    }
+    return o + ";tracks=" + tl
+}
+
+fn sh_open() {
+    bind pp = daw_project_path()
+    bind nm = daw_project_name()
+    bind base = safe_folder_name(sel(str_len(nm) < 1.0, "Untitled", nm))
+    st_set("sh_dir", sel(pp != "", fs_join(fs_parent(pp), "renders"), fs_join(st_get("default_root", "."), "renders")))
+    st_set("sh_base", base + " sheet")
+    st_set("sh_title", nm)
+    st_set("sh_msg", "")
+    st_set("sh_scan", daw_sheet_scan())
+    bind sc = st_get("sh_scan", [])
+    bind n = (len(sc) - 1.0) / 5.0
+    bind i = 0.0
+    while i < n {
+        st_set("sh_tr" + num_str(list_get(sc, 1.0 + i * 5.0)), 1.0)
+        bind i = i + 1.0
+    }
+    st_set("sh_to", 0.0)
+    st_set("sh_from", 1.0)
+    modal_open("sheet")
+}
+
+fn sh_export() {
+    bind dir = st_get("sh_dir", "")
+    if dir == "" || st_get("sh_base", "") == "" { st_set("sh_msg", "Choose a folder and a name first.") return 0.0 }
+    bind fd = sel(file_exists("assets/fonts/Daemon.otf"), "assets/fonts", "../assets/fonts")
+    bind mode = sel(st_get("sh_pdf", 1.0) > 0.5, "pdf", "") + sel(st_get("sh_parts", 0.0) > 0.5, "+parts", "") + sel(st_get("sh_xml", 0.0) > 0.5, "+xml", "")
+    st_set("sh_msg", "Working...")
+    bind files = daw_sheet_write(dir, st_get("sh_base", "sheet"), sh_opts(), fd, mode)
+    if len(files) < 0.5 { st_set("sh_msg", daw_status()) return 0.0 }
+    if str_starts_with(daw_status(), "Sheet music written, but") { st_set("sh_msg", daw_status()) return 0.0 }
+    st_set("sh_msg", "Wrote " + num_str(len(files)) + " file(s) to " + dir + sel(mode == "", "  (open the .html in a browser, Print > Save as PDF)", ""))
+    st_set("status", daw_status())
+}
+
+fn modal_sheet() {
+    win_begin("Export Sheet Music", 780.0, 600.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    bind sc = st_get("sh_scan", [])
+    ds_word(x + 16.0, y + 2.0, 11.0, "SHEET MUSIC", ds_col("lit"), true)
+    g_text(x + 170.0, y + 4.0, 12.0, C_TEXT_DIM, num_str(list_get(sc, 0)) + " bars, " + num_str((len(sc) - 1.0) / 5.0) + " tracks with notes")
+    bind lx = x + 16.0
+    g_text(lx, y + 36.0, 11.0, C_TEXT_DIM, "Folder")
+    bind dv = u_textfield("sh_dir_f", lx + 50.0, y + 32.0, 260.0, 22.0, st_get("sh_dir", ""))
+    if dv != st_get("sh_dir", "") { st_set("sh_dir", dv) }
+    if u_button("sh_browse", lx + 316.0, y + 32.0, 70.0, 22.0, "Browse", 0.0) {
+        bind p = dlg_folder("Sheet music folder")
+        if p != "" { st_set("sh_dir", p) }
+    }
+    g_text(lx, y + 64.0, 11.0, C_TEXT_DIM, "Name")
+    bind bv = u_textfield("sh_base_f", lx + 50.0, y + 60.0, 336.0, 22.0, st_get("sh_base", ""))
+    if bv != st_get("sh_base", "") { st_set("sh_base", bv) }
+    g_text(lx, y + 92.0, 11.0, C_TEXT_DIM, "Title")
+    bind tv = u_textfield("sh_title_f", lx + 50.0, y + 88.0, 336.0, 22.0, st_get("sh_title", ""))
+    if tv != st_get("sh_title", "") { st_set("sh_title", tv) }
+    # tracks
+    ds_word(lx, y + 126.0, 9.0, "TRACKS", ds_col("ink"), false)
+    bind n = (len(sc) - 1.0) / 5.0
+    bind i = 0.0
+    while i < min(n, 12.0) {
+        bind t = list_get(sc, 1.0 + i * 5.0)
+        bind on = st_get("sh_tr" + num_str(t), 1.0) > 0.5
+        bind r = ds_switch("sh_t" + num_str(t), lx, y + 146.0 + i * 22.0, 14.0, "", on, c_track(t), "Draw this track")
+        if r >= 0.0 { st_set("sh_tr" + num_str(t), r) }
+        g_text_fit(lx + 26.0, y + 147.0 + i * 22.0, 270.0, 12.0, C_TEXT, list_get(sc, 2.0 + i * 5.0) + sel(list_get(sc, 4.0 + i * 5.0) > 0.5, "  (drums)", "") + sel(list_get(sc, 5.0 + i * 5.0) > 0.5, "  (lyrics)", ""))
+        g_text_r(lx + 380.0, y + 148.0 + i * 22.0, 10.0, C_TEXT_DIM, num_str(list_get(sc, 3.0 + i * 5.0)) + " notes")
+        bind i = i + 1.0
+    }
+    # the look
+    bind rx = x + 410.0
+    ds_word(rx, y + 8.0, 9.0, "STYLE", ds_col("ink"), false)
+    bind stl = ds_selector("sh_ssel0", rx + 80.0, y + 6.0, 9.0, ["STAFF", "GRID"], st_get("sh_style", 0.0), ds_col("lit"), "Notation on staves, or the piano-roll style grid")
+    if stl >= 0.0 { st_set("sh_style", stl) }
+    ds_word(rx, y + 36.0, 9.0, "LETTERS", ds_col("ink"), false)
+    bind fo = ds_selector("sh_fsel", rx + 80.0, y + 34.0, 9.0, ["ENGLISH", "DAEMON", "CHESILIN"], st_get("sh_font", 1.0), ds_col("mod"), "Font for the note letters and names")
+    if fo >= 0.0 { st_set("sh_font", fo) }
+    ds_word(rx, y + 64.0, 9.0, "COLOURS", ds_col("ink"), false)
+    bind sk = ds_selector("sh_ssel", rx + 80.0, y + 62.0, 9.0, ["RAINBOW", "PASTEL", "INK", "TRACK"], st_get("sh_scheme", 0.0), ds_col("call"), "Rainbow: a colour per pitch class. Pastel: softer for paper. Ink: black on white. Track: the track colour")
+    if sk >= 0.0 { st_set("sh_scheme", sk) }
+    ds_word(rx, y + 92.0, 9.0, "BARS / ROW", ds_col("ink"), false)
+    bind bk = ds_selector("sh_bsel", rx + 100.0, y + 90.0, 10.0, ["2", "4", "6", "8"], st_get("sh_bars", 1.0), ds_col("bind"), "Bars on each row")
+    if bk >= 0.0 { st_set("sh_bars", bk) }
+    bind tg = [["sh_lyrics", "LYRICS", 1.0], ["sh_names", "NOTE LETTERS", 1.0], ["sh_oct", "OCTAVE NUMBERS", 1.0], ["sh_portrait", "PORTRAIT", 0.0], ["sh_dark", "DARK PAGE", 0.0], ["sh_square", "SQUARE TILES", 0.0]]
+    bind gi = 0.0
+    while gi < 6.0 {
+        bind it = list_get(tg, gi)
+        bind on = st_get(list_get(it, 0), list_get(it, 2)) > 0.5
+        bind r = ds_switch("shg" + num_str(gi), rx, y + 126.0 + gi * 22.0, 14.0, list_get(it, 1), on, ds_col("ctl"), list_get(it, 1))
+        if r >= 0.0 { st_set(list_get(it, 0), r) }
+        bind gi = gi + 1.0
+    }
+    # which bars
+    g_text(rx, y + 270.0, 11.0, C_TEXT_DIM, "From bar")
+    bind fv = u_dragval("sh_from_d", rx + 60.0, y + 266.0, 60.0, 22.0, st_get("sh_from", 1.0), 1.0, 999.0, 1.0, num_str(st_get("sh_from", 1.0)))
+    if u_has(fv) { st_set("sh_from", round(fv)) }
+    g_text(rx + 134.0, y + 270.0, 11.0, C_TEXT_DIM, "to")
+    bind tv2 = u_dragval("sh_to_d", rx + 154.0, y + 266.0, 60.0, 22.0, st_get("sh_to", 0.0), 0.0, 999.0, 1.0, sel(st_get("sh_to", 0.0) < 0.5, "end", num_str(st_get("sh_to", 0.0))))
+    if u_has(tv2) { st_set("sh_to", round(tv2)) }
+    # a legend of the colours so the dialog teaches the same wheel the page does
+    ds_word(rx, y + 304.0, 9.0, "THE COLOUR WHEEL", ds_col("ink"), false)
+    bind names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+    bind order = [0.0, 7.0, 2.0, 9.0, 4.0, 11.0, 6.0, 1.0, 8.0, 3.0, 10.0, 5.0]
+    bind k = 0.0
+    while k < 12.0 {
+        bind pc = k
+        bind pos = list_index(order, pc)
+        bind hue = pos * 30.0
+        bind rr = clampf(abs(((hue / 60.0) % 2.0) - 1.0), 0.0, 1.0)
+        bind c = 0.72 * 0.98
+        bind xx = c * (1.0 - rr)
+        bind m = 0.98 - c
+        bind sector = floor(hue / 60.0)
+        bind cr = sel(sector < 0.5, c, sel(sector < 1.5, xx, sel(sector < 2.5, 0.0, sel(sector < 3.5, 0.0, sel(sector < 4.5, xx, c)))))
+        bind cg = sel(sector < 0.5, xx, sel(sector < 1.5, c, sel(sector < 2.5, c, sel(sector < 3.5, xx, 0.0))))
+        bind cb = sel(sector < 0.5, 0.0, sel(sector < 1.5, 0.0, sel(sector < 2.5, xx, sel(sector < 3.5, c, sel(sector < 4.5, c, xx)))))
+        bind col = c_rgb((cr + m) * 255.0, (cg + m) * 255.0, (cb + m) * 255.0)
+        bind tx = rx + (k % 6.0) * 58.0
+        bind ty = y + 324.0 + floor(k / 6.0) * 38.0
+        px_rect(tx, ty, 52.0, 32.0, col, 0.9)
+        px_outline(tx, ty, 52.0, 32.0, c_mix(col, 0.0, 0.4), 1.0)
+        g_text_c(tx + 26.0, ty + 8.0, 16.0, c_rgb(16.0, 19.0, 26.0), list_get(names, k))
+        bind k = k + 1.0
+    }
+    bind pf = ds_switch("sh_pdf_s", rx, y + 404.0, 14.0, "PDF OF THE WHOLE SCORE", st_get("sh_pdf", 1.0) > 0.5, ds_col("ctl"), "Also write the full score as a PDF (needs Edge, Chrome or Chromium)")
+    if pf >= 0.0 { st_set("sh_pdf", pf) }
+    bind pp2 = ds_switch("sh_parts_s", rx, y + 426.0, 14.0, "A PDF PER PART (TRACK)", st_get("sh_parts", 0.0) > 0.5, ds_col("call"), "One PDF for each ticked track, with only that track on it")
+    if pp2 >= 0.0 { st_set("sh_parts", pp2) }
+    bind xm = ds_switch("sh_xml_s", rx + 260.0, y + 404.0, 14.0, "MUSICXML", st_get("sh_xml", 0.0) > 0.5, ds_col("lit"), "Also write a MusicXML score (.musicxml) for MuseScore, Sibelius, Dorico or Finale")
+    if xm >= 0.0 { st_set("sh_xml", xm) }
+    if st_get("sh_msg", "") != "" { g_text_fit(lx, y + 460.0, 740.0, 12.0, ds_col("ctl"), st_get("sh_msg", "")) }
+    if u_button("sh_go", x + 250.0, y + 500.0, 140.0, 30.0, "Export", C_SEL) { sh_export() }
+    if u_button("sh_close", x + 402.0, y + 500.0, 100.0, 30.0, "Close", 0.0) { modal_close() }
+}

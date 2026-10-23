@@ -56,6 +56,9 @@ fn auto_denorm(param, x) {
 fn auto_label(t, param) {
     if param == "vol" { return "Level" }
     if param == "pan" { return "Pan" }
+    if param == "bend" { return "Pitch bend" }
+    # an FL Studio automation clip that is not mapped yet: its FL name
+    if str_starts_with(param, "fl:") { return "FL: " + str_slice(param, 3.0, str_len(param)) }
     if str_starts_with(param, "fx") {
         bind parts = str_split(str_slice(param, 2.0, str_len(param)), ".")
         if len(parts) > 1.5 {
@@ -121,53 +124,58 @@ fn auto_lane_draw(t, li, param, gx, gw, y0, h, ax, bw, col) {
         if lx >= gx { g_rect_a(lx, y0, 1.0, h - 1.0, sel(b % 4.0 < 0.001, C_GRID_MAJ, C_GRID_MIN), 0.8) }
         bind b = b + step
     }
-    bind pts = daw_auto_points(t, li)
-    bind np = len(pts) / 2.0
+    # only the points in view (plus a neighbour each side) come over from the engine: [index of the first, beat, value, ...]
+    bind rg = daw_auto_points_range(t, li, ax - 0.5, ax + gw / bw + 0.5)
+    bind i0 = list_get(rg, 0.0)
+    bind np = (len(rg) - 1.0) / 2.0
     bind top = y0 + 4.0
     bind ph = h - 12.0
     bind lc = c_mix(col, 16777215.0, 0.45)
-    # envelope polyline (extends flat to both edges)
+    # envelope polyline (extends flat to both edges when its first / last point is the lane's own)
     bind prevx = gx
     bind prevy = 0.0
     if np > 0.5 {
-        bind prevy = top + ph * (1.0 - auto_norm(param, list_get(pts, 1.0)))
-        bind first_x = gx + (list_get(pts, 0.0) - ax) * bw
+        bind prevy = top + ph * (1.0 - auto_norm(param, list_get(rg, 2.0)))
+        bind first_x = gx + (list_get(rg, 1.0) - ax) * bw
         if first_x > gx { g_line(gx, prevy, first_x, prevy, lc) }
         bind prevx = first_x
         bind i = 1.0
         while i < np {
-            bind px = gx + (list_get(pts, i * 2.0) - ax) * bw
-            bind py = top + ph * (1.0 - auto_norm(param, list_get(pts, i * 2.0 + 1.0)))
+            bind px = gx + (list_get(rg, 1.0 + i * 2.0) - ax) * bw
+            bind py = top + ph * (1.0 - auto_norm(param, list_get(rg, 2.0 + i * 2.0)))
             g_line(prevx, prevy, px, py, lc)
             bind prevx = px
             bind prevy = py
             bind i = i + 1.0
         }
         if prevx < gx + gw { g_line(prevx, prevy, gx + gw, prevy, lc) }
-    } else {
+    } else if daw_auto_lane_empty(t, li) > 0.5 {
         g_text(gx + 10.0, y0 + h * 0.5 - 6.0, 11.0, C_TEXT_DIM, "Click to add automation points for " + auto_label(t, param))
     }
-    # points + hover
+    # points + hover (handles are skipped where the points are too dense to tell apart)
     bind mx = u_mx()
     bind my = u_my()
-    bind near = 0.0 - 1.0
-    bind i = 0.0
-    while i < np {
-        bind px = gx + (list_get(pts, i * 2.0) - ax) * bw
-        bind py = top + ph * (1.0 - auto_norm(param, list_get(pts, i * 2.0 + 1.0)))
-        if px > gx - 6.0 && px < gx + gw + 6.0 {
-            bind isnear = abs(mx - px) < 7.0 && abs(my - py) < 7.0 && u_hot(gx, y0, gw, h)
-            if isnear { bind near = i }
-            g_rect(px - 3.0, py - 3.0, 7.0, 7.0, sel(isnear || st_get("auto_drag_i", 0.0 - 1.0) == i && u_active() == "autolane", 16777215.0, lc))
-        }
-        bind i = i + 1.0
-    }
     bind hot = u_hot(gx, y0, gw, h - 1.0)
+    bind near = 0.0 - 1.0
+    bind handles = np * 5.0 < gw
+    if handles {
+        bind i = 0.0
+        while i < np {
+            bind px = gx + (list_get(rg, 1.0 + i * 2.0) - ax) * bw
+            bind py = top + ph * (1.0 - auto_norm(param, list_get(rg, 2.0 + i * 2.0)))
+            if px > gx - 6.0 && px < gx + gw + 6.0 {
+                bind isnear = hot && abs(mx - px) < 7.0 && abs(my - py) < 7.0
+                if isnear { bind near = i0 + i }
+                g_rect(px - 3.0, py - 3.0, 7.0, 7.0, sel(isnear || st_get("auto_drag_i", 0.0 - 1.0) == i0 + i && u_active() == "autolane", 16777215.0, lc))
+            }
+            bind i = i + 1.0
+        }
+    }
     bind key = "autolane" + num_str(t) + "_" + num_str(li)
     # right-click deletes the nearest point
     if hot && u_rpressed() && near >= 0.0 {
         daw_undo_push()
-        daw_auto_set_points(t, li, auto_without(pts, near))
+        daw_auto_set_points(t, li, auto_without(daw_auto_points(t, li), near))
     }
     if hot && u_pressed() && u_active() == "" {
         daw_undo_push()
@@ -178,7 +186,7 @@ fn auto_lane_draw(t, li, param, gx, gw, y0, h, ax, bw, col) {
         } else {
             bind nb = max(0.0, snap_to(ax + (mx - gx) / bw))
             bind nv = auto_denorm(param, clampf(1.0 - (my - top) / ph, 0.0, 1.0))
-            bind pts2 = auto_with(pts, nb, nv)
+            bind pts2 = auto_with(daw_auto_points(t, li), nb, nv)
             daw_auto_set_points(t, li, pts2)
             st_set("auto_drag_i", auto_index_of(pts2, nb))
         }
@@ -251,8 +259,17 @@ fn auto_header(t, li, param, x, y, w, h, col) {
     g_rect(x, y, w, h - 1.0, sel(li % 2.0 > 0.5, 395270.0, 526603.0))
     g_rect(x, y + h - 1.0, w, 1.0, C_HDR_LINE)
     g_rect(x + 8.0, y + 4.0, 3.0, h - 10.0, col)
-    g_text_fit(x + 16.0, y + 6.0, w - 42.0, 11.0, C_TEXT, auto_label(t, param))
-    g_text(x + 16.0, y + 22.0, 9.0, C_TEXT_DIM, "automation")
+    bind loose = str_starts_with(param, "fl:")
+    g_text_fit(x + 16.0, y + 6.0, w - 42.0, 11.0, sel(loose, C_ORANGE, C_TEXT), auto_label(t, param))
+    g_text(x + 16.0, y + 22.0, 9.0, sel(loose, C_ORANGE, C_TEXT_DIM), sel(loose, "click: choose a parameter", "automation  (click: change)"))
+    # the name opens the parameter list: the lane moves whatever is picked there (an FL lane gets its target this way)
+    if u_hot(x + 12.0, y + 4.0, w - 40.0, 30.0) {
+        st_set("cursor_hand", 1.0)
+        if u_pressed() {
+            st_set("auto_remap", li)
+            ctx_open("autoremap", num_str(t), x + 20.0, y + 30.0)
+        }
+    }
     if u_icon_button("adel" + num_str(t) + "_" + num_str(li), x + w - 24.0, y + 4.0, 18.0, 18.0, "x", 8.0, C_TEXT_DIM, false) {
         daw_undo_push()
         daw_auto_lane_remove(t, li)
@@ -260,7 +277,10 @@ fn auto_header(t, li, param, x, y, w, h, col) {
 }
 fn auto_add_header(t, x, y, w, h, col) {
     g_rect(x, y, w, h - 1.0, 526603.0)
-    if u_chip("aadd" + num_str(t), x + 12.0, y + 18.0, w - 32.0, 22.0, "+ Automation lane", false, col) {
-        ctx_open("autoparam", num_str(t), x + 20.0, y + 30.0)
+    if u_chip("aadd" + num_str(t), x + 12.0, y + 8.0, w - 32.0, 22.0, "+ Automation lane", false, col) {
+        ctx_open("autoparam", num_str(t), x + 20.0, y + 20.0)
+    }
+    if u_chip("aart" + num_str(t), x + 12.0, y + 34.0, w - 32.0, 22.0, "Automate...", false, col) {
+        artic_open(t)
     }
 }

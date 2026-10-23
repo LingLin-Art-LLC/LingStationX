@@ -1,0 +1,10 @@
+# Ling Prism patch - edit freely; load from the Parameters tab
+name = "Late Study Chord"
+type = prism
+scale=0.0000 root=0.0000 stretch=0.5000 a_wave=0.1429 a_uni=0.3333 a_det=0.4472 a_sprd=0.6000
+a_oct=0.5000 a_fine=0.5000 a_lvl=0.6500 a_warp=0.0000 b_wave=0.7143 b_uni=0.0000 b_det=0.0000
+b_sprd=0.5000 b_oct=0.5000 b_semi=0.7500 b_fine=0.5000 b_lvl=0.3000 b_warp=0.0000 mode=0.0000
+amt=0.3000 ftype=0.0000 cut=0.6644 res=0.1200 drive=0.1000 keytr=0.5000 fenv=0.5000 amp_a=0.0258
+amp_d=0.6305 amp_s=0.3000 amp_r=0.3715 hum=0.1000 hz_mix=0.0000 hz_1=0.7500 hz_2=0.6458
+ph_mix=0.2000 ph_rate=0.2857 ph_dep=0.6000 ph_fb=0.4000 ph_st=0.3333 ch_mix=0.6000
+ch_rate=0.0667 dl_mix=0.0000 dl_time=0.4286 dl_fb=0.4000 rv_mix=0.4500 rv_size=0.6500

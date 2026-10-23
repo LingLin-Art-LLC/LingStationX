@@ -1,0 +1,215 @@
+# ━━━ scripts.ling — Scripts: your own note generators, transformers and tools, written in Ling, reloaded while LingStation runs ━━━
+# Every file in the scripts/ folder is a Ling file of fn definitions that all start with the file's name:  arp.ling defines arp_info() and
+# arp_run(t, c), and any helper called arp_something. info() returns [title, description, kind]; run(track, clip) does the work with the same
+# daw_* functions the program itself uses and returns a message. Save a script and it is loaded again by itself.
+# Engine: script_load / script_call (ling/src/runtime/mod.rs). State keys: scr_*.
+
+fn scr_dir() { return "scripts" }
+
+fn scr_stem(name) {
+    bind dot = 0.0 - 1.0
+    bind i = 0.0
+    while i < str_len(name) {
+        if str_slice(name, i, 1.0) == "." { bind dot = i }
+        bind i = i + 1.0
+    }
+    bind base = sel(dot < 0.0, name, str_slice(name, 0.0, dot))
+    return str_lower(str_replace(str_replace(base, " ", "_"), "-", "_"))
+}
+
+# load (or reload) every script whose file changed; the list of scripts is kept in scr_items
+fn scr_scan() {
+    fs_mkdir(scr_dir())
+    bind items = fs_list(scr_dir())
+    bind n = len(items) / 3.0
+    bind i = 0.0
+    bind changed = false
+    bind keep = []
+    while i < n {
+        bind nm = list_get(items, i * 3.0)
+        if list_get(items, i * 3.0 + 1.0) < 0.5 && ext_of(nm) == "ling" {
+            bind path = fs_join(scr_dir(), nm)
+            bind mt = file_modified(path)
+            bind keep = list_push(keep, nm)
+            if mt != st_get("scr_mt_" + nm, 0.0) {
+                st_set("scr_mt_" + nm, mt)
+                bind r = script_load(path)
+                bind stem = list_get(r, 2)
+                if list_get(r, 0) {
+                    bind inf = script_call(stem + "_info", [])
+                    if list_get(inf, 0) {
+                        bind v = list_get(inf, 1)
+                        st_set("scr_t_" + nm, list_get(v, 0))
+                        st_set("scr_d_" + nm, list_get(v, 1))
+                        st_set("scr_k_" + nm, list_get(v, 2))
+                        st_set("scr_e_" + nm, "")
+                        # a plugin script (LingDSP): check the program and give every copy already in the project the new version
+                        if list_get(v, 2) == "fx" || list_get(v, 2) == "instrument" {
+                            bind d = script_call(stem + "_dsp", [])
+                            if list_get(d, 0) {
+                                bind prog = list_get(d, 1)
+                                bind e = daw_script_check(prog, list_get(v, 2))
+                                st_set("scr_e_" + nm, e)
+                                st_set("scr_p_" + nm, prog)
+                                if e == "" {
+                                    bind upd = daw_script_reload(path, prog)
+                                    if upd > 0.5 { st_set("status", "Script " + nm + " reloaded in " + num_str(upd) + " place(s)") }
+                                }
+                            } else { st_set("scr_e_" + nm, "no " + stem + "_dsp(): " + list_get(d, 1)) }
+                        }
+                    } else {
+                        st_set("scr_t_" + nm, nm)
+                        st_set("scr_d_" + nm, "")
+                        st_set("scr_k_" + nm, "notes")
+                        st_set("scr_e_" + nm, "no " + stem + "_info(): " + list_get(inf, 1))
+                    }
+                } else {
+                    st_set("scr_t_" + nm, nm)
+                    st_set("scr_d_" + nm, "")
+                    st_set("scr_k_" + nm, "notes")
+                    st_set("scr_e_" + nm, list_get(r, 1))
+                }
+                bind changed = true
+            }
+        }
+        bind i = i + 1.0
+    }
+    st_set("scr_items", keep)
+    st_set("scr_last", st_get("now", 0.0))
+}
+
+fn scr_open() {
+    scr_scan()
+    st_set("scr_msg", "")
+    modal_open("scripts")
+}
+
+fn scr_run(nm) {
+    scr_scan()
+    bind stem = scr_stem(nm)
+    bind kind = st_get("scr_k_" + nm, "notes")
+    bind tc = roll_clip()
+    bind t = list_get(tc, 0)
+    bind c = list_get(tc, 1)
+    if kind == "notes" && (c < 0.0 || t >= daw_track_count() || daw_clip_get(t, c, "audio") > 0.5) {
+        st_set("scr_msg", "Select a MIDI clip first (this script changes its notes).")
+        return 0.0
+    }
+    if t >= daw_track_count() { st_set("scr_msg", "Select a track first.") return 0.0 }
+    daw_undo_push()
+    bind r = script_call(stem + "_run", [t, c])
+    if list_get(r, 0) {
+        st_set("scr_msg", list_get(r, 1))
+        st_set("status", "Script " + nm + ": " + list_get(r, 1))
+        on_tracks_changed()
+    } else {
+        st_set("scr_msg", "Error in " + nm + ": " + list_get(r, 1))
+    }
+}
+
+# put a plugin script into the project: an effect on the selected track (or the master), or a new instrument track
+fn scr_add(nm, where_) {
+    scr_scan()
+    bind path = fs_join(scr_dir(), nm)
+    bind prog = st_get("scr_p_" + nm, "")
+    bind title = st_get("scr_t_" + nm, nm)
+    bind kind = st_get("scr_k_" + nm, "fx")
+    if prog == "" { st_set("scr_msg", "That script has no program yet.") return 0.0 }
+    daw_undo_push()
+    if kind == "instrument" {
+        bind nt = daw_script_inst_add(title, prog, path)
+        if nt >= 0.0 {
+            st_set("sel_t", nt)
+            on_tracks_changed()
+            st_set("scr_msg", "New track: " + title)
+        } else { st_set("scr_msg", daw_status()) }
+        return 0.0
+    }
+    bind tgt = sel(where_ > 0.5, 0.0 - 1.0, st_get("sel_t", 0.0))
+    if tgt >= daw_track_count() { st_set("scr_msg", "Select a track first.") return 0.0 }
+    bind i = daw_script_fx_add(tgt, title, prog, path)
+    if i >= 0.0 {
+        on_tracks_changed()
+        st_set("scr_msg", title + " added to " + sel(tgt < 0.0, "the master", daw_track_name(tgt)))
+    } else { st_set("scr_msg", daw_status()) }
+}
+
+fn scr_new() {
+    bind k = 1.0
+    bind path = fs_join(scr_dir(), "myscript.ling")
+    while file_exists(path) {
+        bind k = k + 1.0
+        bind path = fs_join(scr_dir(), "myscript" + num_str(k) + ".ling")
+    }
+    bind stem = scr_stem(path_base(path))
+    bind stem = str_replace(stem, ".ling", "")
+    bind nl = "\n"
+    bind src = "# " + path_base(path) + " - your script. Every function starts with " + stem + "_ . Save to reload." + nl + nl
+    bind src = src + "fn " + stem + "_info() { return [\"My script\", \"What it does\", \"notes\"] }" + nl + nl
+    bind src = src + "# t = track, c = clip. daw_clip_notes(t, c) gives [start, len, key, vel, pan, cutoff, reso, ...]; daw_clip_set_notes(t, c, list) writes them back." + nl
+    bind src = src + "fn " + stem + "_run(t, c) {" + nl + "    bind notes = daw_clip_notes(t, c)" + nl + "    return \"clip has \" + num_str(len(notes) / 7.0) + \" notes\"" + nl + "}" + nl
+    write_file(path, src)
+    scr_scan()
+    st_set("scr_msg", "Created " + path)
+}
+
+fn modal_scripts() {
+    win_begin("Scripts", 700.0, 560.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    # hot reload: look for changed files once a second while the dialog is open
+    if st_get("now", 0.0) - st_get("scr_last", 0.0) > 1.0 { scr_scan() }
+    ds_word(x + 16.0, y + 2.0, 11.0, "SCRIPTS", ds_col("func"), true)
+    g_text(x + 120.0, y + 4.0, 12.0, C_TEXT_DIM, "plain Ling in the scripts folder; save a file and it reloads")
+    bind items = st_get("scr_items", [])
+    bind n = len(items)
+    bind ly0 = y + 34.0
+    bind lvh = 400.0
+    bind loff = u_scroll_y("scr_sb", x + 8.0, ly0, 684.0, lvh, 8.0 + n * 78.0, st_get("scr_scroll", 0.0))
+    st_set("scr_scroll", loff)
+    u_clip(x + 8.0, ly0, 684.0, lvh)
+    bind i = 0.0
+    while i < n {
+        bind nm = list_get(items, i)
+        bind ry = ly0 + 4.0 + i * 78.0 - loff
+        bind err = st_get("scr_e_" + nm, "")
+        bind col = sel(err != "", ds_col("asm"), ds_col("func"))
+        px_rect(x + 16.0, ry, 664.0, 70.0, c_mix(C_BG_PANEL, col, 0.05))
+        px_outline(x + 16.0, ry, 664.0, 70.0, c_mix(C_BG_PANEL, col, 0.5), 0.7)
+        ds_brackets(x + 16.0, ry, 664.0, 70.0, 6.0, col)
+        g_text(x + 30.0, ry + 10.0, 14.0, C_TEXT_STRONG, st_get("scr_t_" + nm, nm))
+        g_text_r(x + 560.0, ry + 12.0, 10.0, C_TEXT_DIM, nm + "  |  " + st_get("scr_k_" + nm, "notes"))
+        if err != "" {
+            g_text_fit(x + 30.0, ry + 34.0, 520.0, 11.0, ds_col("asm"), err)
+        } else {
+            g_text_fit(x + 30.0, ry + 34.0, 520.0, 11.0, C_TEXT_DIM, st_get("scr_d_" + nm, ""))
+        }
+        bind kind = st_get("scr_k_" + nm, "notes")
+        if err == "" {
+            if kind == "fx" {
+                if u_button("scr_add" + num_str(i), x + 482.0, ry + 36.0, 98.0, 26.0, "To track", C_SEL) { scr_add(nm, 0.0) }
+                if u_button("scr_addm" + num_str(i), x + 586.0, ry + 36.0, 80.0, 26.0, "To master", 0.0) { scr_add(nm, 1.0) }
+            } else if kind == "instrument" {
+                if u_button("scr_addi" + num_str(i), x + 560.0, ry + 36.0, 106.0, 26.0, "New track", C_SEL) { scr_add(nm, 0.0) }
+            } else {
+                if u_button("scr_run" + num_str(i), x + 580.0, ry + 36.0, 86.0, 26.0, "Run", C_SEL) { scr_run(nm) }
+            }
+        }
+        bind i = i + 1.0
+    }
+    if n < 0.5 { g_text(x + 30.0, ly0 + 20.0, 12.0, C_TEXT_DIM, "No scripts yet: press New script.") }
+    u_unclip()
+    if st_get("scr_msg", "") != "" { g_text_fit(x + 16.0, y + 446.0, 668.0, 12.0, ds_col("ctl"), st_get("scr_msg", "")) }
+    if u_button("scr_new", x + 16.0, y + 480.0, 120.0, 28.0, "New script", 0.0) { scr_new() }
+    if u_button("scr_folder", x + 144.0, y + 480.0, 130.0, 28.0, "Open folder", 0.0) { fs_reveal(scr_dir()) }
+    if u_button("scr_reload", x + 282.0, y + 480.0, 100.0, 28.0, "Reload", 0.0) {
+        bind it2 = st_get("scr_items", [])
+        bind k = 0.0
+        while k < len(it2) {
+            st_set("scr_mt_" + list_get(it2, k), 0.0)
+            bind k = k + 1.0
+        }
+        scr_scan()
+    }
+    if u_button("scr_close", x + 584.0, y + 480.0, 100.0, 28.0, "Close", 0.0) { modal_close() }
+}

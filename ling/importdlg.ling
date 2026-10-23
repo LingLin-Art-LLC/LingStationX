@@ -18,8 +18,36 @@ fn patch_kind(txt) {
 }
 
 # plugins offered per part; the second combo lists the sounds of the chosen plugin
-fn imp_plugin_names() { return ["Auto (soundfont / General MIDI)", "Ling Synth X", "Ling Membrane (drums)", "Ling Growl", "Ling Voice", "Ling Prism", "SoundFont (.sf2)"] }
-fn imp_plugin_kinds() { return ["", "synth", "drums", "growl", "voice", "prism", "sf2"] }
+fn imp_plugin_names() { return ["Auto (module samples / soundfont / GM)", "Original sample(s) (Sampler)", "Shared percussion kit (one Sampler)", "Library drum sample (looked up by name)", "Ling Synth X", "Ling Membrane (drums)", "Ling Growl", "Ling Voice", "Ling Prism", "SoundFont (.sf2)"] }
+fn imp_plugin_kinds() { return ["", "orig", "kit", "lib", "synth", "drums", "growl", "voice", "prism", "sf2"] }
+
+# words to look for a drum sample with, from a part's name: "Splash Cymbal" -> "splash cymbal"
+fn imp_kw(name) {
+    bind out = ""
+    bind i = 0.0
+    bind t = str_lower(name)
+    while i < str_len(t) {
+        bind ch = str_slice(t, i, 1.0)
+        if str_find("abcdefghijklmnopqrstuvwxyz -", ch) >= 0.0 { bind out = out + ch }
+        else if ch == "(" { return str_trim(out) }
+        bind i = i + 1.0
+    }
+    return str_trim(out)
+}
+
+# folders searched for drum samples: ones the user listed plus the usual places
+fn imp_sample_roots() {
+    bind r = ""
+    bind home = fs_home()
+    bind c = [fs_join(home, "Programs/[LingStation]"), fs_join(home, "Documents/Samples"), fs_join(home, "Music/Samples"), "library/samples", "assets/samples", "../library/samples", "../assets/samples", st_get("sample_roots", "")]
+    bind i = 0.0
+    while i < len(c) {
+        bind d = list_get(c, i)
+        if d != "" && file_exists(d) { bind r = r + sel(r == "", "", "|") + d }
+        bind i = i + 1.0
+    }
+    return r
+}
 
 # sounds of one plugin: names + values ("kind:x" = its default, "@egm", "@browse", "@sf2", or a patch path)
 fn imp_build_plugin(k) {
@@ -27,8 +55,29 @@ fn imp_build_plugin(k) {
     st_lclear("imp_n" + num_str(k))
     st_lclear("imp_v" + num_str(k))
     if k == 0.0 {
-        st_lpush("imp_n0", "Soundfont or built-in GM, automatically")
+        st_lpush("imp_n0", "Module samples, else soundfont or built-in GM")
         st_lpush("imp_v0", "auto")
+        return 0.0
+    }
+    if kind == "orig" {
+        st_lpush("imp_n" + num_str(k), "The module's own sample(s), in a Sampler track")
+        st_lpush("imp_v" + num_str(k), "orig")
+        return 0.0
+    }
+    if kind == "kit" {
+        st_lpush("imp_n" + num_str(k), "Add its original sample to the shared kit")
+        st_lpush("imp_v" + num_str(k), "kit")
+        st_lpush("imp_n" + num_str(k), "Add a library drum sample to the shared kit")
+        st_lpush("imp_v" + num_str(k), "@kitlib")
+        st_lpush("imp_n" + num_str(k), "Add a sample file you choose to the shared kit...")
+        st_lpush("imp_v" + num_str(k), "@kitfile")
+        return 0.0
+    }
+    if kind == "lib" {
+        st_lpush("imp_n" + num_str(k), "Find a drum sample by name (else its own)")
+        st_lpush("imp_v" + num_str(k), "@lib")
+        st_lpush("imp_n" + num_str(k), "Choose a sample file...")
+        st_lpush("imp_v" + num_str(k), "@samplefile")
         return 0.0
     }
     if kind == "sf2" {
@@ -94,16 +143,30 @@ fn imp_open(path, beat, parts) {
     st_set("imp_parts", parts)
     st_set("imp_scroll", 0.0)
     imp_build_options()
-    bind n = len(parts) / 6.0
+    daw_smp_roots_set(imp_sample_roots())
+    bind n = len(parts) / 8.0
     bind i = 0.0
     while i < n {
         st_set("imp_k" + num_str(i), 0.0)
         st_set("imp_c" + num_str(i), 0.0)
         st_set("imp_p" + num_str(i), "")
+        st_set("imp_kw" + num_str(i), imp_kw(list_get(parts, i * 8.0)))
         bind i = i + 1.0
     }
     st_set("ai_state", 0.0)
     st_set("ai_msg", "")
+    # FL Studio automation clips: [name, guessed part, FL parameter, points] each; every clip starts on its guessed part, mapped
+    bind autos = []
+    if ext_of(path) == "flp" { bind autos = daw_midi_autos(path) }
+    st_set("imp_autos", autos)
+    bind na = len(autos) / 4.0
+    bind ai = 0.0
+    while ai < na {
+        st_set("imp_ap" + num_str(ai), list_get(autos, ai * 4.0 + 1.0))
+        st_set("imp_am" + num_str(ai), 0.0)
+        bind ai = ai + 1.0
+    }
+    st_set("imp_amall", 0.0)
     bind w = 0.0
     while w < n {
         st_set("imp_why" + num_str(w), "")
@@ -121,6 +184,18 @@ fn imp_choice(i, program) {
         return imp_egm_path(program)
     }
     if v == "@browse" { return st_get("imp_p" + num_str(i), "auto") }
+    if v == "@lib" { return "lib:" + st_get("imp_kw" + num_str(i), "") }
+    if v == "@kitlib" { return "kitlib:" + st_get("imp_kw" + num_str(i), "") }
+    if v == "@samplefile" {
+        bind fp = st_get("imp_p" + num_str(i), "")
+        if fp == "" { return "orig" }
+        return "file:" + fp
+    }
+    if v == "@kitfile" {
+        bind fp = st_get("imp_p" + num_str(i), "")
+        if fp == "" { return "kit" }
+        return "kitfile:" + fp
+    }
     if v == "@sf2" {
         bind sp = st_get("imp_p" + num_str(i), "")
         if sp == "" { return "auto" }
@@ -130,7 +205,7 @@ fn imp_choice(i, program) {
 }
 
 fn imp_all(kind_idx, patch_idx) {
-    bind n = len(st_get("imp_parts", [])) / 6.0
+    bind n = len(st_get("imp_parts", [])) / 8.0
     bind i = 0.0
     while i < n {
         st_set("imp_k" + num_str(i), kind_idx)
@@ -141,23 +216,35 @@ fn imp_all(kind_idx, patch_idx) {
 
 fn imp_go() {
     bind parts = st_get("imp_parts", [])
-    bind n = len(parts) / 6.0
+    bind n = len(parts) / 8.0
     bind choices = []
     bind i = 0.0
     while i < n {
-        bind choices = list_push(choices, imp_choice(i, list_get(parts, i * 6.0 + 1.0)))
+        bind choices = list_push(choices, imp_choice(i, list_get(parts, i * 8.0 + 1.0)))
         bind i = i + 1.0
     }
     bind path = st_get("imp_path", "")
+    # automation: one [part (-1 = guess), mode] per clip
+    bind modes = ["map", "lanes", "skip"]
+    bind na = len(st_get("imp_autos", [])) / 4.0
+    bind over = []
+    bind ai = 0.0
+    while ai < na {
+        bind over = list_push(over, st_get("imp_ap" + num_str(ai), 0.0 - 1.0))
+        bind over = list_push(over, list_get(modes, st_get("imp_am" + num_str(ai), 0.0)))
+        bind ai = ai + 1.0
+    }
+    st_set("imp_auto_mode", list_get(modes, st_get("imp_amall", 0.0)))
+    st_set("imp_auto_over", over)
     modal_close()
     midi_import_finish(path, st_get("imp_beat", 0.0), choices)
 }
 
 fn modal_midi_import() {
     bind parts = st_get("imp_parts", [])
-    bind n = len(parts) / 6.0
+    bind n = len(parts) / 8.0
     bind names = st_get("imp_names", [])
-    win_begin(sel(ext_of(st_get("imp_path", "")) == "flp", "Import FL Studio project", "Import MIDI") + " - choose an instrument for each part", 720.0, 480.0)
+    win_begin(sel(ext_of(st_get("imp_path", "")) == "flp", "Import FL Studio project", sel(list_index(["mod", "xm", "s3m", "it", "mptm"], ext_of(st_get("imp_path", ""))) > -0.5, "Import tracker module", "Import MIDI")) + " - choose an instrument for each part", 720.0, 480.0)
     bind x = st_get("wx", 0.0)
     bind y = st_get("wy", 0.0)
     g_text(x + 16.0, y + 8.0, 12.0, C_TEXT_DIM, path_base(st_get("imp_path", "")) + "  -  " + num_str(n) + " parts")
@@ -165,26 +252,29 @@ fn modal_midi_import() {
     if u_button("imp_ai", x + 250.0, y + 4.0, 170.0, 22.0, sel(st_get("ai_state", 0.0) > 0.5, "Qwen is working...", "Ask Qwen to choose"), sel(st_get("ai_state", 0.0) > 0.5, 0.0, C_SEL)) { if st_get("ai_state", 0.0) < 0.5 { ai_start() } }
     if u_hot(x + 250.0, y + 4.0, 170.0, 22.0) { u_tip("A language model (Qwen3, running inside this program) picks a plugin and patch for every part") }
     if u_button("imp_all_auto", x + 440.0, y + 4.0, 120.0, 22.0, "All: Auto", 0.0) { imp_all(0.0, 0.0) }
-    if u_button("imp_all_egm", x + 566.0, y + 4.0, 138.0, 22.0, "All: Electronic GM", 0.0) { imp_all(1.0, 2.0) }
+    if u_button("imp_all_egm", x + 566.0, y + 4.0, 138.0, 22.0, "All: Electronic GM", 0.0) { imp_all(4.0, 2.0) }
     u_hsep(x, y + 30.0, 720.0)
     bind ly = y + 36.0
     bind lh = 360.0
-    bind off = u_scroll_y("imp_sb", x + 8.0, ly, 702.0, lh, n * 40.0 + 6.0, st_get("imp_scroll", 0.0))
+    bind autos = st_get("imp_autos", [])
+    bind na = len(autos) / 4.0
+    bind auto_h = sel(na > 0.5, 56.0 + na * 30.0, 0.0)
+    bind off = u_scroll_y("imp_sb", x + 8.0, ly, 702.0, lh, n * 52.0 + 6.0 + auto_h, st_get("imp_scroll", 0.0))
     st_set("imp_scroll", off)
     u_clip(x + 8.0, ly, 702.0, lh)
     bind i = 0.0
     while i < n {
-        bind ry = ly + 4.0 + i * 40.0 - off
-        if ry > ly - 40.0 && ry < ly + lh {
-            bind prog = list_get(parts, i * 6.0 + 1.0)
-            bind label = list_get(parts, i * 6.0)
-            bind sub = sel(prog < 0.0 - 1.5, "audio clips", sel(prog < 0.0, "drums", "GM " + num_str(prog + 1.0) + "  " + list_get(parts, i * 6.0 + 5.0))) + "  ch " + num_str(list_get(parts, i * 6.0 + 2.0)) + "  " + num_str(list_get(parts, i * 6.0 + 3.0)) + " notes"
-            g_rect(x + 12.0, ry + 2.0, 4.0, 26.0, c_pal(i))
+        bind ry = ly + 4.0 + i * 52.0 - off
+        if ry > ly - 52.0 && ry < ly + lh {
+            bind prog = list_get(parts, i * 8.0 + 1.0)
+            bind label = list_get(parts, i * 8.0)
+            bind sub = sel(prog < 0.0 - 2.5, "module samples" + sel(list_get(parts, i * 8.0 + 6.0) > 0.5, " (percussion)", ""), sel(prog < 0.0 - 1.5, "audio clips", sel(prog < 0.0, "drums", "GM " + num_str(prog + 1.0) + "  " + list_get(parts, i * 8.0 + 5.0)))) + "  ch " + num_str(list_get(parts, i * 8.0 + 2.0)) + "  " + num_str(list_get(parts, i * 8.0 + 3.0)) + " notes"
+            g_rect(x + 12.0, ry + 2.0, 4.0, 38.0, c_pal(i))
             g_text_fit(x + 24.0, ry + 2.0, 230.0, 12.0, C_TEXT_STRONG, label)
             g_text_fit(x + 24.0, ry + 16.0, 230.0, 10.0, C_TEXT_DIM, sub)
             bind why = st_get("imp_why" + num_str(i), "")
-            if why != "" { g_text_fit(x + 262.0, ry + 29.0, 430.0, 10.0, C_GREEN, "Qwen: " + why) }
-            if prog < 0.0 - 1.5 {
+            if why != "" { g_text_fit(x + 262.0, ry + 40.0, 430.0, 10.0, C_GREEN, "Qwen: " + why) }
+            if prog < 0.0 - 1.5 && prog > 0.0 - 2.5 {
                 g_text(x + 262.0, ry + 9.0, 12.0, C_TEXT_DIM, "audio samples are placed as they are (no instrument)")
             } else {
                 bind pk = st_get("imp_k" + num_str(i), 0.0)
@@ -203,6 +293,15 @@ fn modal_midi_import() {
                     bind q = q + 1.0
                 }
                 bind cur = st_get("imp_c" + num_str(i), 0.0)
+                # sample choices: the words to look for, editable
+                bind cv = st_lget("imp_v" + num_str(pk), cur)
+                if cv == "@lib" || cv == "@kitlib" {
+                    g_text(x + 262.0, ry + 33.0, 10.0, C_TEXT_DIM, "look for")
+                    bind kwv = u_textfield("imp_kwf" + num_str(i), x + 312.0, ry + 29.0, 200.0, 18.0, st_get("imp_kw" + num_str(i), ""))
+                    if kwv != st_get("imp_kw" + num_str(i), "") { st_set("imp_kw" + num_str(i), kwv) }
+                    bind hit = daw_smp_pick(st_get("imp_kw" + num_str(i), ""))
+                    g_text_fit(x + 520.0, ry + 32.0, 180.0, 10.0, sel(hit != "", C_GREEN, C_ORANGE), sel(hit != "", path_base(hit), "no sample found: its own is used"))
+                }
                 bind r = u_combo("imp_cb" + num_str(i), x + 458.0, ry + 3.0, 240.0, 24.0, pnames, cur)
                 if r >= 0.0 {
                     st_set("imp_c" + num_str(i), r)
@@ -215,15 +314,61 @@ fn modal_midi_import() {
                         bind sp = dlg_open("Choose a SoundFont", "sf2,sf3", "assets/soundfonts")
                         if sp != "" { st_set("imp_p" + num_str(i), sp) } else { st_set("imp_c" + num_str(i), 0.0) }
                     }
+                    if pv == "@samplefile" || pv == "@kitfile" {
+                        bind sp = dlg_open("Choose a drum sample", "wav,flac,ogg,mp3,wv,aif,aiff", st_get("smp_dir", ""))
+                        if sp != "" { st_set("imp_p" + num_str(i), sp) } else { st_set("imp_c" + num_str(i), 0.0) }
+                    }
                 }
 
             }
         }
         bind i = i + 1.0
     }
+    if na > 0.5 { imp_autos_rows(x, ly + 4.0 + n * 52.0 - off, ly, lh, parts, n, autos, na) }
     u_unclip()
     u_hsep(x, y + 404.0, 720.0)
     if u_button("imp_ok", x + 500.0, y + 412.0, 100.0, 28.0, "Import", C_SEL) { imp_go() }
     if u_button("imp_cancel", x + 608.0, y + 412.0, 100.0, 28.0, "Cancel", 0.0) { modal_close() }
     g_text_fit(x + 16.0, y + 420.0, 470.0, 11.0, sel(st_get("ai_state", 0.0) > 0.5, C_YELLOW, C_TEXT_DIM), sel(st_get("ai_msg", "") != "", st_get("ai_msg", ""), "Mix and match: FM pad here, strings there, a Growl bass on the bassline."))
+}
+
+# FL Studio automation clips: for each, the part it moves (guessed from the clip's name, "SubSynth - Filter Cutoff") and what to do:
+# map it onto the matching parameter of the part's instrument, keep it as a lane you point at a parameter later (Automation view), or skip it
+fn imp_autos_rows(x, ry, ly, lh, parts, n, autos, na) {
+    bind modes = ["Map to a parameter", "Lane to assign later", "Skip"]
+    if ry > ly - 60.0 && ry < ly + lh {
+        u_hsep(x + 8.0, ry + 4.0, 700.0)
+        ds_word(x + 16.0, ry + 14.0, 9.0, "FL AUTOMATION", ds_col("ctl"), false)
+        g_text(x + 150.0, ry + 15.0, 11.0, C_TEXT_DIM, num_str(na) + " clip(s)   all:")
+        bind am = ds_selector("imp_amsel", x + 250.0, ry + 13.0, 9.0, ["MAP", "LANES", "SKIP"], st_get("imp_amall", 0.0), ds_col("ctl"), "What every automation clip does")
+        if am >= 0.0 {
+            st_set("imp_amall", am)
+            bind k = 0.0
+            while k < na {
+                st_set("imp_am" + num_str(k), am)
+                bind k = k + 1.0
+            }
+        }
+    }
+    # the part combo: every part, or "no part" (the lane waits on the first track)
+    bind pnames = ["(no part: first track, unassigned)"]
+    bind q = 0.0
+    while q < n {
+        bind pnames = list_push(pnames, list_get(parts, q * 8.0))
+        bind q = q + 1.0
+    }
+    bind k = 0.0
+    while k < na {
+        bind yy = ry + 40.0 + k * 30.0
+        if yy > ly - 30.0 && yy < ly + lh {
+            g_text_fit(x + 24.0, yy + 5.0, 230.0, 11.0, C_TEXT, list_get(autos, k * 4.0))
+            g_text_fit(x + 24.0, yy + 18.0, 230.0, 9.0, C_TEXT_DIM, num_str(list_get(autos, k * 4.0 + 3.0)) + " points")
+            bind cur = st_get("imp_ap" + num_str(k), 0.0 - 1.0) + 1.0
+            bind r = u_combo("imp_apc" + num_str(k), x + 262.0, yy + 2.0, 190.0, 22.0, pnames, cur)
+            if r >= 0.0 { st_set("imp_ap" + num_str(k), r - 1.0) }
+            bind m = u_combo("imp_amc" + num_str(k), x + 458.0, yy + 2.0, 240.0, 22.0, modes, st_get("imp_am" + num_str(k), 0.0))
+            if m >= 0.0 { st_set("imp_am" + num_str(k), m) }
+        }
+        bind k = k + 1.0
+    }
 }

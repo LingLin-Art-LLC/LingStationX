@@ -20,13 +20,21 @@ fn pf_btn(id, x, y, w, h, label, fill, on) {
     bind hot = u_hot(x, y, w, h)
     bind act = u_active() == id
     if hot && u_pressed() { u_set_active(id) }
-    bind bg = fill
-    if on { bind bg = c_mix(fill, 8975764.0, 0.35) }
-    if hot { bind bg = c_tint(bg, 1.18) }
-    if act && hot { bind bg = c_tint(bg, 0.82) }
-    g_rrect(x, y, w, h, 6.0, bg)
-    g_rframe(x, y, w, h, 6.0, sel(on, 7790720.0, 3159618.0))
-    g_text_c(x + w * 0.5, y + (h - 12.0) * 0.5 - 1.0, 12.0, sel(on && fill == 1580066.0, 8975764.0, 15528181.0), label)
+    bind col = sel(fill == 8667200.0, ds_col("asm"), ds_col("func"))
+    if on { bind col = ds_col("ctl") }
+    px_rect(x, y, w, h, 592654.0)
+    if on { ds_cross(x + 1.0, y + 1.0, w - 2.0, h - 2.0, col, 4.0, 0.4) }
+    if hot { ds_hatch(x + 1.0, y + 1.0, w - 2.0, h - 2.0, col, 45.0, 5.0, 0.3) }
+    if act && hot { px_rect(x, y, w, h, col, 0.25) }
+    px_outline(x, y, w, h, col, sel(hot, 1.0, 0.65))
+    ds_brackets(x, y, w, h, min(5.0, h * 0.3), col)
+    bind lab = str_upper(label)
+    bind ts = sel(h < 24.0, 8.0, 10.0)
+    if ds_word_w(ts, lab) < w - 10.0 {
+        ds_word(x + (w - ds_word_w(ts, lab)) * 0.5, y + (h - ts) * 0.5, ts, lab, sel(on, c_mix(col, 16777215.0, 0.4), col), false)
+    } else {
+        g_text_c(x + w * 0.5, y + (h - 12.0) * 0.5 - 1.0, 11.0, C_TEXT_STRONG, label)
+    }
     if hot { st_set("cursor_hand", 1.0) }
     return act && hot && u_released()
 }
@@ -57,60 +65,59 @@ fn pf_refresh(n) {
 # ── header strip (two rows) ─────────────────────────────────────────────────
 fn pf_header(x, y, w) {
     g_rect(x, y, w, 72.0, 1053464.0)
-    g_rect_a(x, y + 72.0, w, 1.0, 5792372.0, 0.5)
-    g_text(x + 12.0, y + 12.0, 13.0, 10266292.0, "SCENES")
-    g_text(x + 13.0, y + 12.0, 13.0, 10266292.0, "SCENES")
-    bind bx = x + 84.0
+    px_hline(x, y + 72.0, w, ds_col("ink"), 0.6)
+    ds_word(x + 12.0, y + 14.0, 13.0, "SCENES", ds_col("call"), true)
+    bind bx = x + 100.0
     bind only = daw_perf_only() > 0.5
-    if pf_btn("pf_song", bx, y + 8.0, 84.0, 26.0, "Song Play", 1580066.0, !only) {
+    # on a narrow header (a 1024 px window) the buttons get short labels; the tooltips keep the long names
+    bind cp = w < 600.0
+    bind w1 = sel(cp, 56.0, 90.0)
+    bind w2 = sel(cp, 70.0, 110.0)
+    bind w3 = sel(cp, 74.0, 100.0)
+    bind w4 = sel(cp, 70.0, 90.0)
+    if pf_btn("pf_song", bx, y + 8.0, w1, 26.0, sel(cp, "Song", "Song Play"), 1580066.0, !only) {
         daw_perf_set_only(0.0)
     }
-    if pf_btn("pf_sess", bx + 90.0, y + 8.0, 100.0, 26.0, "Session Only", 1580066.0, only) {
+    if pf_btn("pf_sess", bx + w1 + 6.0, y + 8.0, w2, 26.0, sel(cp, "Session", "Session Only"), 1580066.0, only) {
         daw_perf_set_only(1.0)
     }
-    if u_hot(bx, y + 8.0, 190.0, 26.0) { u_tip("Song Play: arrangement + launcher. Session Only: mutes the arrangement.") }
-    if pf_btn("pf_addscene", bx + 210.0, y + 8.0, 92.0, 26.0, "Add Scene", 1580066.0, false) {
+    if u_hot(bx, y + 8.0, w1 + w2 + 6.0, 26.0) { u_tip("Song Play: arrangement + launcher. Session Only: mutes the arrangement.") }
+    bind bx3 = bx + w1 + w2 + 12.0
+    if pf_btn("pf_addscene", bx3, y + 8.0, w3, 26.0, sel(cp, "+ Scene", "Add Scene"), 1580066.0, false) {
         daw_undo_push()
         daw_perf_scene_add("Scene " + num_str(daw_perf_scenes() + 1.0))
     }
-    if pf_btn("pf_stopall", bx + 308.0, y + 8.0, 84.0, 26.0, "Stop All", 8667200.0, false) {
+    if pf_btn("pf_stopall", bx3 + w3 + 6.0, y + 8.0, w4, 26.0, sel(cp, "Stop all", "Stop All"), 8667200.0, false) {
         daw_perf_stop_all()
     }
     # row 2 : launch quantize + auto
-    bind ry = y + 42.0
-    g_text(x + 12.0, ry + 5.0, 12.0, 7766158.0, "Launch Quantize")
-    bind names = ["None", "1/4", "1/2", "1 beat", "1 bar", "2 bars", "4 bars"]
+    bind ry = y + 44.0
+    g_text(x + 12.0, ry + 4.0, 11.0, C_TEXT_DIM, sel(cp, "Quantize", "Launch Quantize"))
+    bind names = sel(cp, ["OFF", "1/4", "1/2", "1B", "1BAR", "2BAR", "4BAR"], ["NONE", "1/4", "1/2", "1 BEAT", "1 BAR", "2 BARS", "4 BARS"])
     bind vals = [0.0, 0.25, 0.5, 1.0, 4.0, 8.0, 16.0]
     bind q = daw_perf_quant()
-    bind cx = x + 122.0
+    bind qi = 0.0
     bind i = 0.0
     while i < 7.0 {
-        bind lab = list_get(names, i)
-        bind cw = g_text_w(11.0, lab) + 16.0
-        bind on = abs(q - list_get(vals, i)) < 0.01
-        bind hot = u_hot(cx, ry, cw, 22.0)
-        if hot && u_pressed() { u_set_active("pf_q" + num_str(i)) }
-        bind bg = sel(on, c_mix(1580066.0, 15908702.0, 0.55), 1580066.0)
-        if hot { bind bg = c_tint(bg, 1.2) }
-        g_rrect(cx, ry, cw, 22.0, 6.0, bg)
-        g_text_c(cx + cw * 0.5, ry + 5.0, 11.0, sel(on, 790034.0, 10266292.0), lab)
-        if u_active() == "pf_q" + num_str(i) && hot && u_released() { daw_perf_set_quant(list_get(vals, i)) }
-        bind cx = cx + cw + 4.0
+        if abs(q - list_get(vals, i)) < 0.01 { bind qi = i }
         bind i = i + 1.0
     }
-    bind ax = cx + 14.0
-    g_text(ax, ry + 5.0, 12.0, 7766158.0, "Auto")
-    bind an = ["Smart", "Bar", "Phrase"]
+    bind qx = x + sel(cp, 74.0, 108.0)
+    bind nq = ds_selector("pf_qsel", qx, ry + 4.0, 10.0, names, qi, ds_col("bind"), "Launch quantize: clips start on this grid")
+    if nq >= 0.0 { daw_perf_set_quant(list_get(vals, nq)) }
+    bind ax = qx + ds_selector_w(10.0, names) + sel(cp, 8.0, 18.0)
+    if !cp { g_text(ax, ry + 4.0, 11.0, C_TEXT_DIM, "Auto") }
+    bind an = sel(cp, ["S", "B", "P"], ["Smart", "Bar", "Phrase"])
     bind tps = ["Scenes from arrangement sections", "Scenes from every bar", "Scenes from every 4-bar phrase"]
     bind j = 0.0
-    bind ax = ax + 36.0
+    bind ax = ax + sel(cp, 0.0, 34.0)
     while j < 3.0 {
-        bind aw = g_text_w(11.0, list_get(an, j)) + 20.0
-        if pf_btn("pf_auto" + num_str(j), ax, ry, aw, 22.0, list_get(an, j), 1580066.0, false) {
+        bind aw = sel(cp, 24.0, ds_word_w(8.0, list_get(an, j)) + 18.0)
+        if pf_btn("pf_auto" + num_str(j), ax, ry, aw, 20.0, list_get(an, j), 1580066.0, false) {
             daw_undo_push()
             daw_perf_auto(j)
         }
-        if u_hot(ax, ry, aw, 22.0) { u_tip(list_get(tps, j)) }
+        if u_hot(ax, ry, aw, 20.0) { u_tip(list_get(tps, j)) }
         bind ax = ax + aw + 4.0
         bind j = j + 1.0
     }
@@ -122,36 +129,25 @@ fn pf_pad(s, t, x, y) {
     bind ph = 76.0
     bind info = daw_perf_slot_info(s, t)
     bind hot = u_hot(x, y, pw, ph)
-    bind rb = pf_rb(t)
+    bind col = c_track(t)
+    bind dim = c_mix(col, 592654.0, 0.62)
     bind kt = num_str(t)
     bind now = st_get("now", 0.0)
     if len(info) < 0.5 {
-        # empty slot: dim outline with a plus
+        # empty slot: a dim frame with a plus
         bind isaudio = daw_track_get(t, "audio") > 0.5
-        g_rrect_a(x, y, pw, ph, 10.0, 1580066.0, sel(hot, 0.7, 0.3))
-        g_rframe(x, y, pw, ph, 10.0, sel(hot, c_mix(3159618.0, rb, 0.6), 3159618.0))
-        if hot {
-            bind d = 0.0
-            while d < pw - 14.0 {
-                px_hline(x + 7.0 + d, y + 1.0, 6.0, rb, 0.5)
-                px_hline(x + 7.0 + d, y + ph - 2.0, 6.0, rb, 0.5)
-                bind d = d + 11.0
-            }
-            bind d = 0.0
-            while d < ph - 14.0 {
-                px_vline(x + 1.0, y + 7.0 + d, 6.0, rb, 0.5)
-                px_vline(x + pw - 2.0, y + 7.0 + d, 6.0, rb, 0.5)
-                bind d = d + 11.0
-            }
-        }
+        px_outline(x, y, pw, ph, sel(hot, col, dim), sel(hot, 0.9, 0.5))
+        ds_brackets(x, y, pw, ph, 6.0, sel(hot, col, dim))
+        if hot { ds_hatch(x + 1.0, y + 1.0, pw - 2.0, ph - 2.0, col, 45.0, 6.0, 0.18) }
         if isaudio {
-            g_text_c(x + pw * 0.5, y + 30.0, 11.0, 5002854.0, "audio")
+            bind aw = ds_word_w(8.0, "AUDIO")
+            ds_word(x + (pw - aw) * 0.5, y + 32.0, 8.0, "AUDIO", dim, false)
         } else {
-            bind pc = sel(hot, rb, 5792372.0)
-            px_hline(x + pw * 0.5 - 8.0, y + ph * 0.5, 17.0, pc)
-            px_hline(x + pw * 0.5 - 8.0, y + ph * 0.5 - 1.0, 17.0, pc)
-            px_vline(x + pw * 0.5, y + ph * 0.5 - 8.0, 17.0, pc)
-            px_vline(x + pw * 0.5 - 1.0, y + ph * 0.5 - 8.0, 17.0, pc)
+            bind pc = sel(hot, col, dim)
+            px_hline(x + pw * 0.5 - 9.0, y + ph * 0.5, 19.0, pc)
+            px_vline(x + pw * 0.5, y + ph * 0.5 - 9.0, 19.0, pc)
+            px_hline(x + pw * 0.5 - 8.0, y + ph * 0.5 - 1.0, 17.0, pc, 0.5)
+            px_vline(x + pw * 0.5 - 1.0, y + ph * 0.5 - 8.0, 17.0, pc, 0.5)
         }
         if hot {
             if u_pressed() && !isaudio {
@@ -170,51 +166,45 @@ fn pf_pad(s, t, x, y) {
     bind stopping = live && pq < 0.0 - 1.5
     bind pulse_fast = sin(7.0 * now)
     bind pulse_slow = sin(2.6 * now)
-    bind fill = c_mix(1580066.0, rb, 0.72)
-    if live { bind fill = c_mix(rb, 16777215.0, 0.10 + 0.05 * pulse_slow) }
-    if hot { bind fill = c_tint(fill, 1.12) }
-    px_rrect(x + 1.0, y + 3.0, pw, ph, 10.0, 0, 0.46)
-    g_rrect(x, y, pw, ph, 10.0, fill)
-    bind dark = 790034.0
-    # header row: play triangle + name
-    g_tri(x + 10.0, y + 9.0, x + 10.0, y + 21.0, x + 20.0, y + 15.0, dark)
-    g_text_fit(x + 26.0, y + 8.0, pw - 34.0, 12.0, dark, list_get(info, 0))
-    bind ln = list_get(info, 1)
-    bind isaud = list_get(info, 2) > 0.5
-    bind lab = fmt1(ln) + " beats"
-    if isaud { bind lab = lab + "  audio" }
-    g_text(x + 10.0, y + 28.0, 11.0, c_mix(fill, dark, 0.7), lab)
-    # length bar (length relative to 16 beats)
-    bind lw = clampf(ln / 16.0, 0.05, 1.0) * (pw - 20.0)
-    g_rrect_a(x + 10.0, y + 46.0, pw - 20.0, 4.0, 2.0, dark, 0.15)
-    g_rrect_a(x + 10.0, y + 46.0, lw, 4.0, 2.0, dark, 0.45)
-    # border / state
+    px_rect(x, y, pw, ph, 592654.0)
+    # the clip: crosshatch in the track colour, denser and brighter while it plays
+    ds_cross(x + 1.0, y + 1.0, pw - 2.0, ph - 2.0, col, sel(live, 3.0, 6.0), sel(live, 0.5 + 0.15 * pulse_slow, sel(hot, 0.3, 0.2)))
     if queued || stopping {
         bind pa = 0.55 + 0.45 * (0.5 + 0.5 * pulse_fast)
-        g_rrect_a(x, y, pw, ph, 10.0, 15908702.0, 0.22 * pa)
-        px_rrect_outline(x, y, pw, ph, 10.0, 15908702.0, pa)
-        px_rrect_outline(x + 1.0, y + 1.0, pw - 2.0, ph - 2.0, 9.0, 15908702.0, pa)
-        bind ql = "QUEUED"
-        if stopping { bind ql = "STOPPING" }
-        bind bw = g_text_w(10.0, ql) + 10.0
-        g_rrect_a(x + pw - bw - 6.0, y + 6.0, bw, 14.0, 7.0, 15908702.0, pa)
-        g_text_c(x + pw - bw * 0.5 - 6.0, y + 7.0, 10.0, dark, ql)
+        ds_hatch(x + 1.0, y + 1.0, pw - 2.0, ph - 2.0, ds_col("bind"), 45.0, 4.0, 0.55 * pa)
+        px_outline(x, y, pw, ph, ds_col("bind"), pa)
+        px_outline(x + 2.0, y + 2.0, pw - 4.0, ph - 4.0, ds_col("bind"), pa * 0.6)
+        bind ql = sel(stopping, "STOPPING", "QUEUED")
+        bind bw = ds_word_w(7.0, ql) + 8.0
+        px_rect(x + pw - bw - 5.0, y + 5.0, bw, 13.0, 592654.0)
+        ds_word(x + pw - bw - 1.0, y + 8.0, 7.0, ql, ds_col("bind"), false)
     } else if live {
         bind ga = 0.8 + 0.2 * pulse_slow
-        px_rrect_outline(x, y, pw, ph, 10.0, 8975764.0, ga)
-        px_rrect_outline(x + 1.0, y + 1.0, pw - 2.0, ph - 2.0, 9.0, 8975764.0, ga)
-        px_rrect_outline(x + 2.0, y + 2.0, pw - 4.0, ph - 4.0, 8.0, 8975764.0, ga)
-        g_rrect(x + pw - 40.0, y + 6.0, 34.0, 14.0, 7.0, 7790720.0)
-        g_text_c(x + pw - 23.0, y + 7.0, 10.0, dark, "LIVE")
+        px_outline(x, y, pw, ph, ds_col("ctl"), ga)
+        px_outline(x + 2.0, y + 2.0, pw - 4.0, ph - 4.0, ds_col("ctl"), ga * 0.6)
+        px_rect(x + pw - 36.0, y + 5.0, 31.0, 13.0, 592654.0)
+        ds_word(x + pw - 33.0, y + 8.0, 6.0, "LIVE", ds_col("ctl"), true)
     } else {
-        px_rrect_outline(x, y, pw, ph, 10.0, 16777215.0, sel(hot, 0.4, 0.12))
+        px_outline(x, y, pw, ph, col, sel(hot, 0.95, 0.55))
     }
+    ds_brackets(x - 1.0, y - 1.0, pw + 2.0, ph + 2.0, 7.0, sel(live, ds_col("ctl"), col))
+    # header row: play triangle + name
+    g_tri(x + 10.0, y + 9.0, x + 10.0, y + 21.0, x + 20.0, y + 15.0, sel(live, ds_col("ctl"), col))
+    g_text_outlined(x + 26.0, y + 8.0, 12.0, 16777215.0, px_fit(st_get("font", 0.0), 12.0, pw - 74.0, list_get(info, 0)))
+    bind ln = list_get(info, 1)
+    bind lab = fmt1(ln) + " beats"
+    if list_get(info, 2) > 0.5 { bind lab = lab + "  audio" }
+    g_text_outlined(x + 10.0, y + 28.0, 11.0, c_mix(col, 16777215.0, 0.55), lab)
+    # length strip (length relative to 16 beats)
+    bind lw = clampf(ln / 16.0, 0.05, 1.0) * (pw - 20.0)
+    px_outline(x + 10.0, y + 46.0, pw - 20.0, 5.0, col, 0.5)
+    ds_cross(x + 11.0, y + 47.0, lw - 2.0, 3.0, col, 2.0, 0.7)
     # progress along the bottom
-    bind by = y + ph - 14.0
-    g_rrect_a(x + 10.0, by, pw - 20.0, 5.0, 2.0, dark, 0.25)
+    bind by = y + ph - 15.0
+    px_outline(x + 10.0, by, pw - 20.0, 6.0, sel(live, ds_col("ctl"), col), 0.5)
     if live {
         bind pp = clampf(st_get("pf_pp" + kt, 0.0), 0.0, 1.0)
-        g_rrect(x + 10.0, by, max(4.0, (pw - 20.0) * pp), 5.0, 2.0, 8975764.0)
+        px_rect(x + 11.0, by + 1.0, max(2.0, (pw - 22.0) * pp), 4.0, ds_col("ctl"), 0.9)
     }
     if hot {
         if u_pressed() {
@@ -297,6 +287,7 @@ fn pf_rename_begin(s) {
     st_set("pf_rnv", daw_perf_scene_name(s))
     st_set("focus", "pf_rn")
     text_set(daw_perf_scene_name(s))
+    st_set("text_owner", "pf_rn")
 }
 
 # ── scene launch button (one per row) ───────────────────────────────────────
@@ -331,16 +322,18 @@ fn pf_scene_btn(s, x, y, n) {
         bind t = t + 1.0
     }
     bind hot = u_hot(x, y, bw, bh)
-    bind bg = 1580066.0
-    if live { bind bg = c_mix(1580066.0, 7790720.0, 0.28) }
-    if hot { bind bg = c_tint(bg, 1.25) }
-    px_rrect(x + 1.0, y + 3.0, bw, bh, 10.0, 0, 0.46)
-    g_rrect(x, y, bw, bh, 10.0, bg)
-    px_rrect_outline(x, y, bw, bh, 10.0, sel(live, 7790720.0, 5792372.0), sel(live, 0.9, 0.5))
-    bind pc = sel(live, 8975764.0, 10266292.0)
-    g_tri(x + 12.0, y + 14.0, x + 12.0, y + 30.0, x + 26.0, y + 22.0, pc)
-    g_text(x + 34.0, y + 15.0, 11.0, 7766158.0, num_str(s + 1.0))
-    g_text_fit(x + 10.0, y + 44.0, bw - 18.0, 12.0, 15528181.0, daw_perf_scene_name(s))
+    bind col = sel(live, ds_col("ctl"), ds_col("call"))
+    px_rect(x, y, bw, bh, 592654.0)
+    if live { ds_cross(x + 1.0, y + 1.0, bw - 2.0, bh - 2.0, col, 4.0, 0.4) }
+    if hot { ds_hatch(x + 1.0, y + 1.0, bw - 2.0, bh - 2.0, col, 45.0, 5.0, 0.28) }
+    px_outline(x, y, bw, bh, col, sel(live, 0.95, sel(hot, 0.9, 0.55)))
+    ds_brackets(x - 1.0, y - 1.0, bw + 2.0, bh + 2.0, 7.0, col)
+    g_tri(x + 12.0, y + 14.0, x + 12.0, y + 30.0, x + 26.0, y + 22.0, col)
+    ds_word(x + 34.0, y + 15.0, 10.0, trk_hex(s + 1.0, 2.0), col, false)
+    bind nm = str_upper(daw_perf_scene_name(s))
+    bind ts = 8.0
+    if ds_word_w(ts, nm) > bw - 16.0 { bind nm = str_slice(nm, 0.0, floor((bw - 16.0) / (ts + 1.0))) }
+    ds_word(x + 8.0, y + 46.0, ts, nm, sel(live, c_mix(col, 16777215.0, 0.35), col), false)
     if hot {
         u_tip("Click: launch scene. Double-click: rename. Right-click: more")
         if u_pressed() {
@@ -357,10 +350,11 @@ fn pf_card(t, x, y, w) {
     bind col = c_track(t)
     bind k = num_str(t)
     bind sel_t = st_get("sel_t", 0.0) == t
-    g_rrect(x, y, w, h, 10.0, sel(sel_t, 1580066.0, 1251101.0))
-    px_rrect_outline(x, y, w, h, 10.0, sel(sel_t, col, 5792372.0), sel(sel_t, 0.8, 0.35))
-    g_rrect(x + 8.0, y + 9.0, 4.0, 18.0, 2.0, col)
-    g_text_fit(x + 18.0, y + 9.0, w - 30.0, 12.0, 15528181.0, daw_track_name(t))
+    px_rect(x, y, w, h, 790034.0)
+    px_outline(x, y, w, h, col, sel(sel_t, 0.95, 0.4))
+    if sel_t { ds_brackets(x - 1.0, y - 1.0, w + 2.0, h + 2.0, 7.0, col) }
+    ds_cross(x + 7.0, y + 8.0, 5.0, 20.0, col, 2.0, 0.8)
+    g_text_fit(x + 18.0, y + 9.0, w - 30.0, 12.0, C_TEXT_STRONG, daw_track_name(t))
     if u_hot(x, y, w, 30.0) && u_pressed() { st_set("sel_t", t) }
     bind by = y + 34.0
     bind muted = daw_track_get(t, "mute") > 0.5
@@ -380,24 +374,24 @@ fn pf_card(t, x, y, w) {
     bind pq = st_get("pf_pq" + k, 0.0 - 1.0)
     bind ty = y + 60.0
     if pl >= 0.0 {
-        g_disc(x + 15.0, ty + 6.0, 3.0, 8975764.0)
-        g_text_fit(x + 24.0, ty, w - 34.0, 11.0, 7790720.0, "Playing: " + daw_perf_scene_name(pl))
+        g_disc(x + 15.0, ty + 6.0, 3.0, ds_col("ctl"))
+        g_text_fit(x + 24.0, ty, w - 34.0, 11.0, ds_col("ctl"), "Playing: " + daw_perf_scene_name(pl))
         bind pp = clampf(st_get("pf_pp" + k, 0.0), 0.0, 1.0)
-        g_rrect_a(x + 10.0, y + h - 8.0, w - 20.0, 3.0, 1.5, 5792372.0, 0.5)
-        g_rrect(x + 10.0, y + h - 8.0, max(3.0, (w - 20.0) * pp), 3.0, 1.5, 8975764.0)
+        px_outline(x + 10.0, y + h - 9.0, w - 20.0, 5.0, ds_col("ctl"), 0.5)
+        px_rect(x + 11.0, y + h - 8.0, max(2.0, (w - 22.0) * pp), 3.0, ds_col("ctl"), 0.9)
     } else if pq >= 0.0 {
-        g_disc(x + 15.0, ty + 6.0, 3.0, 15908702.0)
-        g_text_fit(x + 24.0, ty, w - 34.0, 11.0, 15908702.0, "Queued: " + daw_perf_scene_name(pq))
+        g_disc(x + 15.0, ty + 6.0, 3.0, ds_col("bind"))
+        g_text_fit(x + 24.0, ty, w - 34.0, 11.0, ds_col("bind"), "Queued: " + daw_perf_scene_name(pq))
     } else {
-        g_text(x + 14.0, ty, 11.0, 7766158.0, "Stopped")
+        g_text(x + 14.0, ty, 11.0, C_TEXT_DIM, "Stopped")
     }
 }
 
 fn pf_inspector(x, y, w, h, n) {
     g_rect(x, y, w, h, 987671.0)
-    g_rect_a(x, y, 1.0, h, 5792372.0, 0.6)
-    g_text(x + 12.0, y + 10.0, 13.0, 10266292.0, "SESSION INSPECTOR")
-    g_rect_a(x + 10.0, y + 32.0, w - 20.0, 1.0, 7108748.0, 0.38)
+    px_vline(x, y, h, ds_col("ink"), 0.7)
+    ds_word(x + 12.0, y + 10.0, 11.0, "SESSION", ds_col("mod"), true)
+    px_hline(x + 10.0, y + 32.0, w - 20.0, ds_col("ink"), 0.5)
     bind foot = 64.0
     bind vy = y + 40.0
     bind vh = h - 40.0 - foot
@@ -432,7 +426,7 @@ fn perf_view(x, y, w, h) {
     bind prevblk = st_get("blk", 0.0)
     if st_get("pf_ctx", 0.0) > 0.5 { st_set("blk", 1.0) }
     pf_refresh(n)
-    bind iw = 260.0
+    bind iw = sel(compact_w(w), 200.0, 260.0)
     bind gw = w - iw
     pf_header(x, y, gw)
     pf_inspector(x + gw, y, iw, h, n)
@@ -449,7 +443,8 @@ fn perf_view(x, y, w, h) {
     if n < 0.5 || ns < 0.5 {
         bind cx = x + gw * 0.5
         bind cy = y + 72.0 + (h - 72.0) * 0.5
-        g_text_c(cx, cy - 70.0, 16.0, 10266292.0, sel(n < 0.5, "No tracks yet", "No scenes yet"))
+        bind tt = sel(n < 0.5, "NO TRACKS YET", "NO SCENES YET")
+        ds_word(cx - ds_word_w(14.0, tt) * 0.5, cy - 74.0, 14.0, tt, ds_col("call"), false)
         g_text_c(cx, cy - 44.0, 12.0, 7766158.0, "Scenes launch clips per track. Loop them live, or capture your arrangement.")
         if pf_btn("pf_emp_auto", cx - 150.0, cy - 12.0, 300.0, 40.0, "Create scenes from arrangement", 1580066.0, false) {
             daw_undo_push()
@@ -477,9 +472,12 @@ fn perf_view(x, y, w, h) {
             bind cx = vx0 + t * cw - sx
             if cx + 128.0 > vx0 && cx < vx0 + vw {
                 bind col = c_track(t)
-                g_rrect(cx, hdr_y, 128.0, 42.0, 8.0, 1251101.0)
-                g_rrect_a(cx, hdr_y, 128.0, 42.0, 8.0, col, 0.10)
-                g_text_outlined(cx + 8.0, hdr_y + 6.0, 12.0, col, str_slice(daw_track_name(t), 0.0, 16.0))
+                px_rect(cx, hdr_y, 128.0, 42.0, 790034.0)
+                px_outline(cx, hdr_y, 128.0, 42.0, col, 0.7)
+                ds_brackets(cx - 1.0, hdr_y - 1.0, 130.0, 44.0, 6.0, col)
+                bind kn = daw_track_kind(t)
+                if ki_known(kn) { ki_icon(kn, cx + 14.0, hdr_y + 13.0, 15.0) }
+                g_text_fit(cx + 28.0, hdr_y + 6.0, 94.0, 12.0, C_TEXT_STRONG, daw_track_name(t))
                 bind lv = max(daw_track_get(t, "meter_l"), daw_track_get(t, "meter_r"))
                 u_meter_h(cx + 8.0, hdr_y + 28.0, 112.0, 5.0, m_level(lv))
                 if u_hot(cx, hdr_y, 128.0, 42.0) && u_pressed() { st_set("sel_t", t) }
@@ -487,7 +485,7 @@ fn perf_view(x, y, w, h) {
             bind t = t + 1.0
         }
         u_unclip()
-        g_text(gx0 + 4.0, hdr_y + 14.0, 11.0, 7766158.0, "Scene")
+        ds_word(gx0 + 4.0, hdr_y + 14.0, 9.0, "SCENE", ds_col("ink"), false)
         # scene launch column
         u_clip(gx0, rows_y, 90.0, vh)
         bind s = 0.0
@@ -527,7 +525,7 @@ fn perf_view(x, y, w, h) {
             bind t = t + 1.0
         }
         u_unclip()
-        g_text_c(gx0 + 43.0, foot_y + 10.0, 11.0, 7766158.0, "Session")
+        ds_word(gx0 + 8.0, foot_y + 12.0, 8.0, "SESSION", ds_col("ink"), false)
         st_set("pf_sx", sx)
         # vertical scrollbar
         st_set("pf_sy", u_scroll_y("pf_vsb", vx0, rows_y, vw + 2.0, vh, content_h, sy))

@@ -17,6 +17,7 @@ fn modal_text(title, kind, initial) {
     modal_open("text")
     st_set("text_val", initial)
     text_set(initial)
+    st_set("text_owner", "text_modal")
     st_set("focus", "text_modal")
 }
 
@@ -55,19 +56,38 @@ fn u_textfield(id, x, y, w, h, value) {
     if hot && u_pressed() && !focused {
         st_set("focus", id)
         text_set(value)
+        st_set("text_owner", id)
         bind focused = true
+    }
+    # one text buffer serves every field: a field that gets the focus in code (a search box focused when its window opens) loads
+    # its own text first, so it never shows what was typed somewhere else
+    if focused && st_get("text_owner", "") != id {
+        text_set(value)
+        st_set("text_owner", id)
     }
     bind v = value
     if focused { bind v = text_poll() }
     g_rrect(x, y, w, h, 3.0, C_BG_DEEP)
     g_rframe(x, y, w, h, 3.0, sel(focused, C_BLUE, C_LINE))
     bind shown = v
+    # a password field (its id ends in _pw) shows dots
+    if str_ends_with(id, "_pw") { bind shown = u_dots(str_len(v)) }
     g_text_fit(x + 6.0, y + (h - 12.0) * 0.5 - 1.0, w - 12.0, 12.0, C_TEXT_STRONG, shown)
     if focused {
         bind cx = x + 6.0 + g_text_w(12.0, shown)
         if floor(st_get("now", 0.0) * 2.0) % 2.0 < 0.5 { g_rect(min(cx, x + w - 6.0), y + 4.0, 1.0, h - 8.0, C_TEXT_STRONG) }
     }
     return v
+}
+
+fn u_dots(n) {
+    bind out = ""
+    bind i = 0.0
+    while i < n {
+        bind out = out + "*"
+        bind i = i + 1.0
+    }
+    return out
 }
 
 fn modal_overlay() {
@@ -83,12 +103,29 @@ fn modal_overlay() {
     else if m == "fxpicker" { modal_fxpicker() }
     else if m == "fxview" { modal_fxview() }
     else if m == "about" { modal_about() }
+    else if m == "register" { modal_register() }
+    else if m == "cloud" { modal_cloud() }
     else if m == "help" { modal_help() }
     else if m == "shortcuts" { modal_shortcuts() }
     else if m == "render" { modal_render() }
     else if m == "metadata" { modal_metadata() }
     else if m == "confirm" { modal_confirm() }
     else if m == "sfpick" { modal_sfpick() }
+    else if m == "artic" { modal_artic() }
+    else if m == "lyricfit" { modal_lyricfit() }
+    else if m == "keymatch" { modal_keymatch() }
+    else if m == "duck" { modal_duck() }
+    else if m == "karaoke" { modal_karaoke() }
+    else if m == "stt" { modal_stt() }
+    else if m == "sheet" { modal_sheet() }
+    else if m == "trkpdf" { modal_trkpdf() }
+    else if m == "rvc" { modal_rvc() }
+    else if m == "aisong" { modal_aisong() }
+    else if m == "vocalgen" { modal_vocalgen() }
+    else if m == "glue" { modal_glue() }
+    else if m == "scripts" { modal_scripts() }
+    else if m == "presets" { modal_presets() }
+    else if m == "mix" { modal_mix() }
     if key_pressed("escape") { modal_close() }
 }
 
@@ -202,7 +239,9 @@ fn modal_about() {
         bind i = i + 1.0
     }
     g_text_c(x + 210.0, y + 158.0, 11.0, C_TEXT_DIM, "audio engine: ling-daw    ui: ling-ui    language: ling")
-    if u_button("ab_ok", x + 165.0, y + 190.0, 90.0, 26.0, "Close", 0.0) { modal_close() }
+    g_text_c(x + 210.0, y + 174.0, 11.0, sel(reg_on(), C_GREEN, C_TEXT_DIM), reg_label())
+    if u_button("ab_reg", x + 70.0, y + 200.0, 130.0, 26.0, sel(reg_on(), "Registration", "Register..."), 0.0) { reg_open() }
+    if u_button("ab_ok", x + 220.0, y + 200.0, 90.0, 26.0, "Close", 0.0) { modal_close() }
 }
 
 fn modal_help() {
@@ -379,6 +418,12 @@ fn modal_settings() {
             st_set("startup_sound", 1.0 - st_get("startup_sound", 1.0))
             settings_save()
         }
+        # text size (also the A- / A+ buttons at the top right, Ctrl+Shift+= / Ctrl+Shift+-, Ctrl+0)
+        g_text(x + 20.0, ry + 96.0, 12.0, C_TEXT_DIM, "Text size")
+        bind ts = u_hslider("set_txt", x + 120.0, ry + 92.0, 300.0, 18.0, text_k(), 0.7, 1.6, C_SEL)
+        if u_has(ts) && abs(ts - text_k()) > 0.024 { text_size_set(ts) }
+        g_text(x + 432.0, ry + 96.0, 12.0, C_TEXT, num_str(round(text_k() * 100.0)) + " %")
+        if u_button("set_txt0", x + 490.0, ry + 92.0, 90.0, 22.0, "100 %", 0.0) { text_size_set(1.0) }
     }
     if tab == 1.0 {
         g_text(x + 20.0, by, 12.0, C_TEXT_DIM, "Output device")
@@ -575,116 +620,238 @@ fn modal_sfpick() {
     if u_button("sf_done", x + 220.0, y + 366.0, 100.0, 26.0, "Done", 0.0) { modal_close() }
 }
 
-# ── plugin (instrument / track) picker ───────────────────────────────────────
+# ── plugin (instrument / track) picker, in the Ling Design System ───────────────────────────────────────
+# native plugins as cards (icon, name, what it is), then every patch in instruments/ as a compact row tinted by its family.
+
+fn pk_natives() {
+    return [
+        "Ling Synth X|synth|Subtractive + additive + FM",
+        "Ling Voice|voice|A singer: vowels, lyrics, vibrato",
+        "Ling Pluck|pluck|Strings: guitar, harp, koto, shamisen, sitar...",
+        "Script Synth|script|Your own instrument, written in LingDSP (Scripts)",
+        "Ling Growl|growl|Riddim growls and formant basses",
+        "Ling Membrane|drums|Physical-modelling drums",
+        "Ling Prism|prism|Polyphonic analog synth",
+        "Sampler|sampler|Your samples, tuning and loops",
+        "SoundFont|sf2|Play a .sf2 / .sf3 file",
+        "Audio Track|audio|Record or drop in audio clips"
+    ]
+}
+
+fn pk_family(pth) {
+    if str_find(pth, "Growl") >= 0.0 { return "growl" }
+    if str_find(pth, "Voice") >= 0.0 { return "voice" }
+    if str_find(pth, "Prism") >= 0.0 { return "prism" }
+    if str_find(pth, "GM") >= 0.0 { return "sf2" }
+    return "synth"
+}
+
+# make a new track of this plugin kind (a SoundFont asks for its file first)
+fn pk_add(kind, patch) {
+    if kind == "script" {
+        modal_close()
+        scr_open()
+        return 0.0
+    }
+    if kind == "sf2" {
+        bind sp = dlg_open("Choose a SoundFont", "sf2,sf3", "assets/soundfonts")
+        if sp == "" { return 0.0 }
+        daw_undo_push()
+        bind nt = daw_track_add("sf2", sp)
+        if nt >= 0.0 {
+            st_set("sel_t", nt)
+            modal_close()
+            sf_open(nt)
+        } else { st_set("status", daw_status()) }
+        return 0.0
+    }
+    daw_undo_push()
+    if patch != "" {
+        bind nt = daw_track_add(patch_kind(read_file(patch)), patch)
+        st_set("sel_t", nt)
+    } else {
+        bind nt = daw_track_add(kind, "")
+        st_set("sel_t", nt)
+    }
+    modal_close()
+}
+
+fn pk_scan() {
+    st_lclear("patches")
+    bind dirs = ["instruments", fs_join("instruments", "Growl"), fs_join("instruments", "Voice"), fs_join("instruments", "Prism"), fs_join("instruments", "Electronic GM"), fs_join("instruments", "GM"), fs_join("instruments", "User")]
+    bind di = 0.0
+    while di < len(dirs) {
+        bind dn = list_get(dirs, di)
+        bind items = fs_list(dn)
+        bind n = len(items) / 3.0
+        bind i = 0.0
+        while i < n {
+            bind nm = list_get(items, i * 3.0)
+            if list_get(items, i * 3.0 + 1.0) < 0.5 && ext_of(nm) == "ling" { st_lpush("patches", fs_join(dn, nm)) }
+            bind i = i + 1.0
+        }
+        bind di = di + 1.0
+    }
+    st_set("picker_scan", 1.0)
+}
+
+# does a patch pass the folder filter and the search?
+fn pk_patch_ok(pth, fi, ql) {
+    if fi == 1.0 { return false }
+    if fi == 2.0 && pk_family(pth) != "growl" { return false }
+    if fi == 3.0 && pk_family(pth) != "voice" { return false }
+    if fi == 4.0 && pk_family(pth) != "prism" { return false }
+    if fi == 5.0 && pk_family(pth) != "sf2" { return false }
+    if ql != "" && str_find(str_lower(path_base(pth)), ql) < 0.0 { return false }
+    return true
+}
+
 fn modal_picker() {
-    win_begin("Plugin Picker", 460.0, 420.0)
+    bind ww = 788.0
+    bind wh = 600.0
+    win_begin("Plugin Picker", ww, wh)
     bind x = st_get("wx", 0.0)
     bind y = st_get("wy", 0.0)
-    g_text(x + 14.0, y + 12.0, 12.0, C_TEXT_DIM, "Search")
-    bind q = u_textfield("pick_q", x + 64.0, y + 6.0, 260.0, 24.0, st_get("pick_q", ""))
+    if st_get("picker_scan", 0.0) < 0.5 { pk_scan() }
+    ds_word(x + 16.0, y + 2.0, 11.0, "ADD A PLUGIN", ds_col("mod"), true)
+    g_text(x + 210.0, y + 4.0, 12.0, C_TEXT_DIM, "pick one: it becomes a new track")
+    # search + refresh
+    px_outline(x + 16.0, y + 30.0, 330.0, 26.0, ds_col("ink"), 0.6)
+    bind q = u_textfield("pick_q", x + 18.0, y + 32.0, 326.0, 22.0, st_get("pick_q", ""))
     st_set("pick_q", q)
     if st_get("focus", "") == "" { st_set("focus", "pick_q") }
-    if u_button("pick_refresh", x + 334.0, y + 6.0, 90.0, 24.0, "Refresh", 0.0) { st_set("picker_scan", 0.0) }
-    bind ql = str_lower(q)
-    # rebuild patch list
-    if st_get("picker_scan", 0.0) < 0.5 {
-        st_lclear("patches")
-        bind dirs = ["instruments", fs_join("instruments", "Growl"), fs_join("instruments", "Voice"), fs_join("instruments", "Prism"), fs_join("instruments", "Electronic GM"), fs_join("instruments", "GM")]
-        bind di = 0.0
-        while di < len(dirs) {
-            bind dn = list_get(dirs, di)
-            bind items = fs_list(dn)
-            bind n = len(items) / 3.0
-            bind i = 0.0
-            while i < n {
-                bind nm = list_get(items, i * 3.0)
-                if list_get(items, i * 3.0 + 1.0) < 0.5 && ext_of(nm) == "ling" { st_lpush("patches", fs_join(dn, nm)) }
-                bind i = i + 1.0
-            }
-            bind di = di + 1.0
-        }
-        st_set("picker_scan", 1.0)
+    if u_button("pick_refresh", x + 354.0, y + 30.0, 80.0, 26.0, "Rescan", 0.0) { st_set("picker_scan", 0.0) }
+    bind fl = ds_selector("pk_filter", x + 448.0, y + 36.0, 9.0, ["ALL", "NATIVE", "GROWL", "VOICE", "PRISM", "GM"], st_get("pk_fi", 0.0), ds_col("lit"), "Show")
+    if fl >= 0.0 {
+        st_set("pk_fi", fl)
+        st_set("pk_scroll", 0.0)
     }
-    # scrollable list
-    bind ly0 = y + 40.0
-    bind lvh = 302.0
-    bind np0 = st_llen("patches")
-    bind ltotal = 120.0 + np0 * 24.0
-    bind loff = u_scroll_y("pk_sb", x + 8.0, ly0, 446.0, lvh, ltotal, st_get("pk_scroll", 0.0))
-    st_set("pk_scroll", loff)
-    u_clip(x + 8.0, ly0, 446.0, lvh)
-    bind ry = ly0 + 4.0 - loff
-    g_text(x + 14.0, ry, 11.0, C_ORANGE, "NATIVE")
-    bind ry = ry + 18.0
-    bind natives = ["Ling Synth X (subtractive + additive + FM)|synth", "Ling Membrane (physical-modeling drums)|drums", "Ling Prism (polyphonic analog synth)|prism", "Audio Track|audio", "SoundFont instrument (.sf2 file)...|sf2"]
+    bind fi = st_get("pk_fi", 0.0)
+    bind ql = str_lower(q)
+    # what is shown
+    bind nat = pk_natives()
+    bind nvis = 0.0
     bind i = 0.0
-    while i < len(natives) {
-        bind it = str_split(list_get(natives, i), "|")
-        bind label = list_get(it, 0)
-        if ql == "" || str_find(str_lower(label), ql) >= 0.0 {
-            if u_tab("pk_n" + num_str(i), x + 14.0, ry, 430.0, 22.0, label, false, 0.0) {
-                if list_get(it, 1) == "sf2" {
-                    bind sp = dlg_open("Choose a SoundFont", "sf2,sf3", "assets/soundfonts")
-                    if sp != "" {
-                        daw_undo_push()
-                        bind nt = daw_track_add("sf2", sp)
-                        if nt >= 0.0 {
-                            st_set("sel_t", nt)
-                            modal_close()
-                            sf_open(nt)
-                        } else { st_set("status", daw_status()) }
-                    }
-                } else {
-                    daw_undo_push()
-                    bind nt = daw_track_add(list_get(it, 1), "")
-                    st_set("sel_t", nt)
-                    modal_close()
-                }
-            }
-            bind ry = ry + 24.0
-        }
+    while i < len(nat) {
+        bind it = str_split(list_get(nat, i), "|")
+        if (fi == 0.0 || fi == 1.0) && (ql == "" || str_find(str_lower(list_get(it, 0) + " " + list_get(it, 2)), ql) >= 0.0) { bind nvis = nvis + 1.0 }
         bind i = i + 1.0
     }
-    bind ry = ry + 8.0
-    g_text(x + 14.0, ry, 11.0, C_GREEN, "PATCHES  (instruments/*.ling)")
-    bind ry = ry + 18.0
     bind np = st_llen("patches")
+    bind pvis = 0.0
     bind i = 0.0
     while i < np {
-        bind pth = st_lget("patches", i)
-        bind label = path_base(pth)
-        if ql == "" || str_find(str_lower(label), ql) >= 0.0 {
-            if u_tab("pk_p" + num_str(i), x + 14.0, ry, 430.0, 22.0, label, false, 0.0) {
-                daw_undo_push()
-                bind kind = patch_kind(read_file(pth))
-                bind nt = daw_track_add(kind, pth)
-                st_set("sel_t", nt)
-                modal_close()
-            }
-            bind ry = ry + 24.0
-        }
+        if pk_patch_ok(st_lget("patches", i), fi, ql) { bind pvis = pvis + 1.0 }
         bind i = i + 1.0
     }
-    if np < 0.5 { g_text(x + 14.0, ry, 12.0, C_TEXT_DIM, "(no patches found)") }
+    bind cols = 3.0
+    bind cw = 242.0
+    bind ch = 64.0
+    bind pcols = 2.0
+    bind pw = 366.0
+    bind ly0 = y + 68.0
+    bind lvh = wh - 68.0 - 78.0
+    bind total = 20.0 + ceil(nvis / cols) * (ch + 10.0) + 34.0 + ceil(pvis / pcols) * 26.0 + 30.0
+    bind loff = u_scroll_y("pk_sb", x + 8.0, ly0, ww - 28.0, lvh, total, st_get("pk_scroll", 0.0))
+    st_set("pk_scroll", loff)
+    u_clip(x + 8.0, ly0, ww - 28.0, lvh)
+    bind ry = ly0 + 4.0 - loff
+    # ── native plugins: cards
+    if nvis > 0.5 {
+        ds_word(x + 16.0, ry, 9.0, "NATIVE", ds_col("asm"), false)
+        px_hline(x + 16.0 + ds_word_w(9.0, "NATIVE") + 8.0, ry + 4.0, ww - 80.0 - ds_word_w(9.0, "NATIVE"), ds_col("ink"))
+        bind ry = ry + 20.0
+        bind k = 0.0
+        bind i = 0.0
+        while i < len(nat) {
+            bind it = str_split(list_get(nat, i), "|")
+            if (fi == 0.0 || fi == 1.0) && (ql == "" || str_find(str_lower(list_get(it, 0) + " " + list_get(it, 2)), ql) >= 0.0) {
+                bind kind = list_get(it, 1)
+                bind col = ki_col(kind)
+                bind cx = x + 16.0 + (k % cols) * (cw + 10.0)
+                bind cy = ry + floor(k / cols) * (ch + 10.0)
+                bind hot = u_hot(cx, cy, cw, ch) && st_get("blk", 0.0) < 0.5
+                px_rect(cx, cy, cw, ch, c_mix(C_BG_PANEL, col, sel(hot, 0.10, 0.03)))
+                if hot { ds_cross(cx + 1.0, cy + 1.0, cw - 2.0, ch - 2.0, col, 4.0, 0.16) }
+                px_outline(cx, cy, cw, ch, sel(hot, col, c_mix(C_BG_PANEL, col, 0.55)), 0.8)
+                ds_brackets(cx, cy, cw, ch, sel(hot, 12.0, 6.0), col)
+                ki_icon(kind, cx + 34.0, cy + ch * 0.5, 38.0)
+                g_text(cx + 64.0, cy + 12.0, 14.0, C_TEXT_STRONG, list_get(it, 0))
+                g_text_fit(cx + 64.0, cy + 36.0, cw - 74.0, 10.0, C_TEXT_DIM, list_get(it, 2))
+                if hot { u_tip("Add " + list_get(it, 0) + " as a new track") }
+                if hot && u_pressed() { pk_add(kind, "") }
+                bind k = k + 1.0
+            }
+            bind i = i + 1.0
+        }
+        bind ry = ry + ceil(nvis / cols) * (ch + 10.0) + 14.0
+    }
+    # ── patches: rows tinted by family
+    if fi != 1.0 {
+        ds_word(x + 16.0, ry, 9.0, "PATCHES", ds_col("bind"), false)
+        g_text(x + 16.0 + ds_word_w(9.0, "PATCHES") + 10.0, ry - 1.0, 11.0, C_TEXT_DIM, num_str(pvis) + " of " + num_str(np) + "  (instruments/*.ling)")
+        bind ry = ry + 22.0
+        bind k = 0.0
+        bind i = 0.0
+        while i < np {
+            bind pth = st_lget("patches", i)
+            if pk_patch_ok(pth, fi, ql) {
+                bind fam = pk_family(pth)
+                bind col = ki_col(fam)
+                bind rx = x + 16.0 + (k % pcols) * (pw + 10.0)
+                bind rowy = ry + floor(k / pcols) * 26.0
+                bind hot = u_hot(rx, rowy, pw, 24.0) && st_get("blk", 0.0) < 0.5
+                px_rect(rx, rowy, pw, 24.0, c_mix(C_BG_PANEL, col, sel(hot, 0.14, 0.0)))
+                if hot { ds_hatch(rx + 1.0, rowy + 1.0, pw - 2.0, 22.0, col, 45.0, 4.0, 0.18) }
+                px_outline(rx, rowy, pw, 24.0, sel(hot, col, c_mix(C_BG_PANEL, col, 0.35)), 0.6)
+                px_rect(rx, rowy, 4.0, 24.0, col)
+                g_text_fit(rx + 12.0, rowy + 6.0, pw - 20.0, 12.0, sel(hot, C_TEXT_STRONG, C_TEXT), str_slice(path_base(pth), 0.0, max(0.0, str_len(path_base(pth)) - 5.0)))
+                if hot { u_tip(pth) }
+                if hot && u_pressed() { pk_add("", pth) }
+                bind k = k + 1.0
+            }
+            bind i = i + 1.0
+        }
+        if pvis < 0.5 { g_text(x + 16.0, ry, 12.0, C_TEXT_DIM, "(no patches match)") }
+    }
     u_unclip()
-    if u_button("pk_cancel", x + 350.0, y + 350.0, 90.0, 26.0, "Cancel", 0.0) { modal_close() }
+    if u_button("pk_cancel", x + ww * 0.5 - 50.0, y + wh - 70.0, 100.0, 28.0, "Cancel", 0.0) { modal_close() }
 }
 
 fn modal_fxpicker() {
-    win_begin("Add Effect", 320.0, 290.0)
+    bind types = daw_fx_types()
+    bind n = len(types)
+    bind cols = 2.0
+    bind rows = ceil(n / cols)
+    bind cw = 262.0
+    bind ch = 58.0
+    win_begin("Add Effect", 32.0 + cols * cw + (cols - 1.0) * 10.0, 78.0 + rows * (ch + 10.0))
     bind x = st_get("wx", 0.0)
     bind y = st_get("wy", 0.0)
-    bind types = daw_fx_types()
+    bind tgt = st_get("fx_target", 0.0)
+    g_text(x + 16.0, y + 4.0, 12.0, C_TEXT_DIM, "Add to " + sel(tgt < 0.0, "the master", daw_track_name(tgt)) + ": pick an effect")
     bind i = 0.0
-    while i < len(types) {
-        if u_tab("fxp" + num_str(i), x + 16.0, y + 8.0 + i * 30.0, 286.0, 26.0, list_get(types, i), false, c_pal(i)) {
+    while i < n {
+        bind nm = list_get(types, i)
+        bind col = ki_col(nm)
+        bind cx = x + 16.0 + (i % cols) * (cw + 10.0)
+        bind cy = y + 28.0 + floor(i / cols) * (ch + 10.0)
+        bind hot = u_hot(cx, cy, cw, ch) && st_get("blk", 0.0) < 0.5
+        g_rrect(cx, cy, cw, ch, 6.0, c_mix(C_BG_PANEL, col, sel(hot, 0.24, 0.09)))
+        g_rframe(cx, cy, cw, ch, 6.0, c_mix(C_BG_PANEL, col, sel(hot, 0.95, 0.4)))
+        g_rect(cx + 1.0, cy + 9.0, 3.0, ch - 18.0, col)
+        ki_icon(nm, cx + 38.0, cy + ch * 0.5, 40.0)
+        g_text(cx + 68.0, cy + 11.0, 14.0, C_TEXT_STRONG, nm)
+        g_text_fit(cx + 68.0, cy + 33.0, cw - 78.0, 10.0, C_TEXT_DIM, ki_blurb(nm))
+        if hot && u_pressed() {
             daw_undo_push()
-            daw_fx_add(st_get("fx_target", 0.0), list_get(types, i))
+            daw_fx_add(tgt, nm)
             modal_close()
+            return 0.0
         }
         bind i = i + 1.0
     }
-    if u_button("fxp_cancel", x + 110.0, y + 168.0, 100.0, 26.0, "Cancel", 0.0) { modal_close() }
+    if u_button("fxp_cancel", x + (32.0 + cols * cw + (cols - 1.0) * 10.0) * 0.5 - 50.0, y + 36.0 + rows * (ch + 10.0), 100.0, 26.0, "Cancel", 0.0) { modal_close() }
 }
 
 # rotary knob, vertical drag. returns new value or -999
@@ -776,7 +943,12 @@ fn modal_render() {
     bind tl = st_get("rnd_tail", 2.0)
     bind nv = u_dragval("rnd_tail", x + 110.0, y + 108.0, 70.0, 22.0, tl, 0.0, 30.0, 0.05, fmt1(tl))
     if u_has(nv) { st_set("rnd_tail", nv) }
-    if u_check("rnd_stems_c", x + 200.0, y + 144.0, "One file per track (stems)", st_get("rnd_stems", 0.0) > 0.5) { st_set("rnd_stems", 1.0 - st_get("rnd_stems", 0.0)) }
+    if u_check("rnd_stems_c", x + 170.0, y + 144.0, "Stems (file per track)", st_get("rnd_stems", 0.0) > 0.5 || st_get("rnd_bundle", 0.0) > 0.5) {
+        st_set("rnd_stems", 1.0 - st_get("rnd_stems", 0.0))
+        st_set("rnd_bundle", 0.0)
+    }
+    if u_check("rnd_bundle_c", x + 340.0, y + 144.0, "Bundle for other DAWs", st_get("rnd_bundle", 0.0) > 0.5) { st_set("rnd_bundle", 1.0 - st_get("rnd_bundle", 0.0)) }
+    if u_hot(x + 340.0, y + 144.0, 140.0, 20.0) { u_tip("Stems plus MIDI, instrument patches and soundfonts, parameters (params.json) and a .dawproject file, in one folder: for FL Studio, Ableton, Bitwig, Studio One...") }
     g_text(x + 16.0, y + 146.0, 12.0, C_TEXT_DIM, "Output file")
     bind fp = st_get("rnd_path", "")
     bind fp2 = u_textfield("rnd_path_f", x + 16.0, y + 164.0, 360.0, 24.0, fp)
@@ -829,7 +1001,7 @@ fn modal_render() {
             bind bits = list_get([16.0, 24.0, 32.0, 16.0, 24.0, 16.0], fi)
             bind fmtname = sel(fi < 2.5, "wav", sel(fi < 4.5, "flac", "ogg"))
             st_set("rnd_msg", "")
-            if daw_render_start(fp, st_get("rnd_s", 0.0), st_get("rnd_e", 0.0), st_get("rnd_tail", 2.0), bits, fmtname, st_get("rnd_qual", 0.6), st_get("rnd_stems", 0.0)) < 0.5 { st_set("rnd_msg", "A render is already running.") }
+            if daw_render_start(fp, st_get("rnd_s", 0.0), st_get("rnd_e", 0.0), st_get("rnd_tail", 2.0), bits, fmtname, st_get("rnd_qual", 0.6), st_get("rnd_stems", 0.0), st_get("rnd_bundle", 0.0)) < 0.5 { st_set("rnd_msg", "A render is already running.") }
         }
     }
 }
@@ -878,4 +1050,144 @@ fn render_follow_format() {
         bind i = i + 1.0
     }
     if last > 0.5 { st_set("rnd_path", str_slice(fp, 0.0, last) + "." + ext) }
+}
+
+# ── articulate: automate all / random / one track's parameters ───────────────────────────────────────
+fn modal_artic() {
+    win_begin("Automate parameters", 560.0, 392.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    bind t = st_get("ar_t", 0.0)
+    bind running = st_get("ar_state", 0.0) > 0.5
+    g_text(x + 16.0, y + 6.0, 12.0, C_TEXT_DIM, "Describe the movement (optional): tense build into a drop, slow ambient drift, glitchy and wild ...")
+    bind pv = u_textfield("ar_prompt_f", x + 16.0, y + 26.0, 528.0, 26.0, st_get("ar_prompt", ""))
+    st_set("ar_prompt", pv)
+    g_text(x + 16.0, y + 68.0, 12.0, C_TEXT_DIM, "Amount")
+    bind av = u_hslider("ar_amt_s", x + 80.0, y + 64.0, 200.0, 20.0, st_get("ar_amt", 0.5), 0.0, 1.0, C_GREEN)
+    if u_has(av) { st_set("ar_amt", av) }
+    g_text(x + 290.0, y + 68.0, 11.0, C_TEXT_DIM, sel(st_get("ar_amt", 0.5) < 0.25, "subtle", sel(st_get("ar_amt", 0.5) < 0.65, "musical", "wild")))
+    g_text(x + 350.0, y + 68.0, 12.0, C_TEXT_DIM, "Random count")
+    bind cv = u_dragval("ar_count_d", x + 450.0, y + 64.0, 60.0, 22.0, st_get("ar_count", 8.0), 1.0, 64.0, 0.2, num_str(round(st_get("ar_count", 8.0))))
+    if u_has(cv) { st_set("ar_count", round(cv)) }
+    if ai_enabled() {
+        if u_check("ar_model_c", x + 16.0, y + 98.0, "Ask Qwen to choose the patterns (otherwise the built-in chooser does)", st_get("ar_model", 1.0) > 0.5) { st_set("ar_model", 1.0 - st_get("ar_model", 1.0)) }
+    } else {
+        g_text(x + 16.0, y + 100.0, 11.0, C_TEXT_DIM, "This build has no language model: the built-in chooser reads your words and picks the patterns")
+    }
+    bind tn = daw_track_name(t)
+    if !running {
+        if u_button("ar_single", x + 16.0, y + 134.0, 170.0, 34.0, "This track: " + tn, C_SEL) { artic_start("single", t) }
+        if u_button("ar_random", x + 196.0, y + 134.0, 170.0, 34.0, "Random parameters", 0.0) { artic_start("random", t) }
+        if u_button("ar_all", x + 376.0, y + 134.0, 168.0, 34.0, "All parameters", 0.0) { artic_start("all", t) }
+        g_text(x + 16.0, y + 176.0, 11.0, C_TEXT_DIM, "This track: every parameter and effect of the selected track gets an articulation.")
+        g_text(x + 16.0, y + 194.0, 11.0, C_TEXT_DIM, "Random: the Random count parameters, picked across all melodic tracks.")
+        g_text(x + 16.0, y + 212.0, 11.0, C_TEXT_DIM, "All: every parameter of every melodic track (drum kits are left out).")
+        g_text(x + 16.0, y + 238.0, 11.0, C_TEXT, "Patterns: wobble, pump, stutter, sweep, riser, build, fade, swell, pluck, open, gate, steps, random, breathe, drift.")
+        g_text(x + 16.0, y + 256.0, 11.0, C_TEXT_DIM, "They lock to the bars and to each track's notes, over the loop if one is set, else the clips of the track.")
+        g_text(x + 16.0, y + 274.0, 11.0, C_TEXT_DIM, "Switches, levels and sequencer steps are never touched, and lanes you drew yourself are left alone. Ctrl+Z undoes it all.")
+        if st_get("ar_msg", "") != "" { g_text_fit(x + 16.0, y + 308.0, 528.0, 12.0, C_RED, st_get("ar_msg", "")) }
+        if u_button("ar_close", x + 244.0, y + 330.0, 80.0, 28.0, "Close", 0.0) { modal_close() }
+    } else {
+        bind n = max(st_get("ar_n", 1.0), 1.0)
+        bind pg = st_get("ar_i", 0.0) / n
+        g_text(x + 16.0, y + 190.0, 12.0, C_TEXT, st_get("ar_status", ""))
+        g_rrect(x + 16.0, y + 214.0, 528.0, 14.0, 5.0, C_BG_DEEP)
+        g_rrect(x + 16.0, y + 214.0, max(6.0, 528.0 * pg), 14.0, 5.0, C_GREEN)
+        if u_button("ar_stop", x + 224.0, y + 250.0, 120.0, 28.0, "Stop here", 0.0) { artic_finish(true) }
+    }
+}
+
+# ── multi-line text box: word wrap, a scrollbar, Enter for a new line, Ctrl+V pastes ─────────────────────────────────────────
+# returns the text (with real newlines); the caller keeps it. Paste / Clear buttons: u_textarea_tools.
+fn u_textarea(id, x, y, w, h, value) {
+    bind focused = st_get("focus", "") == id
+    bind hot = u_hot(x, y, w - 12.0, h)
+    if focused && u_pressed() && !u_hot(x, y, w, h) && st_get("blk", 0.0) < 0.5 {
+        st_set("focus", "")
+        bind focused = false
+    }
+    if hot && u_pressed() && !focused {
+        st_set("focus", id)
+        text_set(value)
+        st_set("text_owner", id)
+        bind focused = true
+    }
+    if focused && st_get("text_owner", "") != id {
+        text_set(value)
+        st_set("text_owner", id)
+    }
+    bind v = value
+    if focused {
+        if key_pressed("enter") { text_set(text_get() + "\n") }
+        if (key_down("lctrl") || key_down("rctrl")) && key_pressed("v") { text_set(text_get() + str_replace(daw_clipboard_get(), "\r", "")) }
+        bind v = text_poll()
+    }
+    g_rrect(x, y, w, h, 3.0, C_BG_DEEP)
+    g_rframe(x, y, w, h, 3.0, sel(focused, C_BLUE, C_LINE))
+    # wrapped lines
+    bind lines = []
+    bind src = str_split(v, "\n")
+    bind maxw = w - 26.0
+    bind i = 0.0
+    while i < len(src) {
+        bind words = str_split(list_get(src, i), " ")
+        bind cur = ""
+        bind k = 0.0
+        while k < len(words) {
+            bind cand = sel(cur == "", list_get(words, k), cur + " " + list_get(words, k))
+            if g_text_w(12.0, cand) > maxw && cur != "" {
+                bind lines = list_push(lines, cur)
+                bind cur = list_get(words, k)
+            } else { bind cur = cand }
+            bind k = k + 1.0
+        }
+        bind lines = list_push(lines, cur)
+        bind i = i + 1.0
+    }
+    bind lh = 16.0
+    bind content = len(lines) * lh + 10.0
+    bind okey = id + "_off"
+    bind off = st_get(okey, 0.0)
+    # typing keeps the end in view
+    if focused && st_get(id + "_len", 0.0) != str_len(v) { bind off = max(0.0, content - h) }
+    st_set(id + "_len", str_len(v))
+    bind off = u_scroll_y(id + "_sb", x, y, w, h, content, off)
+    st_set(okey, off)
+    u_clip(x + 2.0, y + 2.0, w - 14.0, h - 4.0)
+    bind j = 0.0
+    while j < len(lines) {
+        bind ly = y + 5.0 + j * lh - off
+        if ly > y - lh && ly < y + h { g_text(x + 7.0, ly, 12.0, C_TEXT_STRONG, list_get(lines, j)) }
+        bind j = j + 1.0
+    }
+    if focused && floor(st_get("now", 0.0) * 2.0) % 2.0 < 0.5 {
+        bind last = sel(len(lines) > 0.5, list_get(lines, len(lines) - 1.0), "")
+        bind cy = y + 5.0 + (len(lines) - 1.0) * lh - off
+        g_rect(x + 7.0 + g_text_w(12.0, last), cy, 1.0, 13.0, C_TEXT_STRONG)
+    }
+    u_unclip()
+    if v == "" && !focused { g_text(x + 7.0, y + 5.0, 12.0, C_TEXT_DIM, "Click to type, or Paste") }
+    return v
+}
+
+# Paste / Clear / Load buttons for a text box whose text lives in state key `key`; returns the new text (or the old one)
+fn u_textarea_tools(id, key, x, y) {
+    bind v = st_get(key, "")
+    if u_button(id + "_paste", x, y, 70.0, 22.0, "Paste", 0.0) {
+        bind v = v + sel(v == "" || str_ends_with(v, "\n"), "", "\n") + str_replace(daw_clipboard_get(), "\r", "")
+        if st_get("focus", "") == id { text_set(v) }
+    }
+    if u_button(id + "_load", x + 76.0, y, 70.0, 22.0, "Load...", 0.0) {
+        bind p = dlg_open("Lyrics (text)", "txt,lrc", "")
+        if p != "" {
+            bind v = str_replace(read_file(p), "\r", "")
+            if st_get("focus", "") == id { text_set(v) }
+        }
+    }
+    if u_button(id + "_clear", x + 152.0, y, 70.0, 22.0, "Clear", 0.0) {
+        bind v = ""
+        if st_get("focus", "") == id { text_set("") }
+    }
+    st_set(key, v)
+    return v
 }

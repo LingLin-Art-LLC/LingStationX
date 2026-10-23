@@ -1,0 +1,380 @@
+# ━━━ sampler.ling — the Sampler panel (Parameters tab): zones, tuning, loops, envelope; drawn in the Ling design system ━━━
+# A zone is one audio file on a range of keys with a root note, fine tuning, volume, pan, loop and trim. The list on the left picks the zone,
+# the waveform shows it with draggable trim and loop markers, the key map shows where every zone sits. State keys: smp_*.
+
+fn smp_zone_fields() { return 20.0 }
+
+fn smp_col(i) { return c_pal(i) }
+
+fn smp_add(t) {
+    bind p = dlg_open("Add a sample", "wav,flac,ogg,mp3,wv,aif,aiff", st_get("smp_dir", ""))
+    if p == "" { return 0.0 }
+    st_set("smp_dir", fs_parent(p))
+    daw_undo_push()
+    bind r = daw_smp_add(t, p)
+    if len(r) > 0.5 && list_get(r, 0) >= 0.0 {
+        st_set("smp_z" + num_str(t), list_get(r, 0))
+        st_set("status", "Added " + path_base(p) + " - root key set from its pitch where it has one")
+    } else { st_set("status", daw_status()) }
+}
+
+# a waveform with the trim and loop markers; returns nothing, edits through daw_smp_set
+fn smp_wave(t, zi, z, x, y, w, h, col) {
+    bind frames = list_get(z, 16)
+    px_rect(x, y, w, h, c_rgb(10.0, 12.0, 16.0))
+    px_outline(x, y, w, h, ds_col("ink"), 0.6)
+    if frames < 1.0 {
+        g_text_c(x + w * 0.5, y + h * 0.5 - 6.0, 12.0, C_TEXT_DIM, "the sample file could not be read")
+        return 0.0
+    }
+    bind n = floor(w / 2.0)
+    bind pk = daw_smp_peaks(t, zi, n)
+    px_hline(x, y + h * 0.5, w, ds_col("ink"), 0.4)
+    bind i = 0.0
+    while i < len(pk) / 2.0 {
+        bind lo = list_get(pk, i * 2.0)
+        bind hi = list_get(pk, i * 2.0 + 1.0)
+        bind px = x + i * 2.0
+        px_vline(px, y + h * 0.5 - hi * h * 0.48, max(1.0, (hi - lo) * h * 0.48), col, 0.9)
+        bind i = i + 1.0
+    }
+    # trim, loop
+    bind s0 = list_get(z, 12)
+    bind e0 = sel(list_get(z, 13) < 1.0, frames, list_get(z, 13))
+    bind ls = list_get(z, 9)
+    bind le = list_get(z, 10)
+    bind lm = list_get(z, 8)
+    if s0 > 0.5 { px_rect(x, y, s0 / frames * w, h, 0, 0.5) }
+    if e0 < frames - 0.5 { px_rect(x + e0 / frames * w, y, w - e0 / frames * w, h, 0, 0.5) }
+    if lm > 0.5 {
+        bind lx0 = x + ls / frames * w
+        bind lx1 = x + le / frames * w
+        ds_hatch(lx0, y, max(1.0, lx1 - lx0), h, ds_col("ctl"), 45.0, 6.0, 0.28)
+        px_vline(lx0, y, h, ds_col("ctl"), 1.0)
+        px_vline(lx1, y, h, ds_col("ctl"), 1.0)
+    }
+    # dragging: the marker nearest the mouse (within 7 px) follows it
+    bind hot = u_hot(x, y, w, h)
+    bind mx = u_mx()
+    bind m = st_get("smp_drag", "")
+    if hot && u_pressed() {
+        bind best = ""
+        bind bd = 8.0
+        bind cands = [["start", x + s0 / frames * w], ["end", x + e0 / frames * w], ["ls", x + ls / frames * w], ["le", x + le / frames * w]]
+        bind ci = 0.0
+        while ci < 4.0 {
+            bind c = list_get(cands, ci)
+            bind nm = list_get(c, 0)
+            bind ok = sel(nm == "ls" || nm == "le", lm > 0.5, true)
+            if ok && abs(mx - list_get(c, 1)) < bd { bind bd = abs(mx - list_get(c, 1))
+                bind best = nm }
+            bind ci = ci + 1.0
+        }
+        st_set("smp_drag", best)
+        bind m = best
+        if best != "" { daw_undo_push() }
+    }
+    if m != "" {
+        if u_down() {
+            bind fr = round(clampf((mx - x) / w, 0.0, 1.0) * frames)
+            bind field = sel(m == "start", 12.0, sel(m == "end", 13.0, sel(m == "ls", 9.0, 10.0)))
+            daw_smp_set(t, zi, field, fr)
+        } else { st_set("smp_drag", "") }
+    }
+    if hot { u_tip("Drag the markers: trim start / end (dark edges) and the loop (green)") }
+    g_text(x + 6.0, y + 4.0, 10.0, C_TEXT_DIM, num_str(frames) + " frames, " + num_str(list_get(z, 17)) + " Hz, " + fmt2(frames / max(1.0, list_get(z, 17))) + " s")
+}
+
+# where each zone sits on the keyboard (C0..C9), the selected one brighter; click to hear a key
+fn smp_keymap(t, zs, sel_z, x, y, w, h) {
+    px_rect(x, y, w, h, c_rgb(10.0, 12.0, 16.0))
+    px_outline(x, y, w, h, ds_col("ink"), 0.6)
+    bind kw = w / 128.0
+    bind k = 0.0
+    while k < 128.0 {
+        bind black = list_index([1.0, 3.0, 6.0, 8.0, 10.0], k % 12.0) >= 0.0
+        px_rect(x + k * kw, y + h - 14.0, max(1.0, kw - 0.6), 14.0, sel(black, c_rgb(30.0, 34.0, 44.0), c_rgb(62.0, 68.0, 82.0)))
+        if k % 12.0 < 0.5 { g_text(x + k * kw + 1.0, y + h - 13.0, 8.0, C_TEXT_DIM, "C" + num_str(k / 12.0)) }
+        bind k = k + 1.0
+    }
+    bind n = len(zs) / smp_zone_fields()
+    bind i = 0.0
+    while i < n {
+        bind b = i * smp_zone_fields()
+        bind lo = list_get(zs, b + 1.0)
+        bind hi = list_get(zs, b + 2.0)
+        bind col = smp_col(i)
+        bind on = i == sel_z
+        bind row = i % 4.0
+        px_rect(x + lo * kw, y + 4.0 + row * 9.0, (hi - lo + 1.0) * kw, 8.0, col, sel(on, 0.95, 0.4))
+        if on { px_outline(x + lo * kw, y + 4.0 + row * 9.0, (hi - lo + 1.0) * kw, 8.0, 16777215.0, 0.9) }
+        bind rx = x + list_get(zs, b) * kw + kw * 0.5
+        g_tri(rx - 3.0, y + 42.0, rx + 3.0, y + 42.0, rx, y + h - 15.0, col)
+        bind i = i + 1.0
+    }
+    if u_hot(x, y, w, h) && u_pressed() {
+        bind key = floor((u_mx() - x) / kw)
+        daw_live(t, key, 0.85, 1.0)
+        st_set("smp_pv", key)
+        st_set("smp_pv_at", st_get("now", 0.0))
+    }
+    if st_get("smp_pv", 0.0 - 1.0) >= 0.0 && st_get("now", 0.0) - st_get("smp_pv_at", 0.0) > 0.6 {
+        daw_live(t, st_get("smp_pv", 0.0), 0.85, 0.0)
+        st_set("smp_pv", 0.0 - 1.0)
+    }
+}
+
+fn smp_field(t, zi, id, x, y, w, label, v, field, lo, hi, step, txt) {
+    bind lw = sel(st_get("smp_cp", 0.0) > 0.5, 44.0, 62.0)
+    g_text(x, y + 4.0, 10.0, C_TEXT_DIM, label)
+    bind nv = u_dragval(id, x + lw, y, w, 20.0, v, lo, hi, step, txt)
+    if u_has(nv) {
+        if u_pressed() { daw_undo_push() }
+        daw_smp_set(t, zi, field, nv)
+    }
+}
+
+# the sample's own insert effects: filter, drive, crusher, punch, squash, echo, room, width (fields 100.. of daw_smp_set)
+fn smp_fx_names() { return ["fx filter", "fx cutoff", "fx reso", "fx drive", "fx crush", "fx rate", "fx punch", "fx squash", "fx echo", "fx time", "fx fb", "fx verb", "fx size", "fx widen"] }
+fn smp_fx_defaults() { return [0.0, 0.8, 0.25, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.35, 0.35, 0.0, 0.4, 0.5] }
+
+fn smp_fx_panel(t, zi, x, y, w, h, zc) {
+    bind vals = daw_smp_fx(t, zi)
+    bind names = smp_fx_names()
+    bind defs = smp_fx_defaults()
+    g_text_fit(x + 16.0, y + 28.0, w - 28.0, 10.0, C_TEXT_DIM, "Effects on this sample only. All off = bypassed.")
+    bind keys = ["func", "func", "func", "call", "call", "call", "call", "call", "bind", "bind", "bind", "bind", "bind", "bind"]
+    bind per = clampf(floor((w - 24.0) / 60.0), 4.0, 7.0)
+    bind rowh = sel(per < 6.5, 64.0, 74.0)
+    bind k = 0.0
+    while k < 14.0 && len(vals) > 13.5 {
+        bind nm = list_get(names, k)
+        bind v = list_get(vals, k)
+        bind kx = x + 36.0 + (k % per) * 58.0
+        bind ky = y + 62.0 + floor(k / per) * rowh
+        bind nv = ds_knob("smp_fx_" + num_str(k), kx, ky, 16.0, ds_abbr(nm), v, ds_col(list_get(keys, k)), mem_val(nm, v), mem_tip(nm))
+        if nv > -500.0 {
+            if st_get("smp_fxdrag", "") != nm { daw_undo_push()
+                st_set("smp_fxdrag", nm) }
+            daw_smp_set(t, zi, 100.0 + k, nv)
+        }
+        bind k = k + 1.0
+    }
+    if !u_down() { st_set("smp_fxdrag", "") }
+    bind by = y + h - 34.0
+    if u_button("smp_fx_reset", x + 16.0, by, 110.0, 22.0, "Bypass all", 0.0) {
+        daw_undo_push()
+        bind q = 0.0
+        while q < 14.0 {
+            daw_smp_set(t, zi, 100.0 + q, list_get(defs, q))
+            bind q = q + 1.0
+        }
+    }
+    if u_button("smp_fx_copy", x + 134.0, by, 150.0, 22.0, "Copy to all samples", 0.0) {
+        daw_undo_push()
+        bind nzz = len(daw_smp_zones(t)) / smp_zone_fields()
+        bind zz = 0.0
+        while zz < nzz {
+            bind q = 0.0
+            while q < 14.0 {
+                daw_smp_set(t, zz, 100.0 + q, list_get(vals, q))
+                bind q = q + 1.0
+            }
+            bind zz = zz + 1.0
+        }
+        st_set("status", "Copied this sample's effects to every sample")
+    }
+    if u_hot(x + 134.0, by, 150.0, 22.0) { u_tip("Give every zone of this sampler the same effect settings") }
+}
+
+fn sampler_panel(x, y, w, h) {
+    bind t = st_get("sel_t", 0.0)
+    bind col = ds_col("lit")
+    bind cp = w < 780.0
+    st_set("smp_cp", sel(cp, 1.0, 0.0))
+    ds_word(x + 14.0, y + 10.0, 13.0, "SAMPLER", col, true)
+    if !cp { g_text(x + 14.0 + ds_word_w(13.0, "SAMPLER") + 14.0, y + 12.0, 12.0, C_TEXT_DIM, daw_track_name(t)) }
+    bind zs = daw_smp_zones(t)
+    bind names = daw_smp_names(t)
+    bind nz = len(zs) / smp_zone_fields()
+    bind zi = clampf(st_get("smp_z" + num_str(t), 0.0), 0.0, max(0.0, nz - 1.0))
+    st_set("smp_z" + num_str(t), zi)
+    # buttons
+    bind bw1 = sel(cp, 96.0, 120.0)
+    bind bw2 = sel(cp, 62.0, 80.0)
+    bind bw3 = sel(cp, 88.0, 110.0)
+    bind bw4 = sel(cp, 92.0, 100.0)
+    bind bw5 = sel(cp, 78.0, 100.0)
+    bind bx = x + w - (bw1 + bw2 + bw3 + bw4 + bw5 + 24.0) - 6.0
+    if u_button("smp_add", bx, y + 6.0, bw1, 24.0, sel(cp, "Add...", "Add sample..."), C_SEL) { smp_add(t) }
+    bind bx2 = bx + bw1 + 6.0
+    if u_button("smp_rm", bx2, y + 6.0, bw2, 24.0, "Remove", 0.0) { if nz > 0.5 {
+        daw_undo_push()
+        daw_smp_remove(t, zi) } }
+    bind bx3 = bx2 + bw2 + 6.0
+    if u_button("smp_spread", bx3, y + 6.0, bw3, 24.0, sel(cp, "Spread", "Spread keys"), 0.0) { daw_undo_push()
+        daw_smp_spread(t) }
+    if u_hot(bx3, y + 6.0, bw3, 24.0) { u_tip("Spread keys: give every zone the keys from its root up to the next zone's root") }
+    bind bx4 = bx3 + bw3 + 6.0
+    if u_button("smp_det", bx4, y + 6.0, bw4, 24.0, sel(cp, "Detect", "Detect root"), 0.0) { if nz > 0.5 {
+        daw_undo_push()
+        bind r = daw_smp_detect(t, zi)
+        st_set("status", sel(list_get(r, 0) < 0.0, "That sample has no clear pitch", "Root key set from the pitch")) } }
+    if u_hot(bx4, y + 6.0, bw4, 24.0) { u_tip("Detect root: set the root key from the sample's pitch") }
+    bind bx5 = bx4 + bw4 + 6.0
+    if u_button("smp_loop", bx5, y + 6.0, bw5, 24.0, sel(cp, "Loop", "Auto loop"), 0.0) { if nz > 0.5 {
+        daw_undo_push()
+        daw_smp_autoloop(t, zi) } }
+    if u_hot(bx5, y + 6.0, bw5, 24.0) { u_tip("Auto loop: find a loop point in the sample") }
+    # zone list
+    bind lx = x + 14.0
+    bind ly = y + 44.0
+    ds_frame(lx, ly, 232.0, 250.0, ds_col("ink"), "ZONES")
+    if nz < 0.5 {
+        g_text(lx + 14.0, ly + 24.0, 12.0, C_TEXT_DIM, "No samples yet")
+        g_text_fit(lx + 14.0, ly + 44.0, 206.0, 11.0, C_TEXT_DIM, "Add a sample file (WAV, FLAC, OGG, MP3, WavPack)")
+    }
+    bind i = 0.0
+    while i < min(nz, 10.0) {
+        bind ry = ly + 16.0 + i * 22.0
+        bind on = i == zi
+        bind b = i * smp_zone_fields()
+        px_rect(lx + 8.0, ry, 216.0, 20.0, smp_col(i), sel(on, 0.35, 0.08))
+        px_outline(lx + 8.0, ry, 216.0, 20.0, smp_col(i), sel(on, 0.95, 0.35))
+        g_text_fit(lx + 14.0, ry + 4.0, 110.0, 11.0, C_TEXT, list_get(names, i))
+        g_text_r(lx + 218.0, ry + 4.0, 10.0, C_TEXT_DIM, trk_note(list_get(zs, b + 1.0)) + "-" + trk_note(list_get(zs, b + 2.0)))
+        if u_hot(lx + 8.0, ry, 216.0, 20.0) && u_pressed() { st_set("smp_z" + num_str(t), i) }
+        bind i = i + 1.0
+    }
+    bind zc = sel(nz > 0.5, smp_col(zi), col)
+    bind b = zi * smp_zone_fields()
+    bind z = []
+    bind q = 0.0
+    while q < smp_zone_fields() && nz > 0.5 {
+        bind z = list_push(z, list_get(zs, b + q))
+        bind q = q + 1.0
+    }
+    # waveform + key map
+    bind wx = lx + 246.0
+    bind ww = x + w - 14.0 - wx
+    if nz > 0.5 { smp_wave(t, zi, z, wx, ly, ww, 190.0, zc) }
+    smp_keymap(t, zs, zi, wx, ly + 200.0, ww, 60.0)
+    # the zone's settings
+    bind cy = ly + 276.0
+    ds_frame(x + 14.0, cy, w * 0.5 - 20.0, h - (cy - y) - 12.0, zc, "ZONE")
+    bind tab = st_get("smp_tab", 0.0)
+    if nz > 0.5 {
+        bind tn = ds_selector("smp_tab", x + 96.0, cy + 7.0, 9.0, ["SETTINGS", "EFFECTS"], tab, ds_col("call"), "Zone")
+        if tn >= 0.0 { st_set("smp_tab", tn) }
+    }
+    if nz > 0.5 && tab > 0.5 { smp_fx_panel(t, zi, x + 14.0, cy, w * 0.5 - 20.0, h - (cy - y) - 12.0, zc) }
+    if nz > 0.5 && tab < 0.5 {
+        bind fx = x + 30.0
+        bind fy = cy + 22.0
+        bind c1 = sel(cp, 98.0, 150.0)
+        bind c2 = sel(cp, 196.0, 290.0)
+        bind fwid = sel(cp, 46.0, 56.0)
+        smp_field(t, zi, "smp_root", fx, fy, fwid, sel(cp, "Root", "Root key"), list_get(z, 0), 0.0, 0.0, 127.0, 1.0, trk_note(list_get(z, 0)))
+        smp_field(t, zi, "smp_lo", fx + c1, fy, fwid, sel(cp, "Low", "Low key"), list_get(z, 1), 1.0, 0.0, 127.0, 1.0, trk_note(list_get(z, 1)))
+        smp_field(t, zi, "smp_hi", fx + c2, fy, fwid, sel(cp, "High", "High key"), list_get(z, 2), 2.0, 0.0, 127.0, 1.0, trk_note(list_get(z, 2)))
+        smp_field(t, zi, "smp_vlo", fx, fy + 28.0, fwid, sel(cp, "Vel lo", "Vel low"), list_get(z, 3), 3.0, 0.0, 127.0, 1.0, num_str(list_get(z, 3)))
+        smp_field(t, zi, "smp_vhi", fx + c1, fy + 28.0, fwid, sel(cp, "Vel hi", "Vel high"), list_get(z, 4), 4.0, 0.0, 127.0, 1.0, num_str(list_get(z, 4)))
+        smp_field(t, zi, "smp_tune", fx + c2, fy + 28.0, fwid, "Tune", list_get(z, 5), 5.0, 0.0 - 1200.0, 1200.0, 1.0, num_str(round(list_get(z, 5))) + " ct")
+        bind kx = fx + 30.0
+        bind ky = fy + 86.0
+        bind v1 = ds_knob("smp_k_vol", kx, ky, 18.0, "VOLUME", (list_get(z, 6) + 48.0) / 66.0, ds_col("asm"), fmt1(list_get(z, 6)) + "db", "Zone volume")
+        if v1 > -500.0 { daw_smp_set(t, zi, 6.0, v1 * 66.0 - 48.0) }
+        bind v2 = ds_knob("smp_k_pan", kx + 90.0, ky, 18.0, "PAN", (list_get(z, 7) + 1.0) * 0.5, ds_col("call"), fmt2(list_get(z, 7)), "Zone pan")
+        if v2 > -500.0 { daw_smp_set(t, zi, 7.0, v2 * 2.0 - 1.0) }
+        bind v3 = ds_knob("smp_k_trk", kx + 180.0, ky, 18.0, "TRACK", list_get(z, 15), ds_col("func"), num_str(round(list_get(z, 15) * 100.0)) + "%", "How much the pitch follows the key (0 = every key plays it at the same pitch)")
+        if v3 > -500.0 { daw_smp_set(t, zi, 15.0, v3) }
+        bind sx = x + 30.0
+        bind sy = cy + h - (cy - y) - 58.0
+        bind lm = list_get(z, 8)
+        bind ln = ds_selector("smp_lm", sx + 50.0, sy, 9.0, ["OFF", "FWD", "PING"], lm, ds_col("ctl"), "Loop")
+        if ln >= 0.0 { daw_undo_push()
+            daw_smp_set(t, zi, 8.0, ln)
+            if ln > 0.5 && list_get(z, 10) - list_get(z, 9) < 16.0 { daw_smp_autoloop(t, zi) } }
+        ds_word(sx, sy + 2.0, 8.0, "LOOP", ds_col("ink"), false)
+        bind o1 = ds_switch("smp_one", sx + sel(cp, 120.0, 200.0), sy - 2.0, 14.0, sel(cp, "ONE", "ONE-SHOT"), list_get(z, 11) > 0.5, ds_col("lit"), "One-shot: play to the end whatever the note length (drums)")
+        if o1 >= 0.0 { daw_undo_push()
+            daw_smp_set(t, zi, 11.0, o1) }
+        bind o2 = ds_switch("smp_rev", sx + sel(cp, 190.0, 330.0), sy - 2.0, 14.0, sel(cp, "REV", "REVERSE"), list_get(z, 14) > 0.5, ds_col("mod"), "Reverse: play it backwards")
+        if o2 >= 0.0 { daw_undo_push()
+            daw_smp_set(t, zi, 14.0, o2) }
+    }
+    # the instrument: envelope, filter, tuning
+    bind gx = x + w * 0.5 + 4.0
+    ds_frame(gx, cy, w * 0.5 - 18.0, h - (cy - y) - 12.0, col, "SOUND")
+    bind names2 = ["attack", "decay", "sustain", "release", "cutoff", "reso", "tune", "gain", "rnd cut", "rnd res", "rnd vol", "rnd pan"]
+    bind labs = ["ATK", "DEC", "SUS", "REL", "CUT", "RES", "TUNE", "GAIN", "R.CUT", "R.RES", "R.VOL", "R.PAN"]
+    bind cols = [ds_col("ctl"), ds_col("ctl"), ds_col("ctl"), ds_col("ctl"), ds_col("func"), ds_col("func"), ds_col("bind"), ds_col("asm"), ds_col("mod"), ds_col("mod"), ds_col("mod"), ds_col("mod")]
+    bind gw2 = w * 0.5 - 18.0
+    bind kper = clampf(floor((gw2 - 20.0) / 62.0), 3.0, 6.0)
+    bind krows = ceil(12.0 / kper)
+    bind kk = 0.0
+    while kk < 12.0 {
+        bind nm = list_get(names2, kk)
+        bind v = daw_inst_get(t, nm)
+        bind kx = gx + 32.0 + (kk % kper) * sel(kper < 5.5, 58.0, 66.0)
+        bind ky = cy + 44.0 + floor(kk / kper) * 66.0
+        bind nv = ds_knob("smp_g_" + nm, kx, ky, 16.0, list_get(labs, kk), v, list_get(cols, kk), fmt2(v), sel(kk > 7.5, "Random variation per note, like OpenMPT's swings: " + nm, nm))
+        if nv > -500.0 {
+            if st_get("smp_gdrag", "") != nm { daw_undo_push()
+                st_set("smp_gdrag", nm) }
+            daw_inst_set(t, nm, nv)
+        }
+        bind kk = kk + 1.0
+    }
+    if !u_down() { st_set("smp_gdrag", "") }
+    # the envelopes the sampler follows (an imported tracker instrument brings them): volume, panning, pitch, filter
+    bind ex = gx + 14.0
+    bind ey = cy + 44.0 + krows * 66.0 + 16.0
+    bind ew = w * 0.5 - 46.0
+    bind eh = h - (cy - y) - (ey - cy) - 56.0
+    if eh > 30.0 {
+        px_rect(ex, ey, ew, eh, c_rgb(10.0, 12.0, 16.0))
+        px_outline(ex, ey, ew, eh, ds_col("ink"), 0.6)
+        bind ecols = [ds_col("ctl"), ds_col("call"), ds_col("bind"), ds_col("func")]
+        bind enames = ["VOLUME", "PAN", "PITCH", "FILTER"]
+        bind span = 0.5
+        bind wi = 0.0
+        while wi < 4.0 {
+            bind ev = daw_smp_env(t, wi)
+            bind cnt = list_get(ev, 4)
+            if cnt > 1.5 { bind span = max(span, list_get(ev, 5.0 + (cnt - 1.0) * 2.0)) }
+            bind wi = wi + 1.0
+        }
+        bind wi = 0.0
+        while wi < 4.0 {
+            bind ev = daw_smp_env(t, wi)
+            bind cnt = list_get(ev, 4)
+            if cnt > 1.5 {
+                bind q = 0.0
+                bind lx0 = ex
+                bind ly0 = ey + eh
+                while q < cnt {
+                    bind tt = list_get(ev, 5.0 + q * 2.0)
+                    bind vv = list_get(ev, 6.0 + q * 2.0)
+                    # volume and filter run 0..1, pan -1..1, pitch is in semitones (-24..24 shown)
+                    bind nv = sel(wi < 0.5 || wi > 2.5, vv, sel(wi < 1.5, (vv + 1.0) * 0.5, clampf((vv + 24.0) / 48.0, 0.0, 1.0)))
+                    bind px = ex + 4.0 + tt / span * (ew - 8.0)
+                    bind py = ey + eh - 4.0 - clampf(nv, 0.0, 1.0) * (eh - 8.0)
+                    if q > 0.5 { px_line(lx0, ly0, px, py, list_get(ecols, wi), 1.0) }
+                    if q == list_get(ev, 0) { px_ring(px, py, 3.0, 16777215.0, 0.9) }
+                    bind lx0 = px
+                    bind ly0 = py
+                    bind q = q + 1.0
+                }
+                g_text(ex + 6.0 + wi * 64.0, ey + 3.0, 9.0, list_get(ecols, wi), list_get(enames, wi))
+            }
+            bind wi = wi + 1.0
+        }
+        if u_hot(ex, ey, ew, eh) { u_tip("Envelopes of the imported instrument: volume, pan, pitch and filter. A ring marks the sustain point.") }
+        if u_button("smp_dropenv", ex + ew - 108.0, ey - 24.0, 108.0, 20.0, "Use ADSR instead", 0.0) {
+            daw_undo_push()
+            daw_smp_drop_env(t)
+        }
+    }
+    g_text_fit(gx + 14.0, cy + h - (cy - y) - 40.0, w * 0.5 - 46.0, 10.0, C_TEXT_DIM, "Cutoff, resonance, bend and the others can be automated. Tracker imports bring their own envelopes.")
+}

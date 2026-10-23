@@ -1,0 +1,14 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+name = "kind bell"
+type = growl
+table=0.000 pos=0.180 detn=0.491 stack=0.000 b_wave=1.000 b_rat=0.429 b_fm=0.671
+b_lvl=0.096 sub=0.371 nois=0.000 ftype=0.000 cut=0.642 res=0.347 vow=0.500 drv=0.142
+shaper=0.500 amp_a=0.020 amp_d=0.514 amp_s=0.215 amp_r=0.476 env_a=0.010 env_d=0.350
+env_s=0.000 env_r=0.200 glid=0.201 wide=0.140 dely=0.000 verb=0.346 out=0.800
+tempo=0.571 bend=0.500 whl=0.000 hold=0.000 l1_len=0.400 l1_int=1.000 l1_loop=1.000
+l1_trig=0.000 l1_p0=0.000 l1_p1=0.038 l1_p2=0.146 l1_p3=0.309 l1_p4=0.500 l1_p5=0.691
+l1_p6=0.854 l1_p7=0.962 l1_p8=1.000 l1_p9=0.962 l1_p10=0.854 l1_p11=0.691 l1_p12=0.500
+l1_p13=0.309 l1_p14=0.146 l1_p15=0.038 l2_len=0.200 l2_int=0.500 l2_loop=1.000
+l2_trig=0.000 l3_len=0.200 l3_int=0.500 l3_loop=1.000 l3_trig=0.000 l4_len=0.200
+l4_int=0.500 l4_loop=1.000 l4_trig=0.000 m_l1f=0.625 m_envf=0.375 m_veld=0.625
+m_whlc=0.750

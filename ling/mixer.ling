@@ -3,7 +3,7 @@
 fn mixer_panel(x, y, w, h) {
     g_rect(x, y, w, h, C_BG_PANEL)
     u_vsep(x, y, h)
-    g_text(x + 10.0, y + 8.0, 14.0, C_TEXT_STRONG, "Mixer")
+    ds_word(x + 10.0, y + 8.0, 12.0, "MIXER", ds_col("call"), true)
     # top row: Add / Copy / Clone / Rename / Remove, each in a palette colour
     bind acts = ["mixer.add", "mixer.copy", "mixer.clone", "mixer.rename", "mixer.remove"]
     bind icons = ["plus", "copy", "layers", "edit", "trash"]
@@ -14,7 +14,10 @@ fn mixer_panel(x, y, w, h) {
         bind bx = x + 10.0 + i * (bw + 3.0)
         bind col = c_pal(i)
         bind hot = u_hot(bx, y + 28.0, bw, 20.0)
-        g_rrect(bx, y + 28.0, bw, 20.0, 3.0, c_mix(C_BG_PANEL, col, sel(hot, 0.55, 0.32)))
+        px_rect(bx, y + 28.0, bw, 20.0, c_mix(C_BG_PANEL, 0.0, 0.3))
+        if hot { ds_hatch(bx + 1.0, y + 29.0, bw - 2.0, 18.0, col, 45.0, 4.0, 0.35) }
+        px_outline(bx, y + 28.0, bw, 20.0, col, sel(hot, 1.0, 0.6))
+        if hot { ds_brackets(bx, y + 28.0, bw, 20.0, 4.0, col) }
         icon_draw(list_get(icons, i), bx + bw * 0.5, y + 38.0, 12.0, C_TEXT_STRONG)
         if hot { u_tip(list_get(tips, i)) }
         if hot && u_pressed() { do_action(list_get(acts, i)) }
@@ -58,14 +61,16 @@ fn mixer_strip_h(t) {
 fn mixer_strip(t, x, y, w, h) {
     bind col = c_track(t)
     bind selected = st_get("sel_t", 0.0) == t
-    g_rrect_a(x, y, w, h, 8.0, col, sel(selected, 0.34, 0.20))
-    g_rframe(x, y, w, h, 8.0, c_mix(C_BG_PANEL, col, sel(selected, 0.8, 0.45)))
+    px_rect(x, y, w, h, c_mix(C_BG_PANEL, 0.0, 0.25))
+    px_outline(x, y, w, h, col, sel(selected, 0.95, 0.5))
+    ds_brackets(x - 1.0, y - 1.0, w + 2.0, h + 2.0, sel(selected, 9.0, 6.0), col)
     # name bar
     bind nx = x + 8.0
     bind ny = y + 6.0
     bind nw = w - 16.0
-    g_rrect_a(nx, ny, nw, 18.0, 6.0, col, sel(selected, 0.42, 0.28))
-    g_rrect(nx, ny, 4.0, 18.0, 2.0, col)
+    ds_hatch(nx, ny, nw, 18.0, col, 45.0, 4.0, sel(selected, 0.5, 0.28))
+    px_outline(nx, ny, nw, 18.0, col, 0.8)
+    ds_cross(nx, ny, 4.0, 18.0, col, 2.0, 0.9)
     bind nm = daw_track_name(t)
     if selected { bind nm = "> " + nm }
     g_text_fit(nx + 10.0, ny + 2.0, nw - 14.0, 12.0, C_TEXT_STRONG, nm)
@@ -133,7 +138,8 @@ fn mixer_fx_row(t, f, x, y, w, col) {
     bind id = num_str(t) + "_" + num_str(f)
     g_rrect_a(x, y, w, 20.0, 4.0, C_BG_DEEP, 0.5)
     bind lab = num_str(f + 1.0) + ": " + name
-    g_text_fit(x + 4.0, y + 3.0, w - 96.0, 11.0, sel(byp, C_TEXT_DIM, C_TEXT), lab)
+    ki_icon(name, x + 12.0, y + 10.0, 16.0)
+    g_text_fit(x + 24.0, y + 3.0, w - 116.0, 11.0, sel(byp, C_TEXT_DIM, C_TEXT), lab)
     bind bx = x + w - 92.0
     if u_check("byp" + id, bx, y + 2.0, "Byp", byp) {
         daw_undo_push()
@@ -189,7 +195,7 @@ fn mixer_master(x, y, w, h) {
         }
     }
     bind lim_on = daw_limiter_get() > 0.5
-    if u_check("mlim", nx + nw * 0.5 + 6.0, y + 74.0, "Limiter", lim_on) {
+    if u_check("mlim", max(nx + nw * 0.5 + 6.0, nx + 32.0 + g_text_w(12.0, "Compressor")), y + 74.0, "Limiter", lim_on) {
         daw_undo_push()
         daw_limiter_set(sel(lim_on, 0.0, 1.0))
     }

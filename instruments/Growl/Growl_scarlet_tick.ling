@@ -1,0 +1,11 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+name = "scarlet tick"
+type = growl
+table=1.000 pos=0.225 detn=0.154 stack=0.000 b_wave=0.000 b_rat=0.143 b_fm=0.000
+b_lvl=0.000 sub=0.413 nois=0.000 ftype=0.000 cut=0.310 res=0.446 vow=0.500 drv=0.426
+shaper=0.500 amp_a=0.020 amp_d=0.404 amp_s=0.000 amp_r=0.190 env_a=0.010 env_d=0.394
+env_s=0.000 env_r=0.200 glid=0.090 wide=0.362 dely=0.000 verb=0.118 out=0.800
+tempo=0.571 bend=0.500 whl=0.000 hold=0.000 l1_len=0.200 l1_int=0.500 l1_loop=1.000
+l1_trig=0.000 l2_len=0.200 l2_int=0.500 l2_loop=1.000 l2_trig=0.000 l3_len=0.200
+l3_int=0.500 l3_loop=1.000 l3_trig=0.000 l4_len=0.200 l4_int=0.500 l4_loop=1.000
+l4_trig=0.000 m_envc=1.000 m_veld=0.625 m_whlc=0.750

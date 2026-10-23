@@ -1,0 +1,10 @@
+# Ling Prism patch - edit freely; load from the Parameters tab
+name = "Riser Sweep EDM"
+type = prism
+a_wave=0.2857 a_uni=0.6667 a_det=0.7071 a_sprd=0.9000 a_oct=0.5000 a_fine=0.5000 a_lvl=0.5000
+a_warp=0.0000 noise=0.7000 noise_c=0.7000 ftype=0.7500 cut=0.3907 res=0.3000 drive=0.2000
+keytr=0.5000 fenv=0.5000 amp_a=0.9997 amp_d=0.3500 amp_s=1.0000 amp_r=0.2408 m1_len=0.0714
+m1_time=0.7617 m1_loop=0.0000 m1_int=1.0000 m1_x0=0.0000 m1_y0=0.0000 m1_x1=0.5000 m1_y1=0.5000
+m1_x2=1.0000 m1_y2=1.0000 x_m1cut=0.8500 x_m1pit=0.6250 hz_mix=0.0000 hz_1=0.7500 hz_2=0.6458
+ph_mix=0.0000 ph_rate=0.3693 ph_dep=0.6000 ph_fb=0.4000 ph_st=0.3333 ch_mix=0.4000
+ch_rate=0.0667 dl_mix=0.2000 dl_time=0.4286 dl_fb=0.4000 rv_mix=0.5000 rv_size=0.6000

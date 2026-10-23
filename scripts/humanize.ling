@@ -1,0 +1,27 @@
+# humanize.ling — nudge every note's timing and loudness a little, like a player rather than a grid.
+fn humanize_info() { return ["Humanize", "Random timing (+-30 ms at 120 BPM) and velocity wobble on every note", "notes"] }
+
+# how much: timing in beats, velocity as a fraction
+fn humanize_timing() { return 0.06 }
+fn humanize_velocity() { return 0.18 }
+
+fn humanize_run(t, c) {
+    bind notes = daw_clip_notes(t, c)
+    bind n = len(notes) / 7.0
+    if n < 1.0 { return "the clip has no notes" }
+    bind out = []
+    bind i = 0.0
+    while i < n {
+        bind b = i * 7.0
+        bind out = list_push(out, max(0.0, list_get(notes, b) + (rand() - 0.5) * humanize_timing()))
+        bind out = list_push(out, list_get(notes, b + 1.0))
+        bind out = list_push(out, list_get(notes, b + 2.0))
+        bind out = list_push(out, clampf(list_get(notes, b + 3.0) + (rand() - 0.5) * humanize_velocity(), 0.05, 1.0))
+        bind out = list_push(out, list_get(notes, b + 4.0))
+        bind out = list_push(out, list_get(notes, b + 5.0))
+        bind out = list_push(out, list_get(notes, b + 6.0))
+        bind i = i + 1.0
+    }
+    daw_clip_set_notes(t, c, out)
+    return "Humanized " + num_str(n) + " notes"
+}

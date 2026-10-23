@@ -411,6 +411,72 @@ def patch_rust():
     open(RS, 'w', encoding='utf-8', newline=nl).write(new)
 
 
+GENRES = ['HyperPop', 'Deep House', 'Disco', 'Dance', 'EDM', 'Industrial', 'Atmos & Space', 'Synthwave', 'Lo-Fi']
+BASE = ['Pads', 'Leads', 'Basses', 'Plucks', 'Stabs', 'Arps & Sequences', 'Keys & Organs', 'Bells & Mallets', 'Strings & Orchestra', 'Vocals & Choir',
+        'Drums & Percussion', 'FX & Textures', 'Microtonal']
+SPACE = {'Haunted Place', 'Ice Rain', 'Lynchian Texture', 'Magic Swamp', 'Steam Starship', 'Space Distortion', 'Atlantis Pad', 'Nebula Pad', 'Spacey Pad', 'Starlight Pad',
+         'Aquarius Pad', 'Dreamland Pad', 'Ether Pad', 'Space Bass', 'Tranquility Pad', 'Butterfly Pad', 'Space Dust Pad', 'Oblivion Pad', 'Mirage Pad', 'Equinox Pad',
+         'Netherworld Pad', 'Voice of Mist', 'Pluck Space', 'Crystal Sphere', 'Radio Ghost', 'Bohlen Drone', 'Analog Hum', 'Void Sub', 'Black Mass'}
+
+
+def category(name, genre):
+    """The genre bank a preset was made for, else a family by its name."""
+    if name in genre:
+        return genre[name]
+    if name in SPACE:
+        return 'Atmos & Space'
+    n = name.lower()
+
+    def has(*ws):
+        return any(w in n for w in ws)
+    if has('edo', 'slendro', 'bohlen', 'pelog', 'shruti', 'just intonation', 'quarter'):
+        return 'Microtonal'
+    if has('kick', 'hihat', 'snare', 'clap', 'perc ', 'perc', 'moon drum', 'hardcore kick'):
+        return 'Drums & Percussion'
+    if has('choir', 'vox', 'ahh', 'chorus ensemble', 'vocal'):
+        return 'Vocals & Choir'
+    if has('helicopter', 'motor', 'rain drops', 'tv fx', 'terror', 'drop fx', 'power up', 'blue screen', 'snake', 'tape dream', 'witch', 'ritual', 'cursed', 'prism bloom'):
+        return 'FX & Textures'
+    if has('bell', 'gong', 'chime', 'glass', 'ice bells'):
+        return 'Bells & Mallets'
+    if has('piano', ' ep', 'rhodes', 'hammond', 'organ', 'orgel', 'accordiola', 'clav', 'harp', 'keys'):
+        return 'Keys & Organs'
+    if has('string', 'orkestro', 'orchest', 'basson', 'flute', 'harmonica', 'train horn'):
+        return 'Strings & Orchestra'
+    if has('stab'):
+        return 'Stabs'
+    if has('arp', 'sequence', 'seq'):
+        return 'Arps & Sequences'
+    if has('pluck', 'strum'):
+        return 'Plucks'
+    if has('bass', 'sub', 'wobble', 'bajo', 'face eater', 'donk', 'growl'):
+        return 'Basses'
+    if has('lead', 'synth', 'hoover', 'hyper', 'brass', 'quarter'):
+        return 'Leads'
+    if has('pad', 'wash', 'dream', 'gated', 'uplift', 'sherpad'):
+        return 'Pads'
+    return 'Pads'
+
+
+def write_categories(names, genre):
+    groups = {}
+    for n in names:
+        groups.setdefault(category(n, genre), []).append(n)
+    order = GENRES + BASE
+    out = []
+    for c in order:
+        if c in groups:
+            out.append('[%s]' % c)
+            out.extend(groups[c])
+            out.append('')
+    for c in groups:
+        assert c in order, c
+    path = os.path.join(ROOT, '..', 'ling', 'crates', 'ling-daw', 'src', 'prism_categories.txt')
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('\n'.join(out))
+    return {c: len(v) for c, v in groups.items()}
+
+
 def text(name, p):
     lines = ['# Ling Prism patch - edit freely; load from the Parameters tab', 'name = "%s"' % name, 'type = prism']
     toks = ['%s=%.4f' % (k.replace(' ', '_'), v) for k, v in p.items()]
@@ -438,7 +504,10 @@ def main():
     with open(ENGINE_TXT, 'w', encoding='utf-8', newline='\n') as f:
         f.write('\n'.join(engine))
     patch_rust()
+    import gen_prism_genre
+    counts = write_categories(NAMES, gen_prism_genre.CATEGORIES)
     print('wrote %d presets' % len(NAMES))
+    print(', '.join('%s %d' % (k, v) for k, v in sorted(counts.items(), key=lambda kv: -kv[1])))
 
 
 if __name__ == '__main__':

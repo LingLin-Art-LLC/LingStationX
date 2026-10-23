@@ -1,0 +1,64 @@
+# Render every LingStation project with the current engine and save a copy of each project in the latest format.
+#   python tools/render_jobs.py                                  (writes renders/_jobs.txt)
+#   ling run --interp tools/render_all.ling [--redo 1] [--only "Hikari"]
+# For each project: renders/<name>/<name>.ogg (the song) and renders/<name>/<name>.json (the project, re-saved by this build).
+
+fn ra_render(path_out, end_beat) {
+    if daw_render_start(path_out, 0.0, end_beat, 3.0, 16.0, "ogg", 0.5, 0.0) < 0.5 {
+        println("   !! a render is already running")
+        return false
+    }
+    bind t0 = time_now()
+    while daw_render_state() < 1.5 { sleep(120) }
+    bind rs = daw_render_state()
+    bind msg = daw_render_message()
+    daw_render_ack()
+    println("   ", msg, "  (", num_str(round(time_now() - t0)), " s)")
+    return rs < 2.5
+}
+
+fn ra_main() {
+    bind redo = cli_arg("redo", "0") == "1"
+    bind only = cli_arg("only", "")
+    bind lines = str_split(read_file("renders/_jobs.txt"), "\n")
+    bind i = 0.0
+    bind done = 0.0
+    bind failed = 0.0
+    while i < len(lines) {
+        bind ln = str_trim(list_get(lines, i))
+        bind kv = str_split(ln, "\t")
+        bind i = i + 1.0
+        if len(kv) < 1.5 { continue_marker() }
+        if len(kv) >= 1.5 {
+            bind name = list_get(kv, 0)
+            bind path = list_get(kv, 1)
+            if only == "" || only == name {
+                bind dir = "renders/" + name
+                bind ogg = dir + "/" + name + ".ogg"
+                println("== ", name)
+                if !redo && file_exists(ogg) && file_size(ogg) > 20000.0 {
+                    println("   already rendered")
+                } else if daw_project_load(path) < 0.5 {
+                    println("   !! cannot open ", path, ": ", daw_status())
+                    bind failed = failed + 1.0
+                } else {
+                    bind end = ceil(daw_end_beat() / 4.0) * 4.0
+                    println("   ", num_str(daw_track_count()), " tracks, ", num_str(end / 4.0), " bars at ", num_str(daw_bpm()), " BPM")
+                    if end < 4.0 {
+                        println("   nothing to render")
+                    } else {
+                        fs_mkdir("renders")
+                        fs_mkdir(dir)
+                        if ra_render(ogg, end) { bind done = done + 1.0 } else { bind failed = failed + 1.0 }
+                        if daw_project_save_copy(dir + "/" + name + ".json") < 0.5 { println("   !! could not save the project copy") }
+                    }
+                }
+            }
+        }
+    }
+    println("== finished: ", num_str(done), " rendered, ", num_str(failed), " failed")
+}
+
+fn continue_marker() { return 0.0 }
+
+bind start = do { ra_main() }

@@ -1,0 +1,199 @@
+# ━━━ konnarian.ling — the Konnarian font (assets/fonts/KonnarianTrue.otf): Daemon letters stacked into syllable blocks ━━━
+# The font carries its syllables on the Hangul code points: a block is initial + vowel (+ final), each piece a Daemon letter under
+# the Revised Romanization (ㄱ g, ㄴ n, ㄷ d, ㄹ r / l, ㅁ m, ㅂ b, ㅅ s, ㅈ j, ㅊ ch, ㅋ k, ㅌ t, ㅍ p, ㅎ h; ㅏ a, ㅐ ae, ㅓ eo, ㅔ e, ㅗ o,
+# ㅜ u, ㅡ eu, ㅣ i, y- and w- glides), so kn_hangul turns romanized text into blocks (hangul.ling holds the 11172 syllables).
+# It also has ♭ ♮ ♯, superscript digits (octaves), its own numerals and the consonant letters; its vowel letters and - = # + ^ & * _
+# are zero-width marks that stack on the letter before, so text drawn in it sends those to the normal font (kn_plain).
+# A note reads as a solfège block: 도 레 미 파 솔 라 시, then ♯ and the octave raised, e.g. C#5 = 도♯⁵; an audio clip is 샘플 (sample).
+
+# ── romanization → blocks ───────────────────────────────────────────────────
+fn kn_onsets() { return ["g", "kk", "n", "d", "tt", "r", "m", "b", "pp", "s", "ss", "", "j", "jj", "ch", "k", "t", "p", "h"] }
+fn kn_finals() { return ["", "g", "kk", "gs", "n", "nj", "nh", "d", "l", "lg", "lm", "lb", "ls", "lt", "lp", "lh", "m", "b", "bs", "s", "ss", "ng", "j", "ch", "k", "t", "p", "h"] }
+# vowel spellings, longest first, and the vowel index each one is
+fn kn_vowels() { return ["yae", "yeo", "wae", "ae", "ya", "eo", "ye", "wa", "oe", "yo", "wo", "we", "wi", "yu", "eu", "ui", "a", "e", "o", "u", "i", "y", "w"] }
+fn kn_vowel_idx() { return [3.0, 6.0, 10.0, 1.0, 2.0, 4.0, 7.0, 9.0, 11.0, 12.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 0.0, 5.0, 8.0, 13.0, 20.0, 20.0, 13.0] }
+
+# the index of s in the list, -1 when it is not there (list_index in presets.ling answers 0 for that)
+fn kn_find(l, s) {
+    bind i = 0.0
+    while i < len(l) {
+        if list_get(l, i) == s { return i }
+        bind i = i + 1.0
+    }
+    return 0.0 - 1.0
+}
+fn kn_letter(ch) { return ch != "" && str_find("abcdefghijklmnopqrstuvwxyz", ch) >= 0.0 }
+fn kn_vowel(ch) { return ch != "" && str_find("aeiou", ch) >= 0.0 }
+# a consonant that can start or end a block (y and w go with the vowels)
+fn kn_cons(ch) { return ch != "" && str_find("bcdfghjklmnpqrstvxz", ch) >= 0.0 }
+fn kn_double(two) { return two == "kk" || two == "tt" || two == "pp" || two == "ss" || two == "jj" || two == "ch" }
+
+# English spellings the script has no letter for, written the way the romanization would: c k, ck k, th t, ph p, sh s, q k, x ks, f p, v b, z j
+fn kn_norm(text) {
+    bind s = str_lower(text)
+    bind n = str_len(s)
+    bind out = ""
+    bind i = 0.0
+    while i < n {
+        bind ch = str_slice(s, i, 1.0)
+        bind two = str_slice(s, i, 2.0)
+        if two == "ch" {
+            bind out = out + "ch"
+            bind i = i + 2.0
+        } else if two == "ck" || two == "th" || two == "ph" || two == "sh" {
+            if two == "ck" { bind out = out + "k" }
+            else if two == "th" { bind out = out + "t" }
+            else if two == "ph" { bind out = out + "p" }
+            else { bind out = out + "s" }
+            bind i = i + 2.0
+        } else {
+            if ch == "c" || ch == "q" { bind out = out + "k" }
+            else if ch == "x" { bind out = out + "ks" }
+            else if ch == "f" { bind out = out + "p" }
+            else if ch == "v" { bind out = out + "b" }
+            else if ch == "z" { bind out = out + "j" }
+            else { bind out = out + ch }
+            bind i = i + 1.0
+        }
+    }
+    return kn_dedupe(out)
+}
+# a doubled consonant the script does not write twice (ll nn tt pp dd ...) becomes one; ss and kk are its own tense letters ㅆ ㄲ and stay
+fn kn_dedupe(s) {
+    bind n = str_len(s)
+    bind out = ""
+    bind prev = ""
+    bind i = 0.0
+    while i < n {
+        bind ch = str_slice(s, i, 1.0)
+        bind dup = kn_cons(ch) && ch == prev && ch != "s" && ch != "k"
+        if !dup { bind out = out + ch }
+        bind prev = ch
+        bind i = i + 1.0
+    }
+    return out
+}
+
+# one block starting at letter i of the normalized text: [block, index after it]
+fn kn_block_at(s, i) {
+    bind n = str_len(s)
+    bind j = i
+    bind one = str_slice(s, j, 1.0)
+    bind two = str_slice(s, j, 2.0)
+    # initial
+    bind l = 11.0
+    if kn_double(two) {
+        bind l = kn_find(kn_onsets(), two)
+        bind j = j + 2.0
+    } else if kn_cons(one) {
+        bind l = kn_find(kn_onsets(), one)
+        if one == "l" { bind l = 5.0 }
+        if l < 0.0 { bind l = 11.0 }
+        bind j = j + 1.0
+    }
+    # vowel: the longest spelling that fits
+    bind v = 0.0 - 1.0
+    bind vs = kn_vowels()
+    bind vi = kn_vowel_idx()
+    bind k = 0.0
+    while k < len(vs) && v < 0.0 {
+        bind sp = list_get(vs, k)
+        if str_slice(s, j, str_len(sp)) == sp {
+            bind v = list_get(vi, k)
+            bind j = j + str_len(sp)
+        }
+        bind k = k + 1.0
+    }
+    if v < 0.0 {
+        # a letter that starts no block is passed through; a consonant with no vowel gets ㅡ
+        if j == i { return [one, i + 1.0] }
+        bind v = 18.0
+    }
+    # final: the consonants up to the next vowel or the end of the word
+    bind e = j
+    while e < n && kn_cons(str_slice(s, e, 1.0)) { bind e = e + 1.0 }
+    bind run = str_replace(str_slice(s, j, e - j), "r", "l")
+    bind nxt = str_slice(s, e, 1.0)
+    bind t = 0.0
+    if run != "" {
+        bind fin = run
+        if kn_vowel(nxt) || nxt == "y" || nxt == "w" {
+            # the next block needs an initial: the last letter (two for kk tt pp ss jj ch) stays for it
+            bind keep = 1.0
+            if str_len(run) >= 2.0 && kn_double(str_slice(run, str_len(run) - 2.0, 2.0)) { bind keep = 2.0 }
+            bind fin = str_slice(run, 0.0, str_len(run) - keep)
+        }
+        bind fs = kn_finals()
+        bind t = kn_find(fs, fin)
+        bind used = str_len(fin)
+        if t < 0.0 {
+            # not a cluster the script writes as one final: the longest start of it that is, the rest begins new blocks
+            bind t = kn_find(fs, str_slice(fin, 0.0, 2.0))
+            bind used = 2.0
+            if t < 0.0 || str_len(fin) < 2.0 {
+                bind t = kn_find(fs, str_slice(fin, 0.0, 1.0))
+                bind used = 1.0
+            }
+            if t < 0.0 {
+                bind t = 0.0
+                bind used = 0.0
+            }
+        }
+        bind j = j + used
+    }
+    return [hangul_block(l, v, t), j]
+}
+
+# romanized text as syllable blocks; digits, spaces and punctuation stay as they are
+fn kn_hangul(text) {
+    bind s = kn_norm(text)
+    bind n = str_len(s)
+    bind out = ""
+    bind i = 0.0
+    while i < n {
+        bind ch = str_slice(s, i, 1.0)
+        if kn_letter(ch) {
+            bind r = kn_block_at(s, i)
+            bind out = out + list_get(r, 0)
+            bind i = list_get(r, 1)
+        } else {
+            bind out = out + ch
+            bind i = i + 1.0
+        }
+    }
+    return out
+}
+# the same, remembered per text (names are drawn every frame)
+fn kn_hangul_cached(text) {
+    bind key = "kn_h:" + text
+    if st_has(key) > 0.5 { return st_get(key, "") }
+    bind out = kn_hangul(text)
+    st_set(key, out)
+    return out
+}
+
+# ── notes ───────────────────────────────────────────────────────────────────
+fn kn_solfege(k) { return list_get(["도", "도", "레", "레", "미", "파", "파", "솔", "솔", "라", "라", "시"], k % 12.0) }
+fn kn_sharp(k) {
+    bind p = k % 12.0
+    return p == 1.0 || p == 3.0 || p == 6.0 || p == 8.0 || p == 10.0
+}
+# a whole number as the font's superscript digits (the octave)
+fn kn_sup(n) {
+    bind digs = "⁰¹²³⁴⁵⁶⁷⁸⁹"
+    bind s = num_str(floor(max(n, 0.0)))
+    bind out = ""
+    bind i = 0.0
+    while i < str_len(s) {
+        bind d = to_number(str_slice(s, i, 1.0))
+        bind out = out + str_slice(digs, min(max(d, 0.0), 9.0), 1.0)
+        bind i = i + 1.0
+    }
+    return out
+}
+
+# ── what the font can draw ──────────────────────────────────────────────────
+# ASCII the font draws well: its numerals, the consonant letters and most punctuation (half the height of a block, so callers draw them larger)
+fn kn_ascii(ch) { return ch != "" && str_find(" !\"$%'(),./0123456789:;<>?@BCDFGHJKLMNPQRSTVWXYZ[\\]`bcdfghjklmnpqrstvwxyz{|}~", ch) >= 0.0 }
+# ASCII the font only has as zero-width stacking marks: drawn with the normal font instead
+fn kn_plain(ch) { return ch != "" && str_find("AEIOUaeiou-=#+^&*_", ch) >= 0.0 }

@@ -1,0 +1,20 @@
+LingStation
+Copyright (c) Ling Lin. Licensed under Apache-2.0 OR MIT, at your option (see https://ling-lang.org).
+
+This installer also carries third-party material, each under its own terms:
+
+  Qwen3 language models (Qwen3-0.6B, Qwen3-1.7B, Qwen3-4B, GGUF quantisations)
+      Copyright (c) Alibaba Cloud / Qwen team. Apache License 2.0. https://huggingface.co/Qwen
+
+  Whisper speech recognition model (OpenAI) in CTranslate2 format (Systran/faster-whisper-small)
+      Copyright (c) OpenAI. MIT License. https://github.com/openai/whisper
+      Conversion: Systran, MIT License. https://huggingface.co/Systran
+
+  The Rust crates the program is built from (candle, tokenizers, cpal, symphonia, ...)
+      Apache-2.0 and/or MIT. Their notices are in the program's source distribution.
+
+  Daemon and Chesilin fonts: Ling Lin.
+
+LingStation does not send your music, voice or text anywhere: the AI helper and speech recognition run on this computer.
+Optional: if ffmpeg is installed and on your PATH, LingStation uses it for MP4 karaoke export and WavPack import. ffmpeg is not part of this
+installer.

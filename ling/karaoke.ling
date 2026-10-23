@@ -1,0 +1,401 @@
+# ━━━ karaoke.ling — File > Export Karaoke: subtitles (ASS, SRT, LRC), an HTML karaoke player and an MP4, with a look you can set ━━━
+# The words come from the lyric clips (Lyrics > Fit...). State keys: kar_*.
+
+fn kar_hex(s) {
+    bind v = 0.0
+    bind t = str_lower(s)
+    bind i = 0.0
+    while i < str_len(t) {
+        bind d = str_find("0123456789abcdef", str_slice(t, i, 1.0))
+        if d >= 0.0 { bind v = v * 16.0 + d }
+        bind i = i + 1.0
+    }
+    return v
+}
+fn kar_rgb(s) {
+    bind v = kar_hex(s)
+    return c_rgb(floor(v / 65536.0) % 256.0, floor(v / 256.0) % 256.0, v % 256.0)
+}
+fn kar_hexcol(key, dflt) {
+    bind s = str_trim(st_get(key, dflt))
+    if str_len(s) != 6.0 { return dflt }
+    return s
+}
+
+fn kar_backgrounds() {
+    return [["NIGHT", "10182a", "2a1640"], ["SUNSET", "3a1030", "a8452a"], ["OCEAN", "06202e", "0d5a73"], ["MONO", "101010", "303030"], ["PAPER", "efe6d4", "d9cba8"], ["GREEN", "04170f", "0e5a34"]]
+}
+fn kar_cursors() { return ["sweep", "pop", "fill", "ball", "underline", "block", "arrow", "none"] }
+# a small tile-lettered label; returns where the control after it starts
+fn kar_lab(x, y, t) {
+    ds_word(x, y, 8.0, t, ds_col("ink"), false)
+    return x + ds_word_w(8.0, t) + 12.0
+}
+fn kar_swatches() { return ["ffffff", "ffc83c", "ff5a5a", "5ac8ff", "7dff8a", "d98cff", "ff9be0", "000000"] }
+
+fn kar_open() {
+    if st_has("kar_size") < 0.5 {
+        st_set("kar_size", 64.0)
+        st_set("kar_unsung", "ffffff")
+        st_set("kar_sung", "ffc83c")
+        st_set("kar_outline", "000000")
+        st_set("kar_cursorc", "ffffff")
+        st_set("kar_outw", 4.0)
+        st_set("kar_outa", 1.0)
+        st_set("kar_texta", 1.0)
+        st_set("kar_shadow", 2.0)
+        st_set("kar_lines", 2.0)
+        st_set("kar_ribbon", 1.0)
+        st_set("kar_count", 1.0)
+        st_set("kar_bold", 1.0)
+        st_set("kar_f_ass", 1.0)
+        st_set("kar_f_srt", 1.0)
+        st_set("kar_f_lrc", 1.0)
+        st_set("kar_f_html", 1.0)
+        st_set("kar_res", 1.0)
+    }
+    bind pp = daw_project_path()
+    bind nm = daw_project_name()
+    bind base = safe_folder_name(sel(str_len(nm) < 1.0, "Untitled", nm))
+    st_set("kar_dir", sel(pp != "", fs_join(fs_parent(pp), "renders"), fs_join(st_get("default_root", "."), "renders")))
+    st_set("kar_base", base + " karaoke")
+    st_set("kar_msg", "")
+    st_set("kar_state", 0.0)
+    st_set("kar_scan", daw_kar_scan())
+    st_set("kar_ff", daw_kar_ffmpeg())
+    # every lyric track is in by default
+    bind sc = st_get("kar_scan", [])
+    bind n = list_get(sc, 3)
+    bind i = 0.0
+    while i < n {
+        st_set("kar_tr" + num_str(list_get(sc, 4.0 + i * 3.0)), 1.0)
+        bind i = i + 1.0
+    }
+    modal_open("karaoke")
+}
+
+fn kar_tracks_str() {
+    bind sc = st_get("kar_scan", [])
+    bind n = list_get(sc, 3)
+    bind out = ""
+    bind i = 0.0
+    while i < n {
+        bind t = list_get(sc, 4.0 + i * 3.0)
+        if st_get("kar_tr" + num_str(t), 1.0) > 0.5 { bind out = out + sel(out == "", "", ",") + num_str(t) }
+        bind i = i + 1.0
+    }
+    return out
+}
+
+fn kar_audio_name() {
+    if st_get("kar_audio", 0.0) > 1.5 { return "" }
+    return st_get("kar_base", "karaoke") + sel(st_get("kar_afmt", 0.0) > 0.5, ".ogg", ".wav")
+}
+
+fn kar_opts() {
+    bind res = st_get("kar_res", 1.0)
+    bind rw = list_get([1280.0, 1920.0, 2560.0, 3840.0], res)
+    bind rh = list_get([720.0, 1080.0, 1440.0, 2160.0], res)
+    bind bgs = list_get(kar_backgrounds(), st_get("kar_bg", 0.0))
+    bind fm = st_get("kar_font", 0.0)
+    bind fontfile = sel(fm > 2.5, st_get("kar_fontfile", ""), sel(fm > 1.5, fs_join(kar_fonts_dir(), "Chesilin.ttf"), sel(fm > 0.5, fs_join(kar_fonts_dir(), "Daemon.otf"), "")))
+    bind o = "size=" + num_str(st_get("kar_size", 64.0)) + ";w=" + num_str(rw) + ";h=" + num_str(rh)
+    bind o = o + ";unsung=" + kar_hexcol("kar_unsung", "ffffff") + ";sung=" + kar_hexcol("kar_sung", "ffc83c") + ";outline=" + kar_hexcol("kar_outline", "000000") + ";cursorc=" + kar_hexcol("kar_cursorc", "ffffff")
+    bind o = o + ";outw=" + num_str(st_get("kar_outw", 4.0)) + ";outa=" + num_str(st_get("kar_outa", 1.0)) + ";texta=" + num_str(st_get("kar_texta", 1.0)) + ";shadow=" + num_str(st_get("kar_shadow", 2.0))
+    bind o = o + ";bg1=" + list_get(bgs, 1.0) + ";bg2=" + list_get(bgs, 2.0) + ";lines=" + num_str(st_get("kar_lines", 2.0)) + ";cursor=" + list_get(kar_cursors(), st_get("kar_cursor", 0.0))
+    bind o = o + ";pitchcolor=" + num_str(st_get("kar_pitch", 0.0)) + ";ribbon=" + num_str(st_get("kar_ribbon", 1.0)) + ";countdown=" + num_str(st_get("kar_count", 1.0)) + ";bold=" + num_str(st_get("kar_bold", 1.0)) + ";upper=" + num_str(st_get("kar_upper", 0.0))
+    bind o = o + ";fontfile=" + fontfile + ";fontsdir=" + kar_fonts_dir() + ";tracks=" + kar_tracks_str() + ";audio=" + kar_audio_name()
+    return o
+}
+
+fn kar_fonts_dir() {
+    if file_exists("assets/fonts/Daemon.otf") { return "assets/fonts" }
+    return "../assets/fonts"
+}
+
+fn kar_formats() {
+    bind f = ""
+    if st_get("kar_f_ass", 1.0) > 0.5 || st_get("kar_f_video", 0.0) > 0.5 { bind f = f + "ass," }
+    if st_get("kar_f_srt", 1.0) > 0.5 { bind f = f + "srt," }
+    if st_get("kar_f_lrc", 1.0) > 0.5 { bind f = f + "lrc," }
+    if st_get("kar_f_html", 1.0) > 0.5 { bind f = f + "html," }
+    return f
+}
+
+# the vocal tracks (the ones carrying lyrics) stay out of an instrumental backing track
+fn kar_mute_list() {
+    if st_get("kar_audio", 0.0) > 0.5 { return "" }
+    return kar_tracks_str()
+}
+
+fn kar_export() {
+    bind dir = st_get("kar_dir", "")
+    bind base = st_get("kar_base", "karaoke")
+    if dir == "" || base == "" { st_set("kar_msg", "Choose a folder and a name first.") return 0.0 }
+    bind files = daw_kar_write(dir, base, kar_opts(), kar_formats())
+    if len(files) < 0.5 { st_set("kar_msg", daw_status()) return 0.0 }
+    st_set("kar_msg", "Wrote " + num_str(len(files)) + " file(s) to " + dir)
+    st_set("kar_state", 0.0)
+    if st_get("kar_audio", 0.0) < 2.5 && kar_audio_name() != "" {
+        bind ap = fs_join(dir, kar_audio_name())
+        bind ok = daw_render_start(ap, 0.0, ceil(daw_end_beat()), 1.5, 16.0, sel(st_get("kar_afmt", 0.0) > 0.5, "ogg", "wav"), 0.6, 0.0, 0.0, kar_mute_list())
+        if ok > 0.5 { st_set("kar_state", 1.0) } else { st_set("kar_msg", "A render is already running.") }
+    } else if st_get("kar_f_video", 0.0) > 0.5 {
+        kar_start_video()
+    }
+}
+
+fn kar_start_video() {
+    bind ok = daw_kar_video(st_get("kar_dir", ""), st_get("kar_base", "karaoke"), kar_opts())
+    if ok > 0.5 { st_set("kar_state", 2.0) } else { st_set("kar_msg", daw_status()) st_set("kar_state", 0.0) }
+}
+
+# called every frame: follows the audio render and then the video
+fn kar_tick() {
+    bind s = st_get("kar_state", 0.0)
+    if s > 0.5 && s < 1.5 {
+        bind rs = daw_render_state()
+        if rs > 1.5 {
+            bind msg = daw_render_message()
+            daw_render_ack()
+            if rs < 2.5 {
+                st_set("kar_msg", "Audio rendered. " + sel(st_get("kar_f_video", 0.0) > 0.5, "Making the video...", ""))
+                if st_get("kar_f_video", 0.0) > 0.5 { kar_start_video() } else { st_set("kar_state", 0.0) st_set("status", "Karaoke export finished: " + st_get("kar_dir", "")) }
+            } else { st_set("kar_msg", msg) st_set("kar_state", 0.0) }
+        }
+    } else if s > 1.5 {
+        bind vs = daw_kar_video_state()
+        if vs > 1.5 {
+            bind vm = daw_kar_video_message()
+            daw_kar_video_ack()
+            st_set("kar_msg", vm)
+            st_set("status", vm)
+            st_set("kar_state", 0.0)
+        }
+    }
+}
+
+# one colour: label, swatches and a hex field
+fn kar_color(id, x, y, key, label, dflt) {
+    g_text(x, y + 4.0, 11.0, C_TEXT_DIM, label)
+    bind sw = kar_swatches()
+    bind i = 0.0
+    while i < len(sw) {
+        bind c = list_get(sw, i)
+        bind sx = x + 92.0 + i * 20.0
+        px_rect(sx, y + 2.0, 16.0, 16.0, kar_rgb(c))
+        px_outline(sx, y + 2.0, 16.0, 16.0, sel(kar_hexcol(key, dflt) == c, 16777215.0, ds_col("ink")), sel(kar_hexcol(key, dflt) == c, 1.0, 0.7))
+        if u_hot(sx, y + 2.0, 16.0, 16.0) && u_pressed() { st_set(key, c) }
+        bind i = i + 1.0
+    }
+    bind hv = u_textfield(id, x + 258.0, y, 62.0, 20.0, st_get(key, dflt))
+    if hv != st_get(key, dflt) { st_set(key, hv) }
+    px_rect(x + 326.0, y + 2.0, 16.0, 16.0, kar_rgb(kar_hexcol(key, dflt)))
+    px_outline(x + 326.0, y + 2.0, 16.0, 16.0, 16777215.0, 0.8)
+}
+
+fn kar_slider(id, x, y, label, key, lo, hi, dflt, col, unit) {
+    g_text(x, y + 3.0, 11.0, C_TEXT_DIM, label)
+    bind v = st_get(key, dflt)
+    bind nv = u_hslider(id, x + 92.0, y, 170.0, 18.0, v, lo, hi, col)
+    if u_has(nv) { st_set(key, nv) bind v = nv }
+    g_text(x + 270.0, y + 3.0, 11.0, C_TEXT, fmt1(v) + unit)
+}
+
+# a preview of the look: the first line, with the cursor sweeping across it
+fn kar_preview(x, y, w, h) {
+    bind bgs = list_get(kar_backgrounds(), st_get("kar_bg", 0.0))
+    bind c1 = kar_rgb(list_get(bgs, 1.0))
+    bind c2 = kar_rgb(list_get(bgs, 2.0))
+    bind k = 0.0
+    while k < 12.0 {
+        g_rect(x, y + h * k / 12.0, w, h / 12.0 + 1.0, c_mix(c1, c2, k / 11.0))
+        bind k = k + 1.0
+    }
+    px_outline(x, y, w, h, ds_col("func"), 0.8)
+    ds_brackets(x - 1.0, y - 1.0, w + 2.0, h + 2.0, 8.0, ds_col("func"))
+    bind ls = daw_kar_lines(1.0, kar_tracks_str())
+    bind txt = sel(len(ls) > 0.5, list_get(ls, 0), "Your lyrics appear here")
+    bind fm = st_get("kar_font", 0.0)
+    bind fid = sel(fm > 0.5 && fm < 1.5, st_get("trk_f1", 0.0 - 1.0), sel(fm > 1.5 && fm < 2.5, st_get("trk_f2", 0.0 - 1.0), st_get("font", 0.0)))
+    if fid < 0.0 || fm > 2.5 { bind fid = st_get("font", 0.0) }
+    bind size = clampf(st_get("kar_size", 64.0) * 0.32, 12.0, 40.0)
+    if st_get("kar_upper", 0.0) > 0.5 { bind txt = str_upper(txt) }
+    bind tw = font_width(fid, size, txt)
+    if tw > w - 20.0 { bind txt = px_fit(fid, size, w - 20.0, txt)
+        bind tw = font_width(fid, size, txt) }
+    bind tx = x + (w - tw) * 0.5
+    bind ty = y + h * 0.5 - size * 0.5
+    bind oc = kar_rgb(kar_hexcol("kar_outline", "000000"))
+    bind oa = st_get("kar_outa", 1.0)
+    bind ot = st_get("kar_outw", 4.0) * 0.32
+    bind ocm = c_mix(c_mix(c1, c2, 0.5), oc, oa)
+    bind un = c_mix(c_mix(c1, c2, 0.5), kar_rgb(kar_hexcol("kar_unsung", "ffffff")), st_get("kar_texta", 1.0))
+    bind su = c_mix(c_mix(c1, c2, 0.5), kar_rgb(kar_hexcol("kar_sung", "ffc83c")), st_get("kar_texta", 1.0))
+    if ot > 0.3 {
+        bind a = 0.0
+        while a < 8.0 {
+            px_text(fid, tx + cos(a * 0.7854) * ot, ty + sin(a * 0.7854) * ot, size, ocm, txt)
+            bind a = a + 1.0
+        }
+    }
+    px_text(fid, tx, ty, size, un, txt)
+    bind prog = (st_get("now", 0.0) * 0.35) % 1.4
+    bind cur = st_get("kar_cursor", 0.0)
+    if cur < 0.5 {
+        u_clip(x, y, tx - x + tw * min(prog, 1.0), h)
+        px_text(fid, tx, ty, size, su, txt)
+        u_unclip()
+    } else if cur < 2.5 || cur > 6.5 {
+        if prog > 0.5 { px_text(fid, tx, ty, size, su, txt) }
+    } else {
+        u_clip(x, y, tx - x + tw * min(prog, 1.0), h)
+        px_text(fid, tx, ty, size, su, txt)
+        u_unclip()
+        bind bx = tx + tw * min(prog, 1.0)
+        if cur < 3.5 { g_disc(bx, ty - size * 0.35 - abs(sin(prog * 12.0)) * size * 0.3, size * 0.13, kar_rgb(kar_hexcol("kar_cursorc", "ffffff"))) }
+        if cur > 3.5 && cur < 4.5 { px_rect(tx, ty + size * 1.05, tw * min(prog, 1.0), 3.0, kar_rgb(kar_hexcol("kar_cursorc", "ffffff"))) }
+        if cur > 4.5 && cur < 5.5 { px_rect(bx - 2.0, ty - 2.0, 4.0, size + 4.0, kar_rgb(kar_hexcol("kar_cursorc", "ffffff"))) }
+        if cur > 5.5 { g_tri(bx - size * 0.15, ty - size * 0.2, bx + size * 0.15, ty - size * 0.2, bx, ty + size * 0.05, kar_rgb(kar_hexcol("kar_cursorc", "ffffff"))) }
+    }
+    g_text(x + 6.0, y + h - 14.0, 9.0, c_mix(c2, 16777215.0, 0.6), "preview (the exported look is exact)")
+}
+
+fn modal_karaoke() {
+    win_begin("Export Karaoke", 860.0, 700.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    bind sc = st_get("kar_scan", [])
+    ds_word(x + 16.0, y + 2.0, 11.0, "KARAOKE", ds_col("mod"), true)
+    bind ns = list_get(sc, 0)
+    bind nl = list_get(sc, 1)
+    if ns < 0.5 {
+        g_text(x + 140.0, y + 4.0, 12.0, ds_col("asm"), "No lyrics in the project yet: open Lyrics and use Fit... on a clip's notes.")
+    } else {
+        g_text(x + 140.0, y + 4.0, 12.0, C_TEXT_DIM, num_str(nl) + " lines, " + num_str(ns) + " syllables, " + num_str(floor(list_get(sc, 2) / 60.0)) + ":" + pad2(floor(list_get(sc, 2) % 60.0)) + " long")
+    }
+    # ── left: where, what, which tracks ──
+    bind lx = x + 16.0
+    g_text(lx, y + 36.0, 11.0, C_TEXT_DIM, "Folder")
+    bind dv = u_textfield("kar_dir_f", lx + 50.0, y + 32.0, 270.0, 22.0, st_get("kar_dir", ""))
+    if dv != st_get("kar_dir", "") { st_set("kar_dir", dv) }
+    if u_button("kar_browse", lx + 326.0, y + 32.0, 70.0, 22.0, "Browse", 0.0) {
+        bind p = dlg_folder("Karaoke export folder")
+        if p != "" { st_set("kar_dir", p) }
+    }
+    g_text(lx, y + 64.0, 11.0, C_TEXT_DIM, "Name")
+    bind bv = u_textfield("kar_base_f", lx + 50.0, y + 60.0, 346.0, 22.0, st_get("kar_base", ""))
+    if bv != st_get("kar_base", "") { st_set("kar_base", bv) }
+    ds_word(lx, y + 98.0, 9.0, "FILES", ds_col("ink"), false)
+    bind fl = [["kar_f_ass", "ASS"], ["kar_f_srt", "SRT"], ["kar_f_lrc", "LRC"], ["kar_f_html", "HTML PLAYER"]]
+    bind fx = lx
+    bind i = 0.0
+    while i < 4.0 {
+        bind it = list_get(fl, i)
+        bind on = st_get(list_get(it, 0), 1.0) > 0.5
+        bind r = ds_switch("ksw" + num_str(i), fx, y + 118.0, 14.0, list_get(it, 1), on, ds_col("ctl"), "Write " + list_get(it, 1))
+        if r >= 0.0 { st_set(list_get(it, 0), r) }
+        bind fx = fx + 14.0 + 12.0 + ds_word_w(12.0, list_get(it, 1)) + 14.0
+        bind i = i + 1.0
+    }
+    bind hasff = st_get("kar_ff", "") != ""
+    bind vr = ds_switch("ksw_v", lx, y + 144.0, 14.0, "MP4 VIDEO", st_get("kar_f_video", 0.0) > 0.5 && hasff, ds_col("lit"), sel(hasff, "Burn the subtitles onto a background with the audio (ffmpeg)", "Needs ffmpeg, which was not found"))
+    if vr >= 0.0 && hasff { st_set("kar_f_video", vr) }
+    g_text(lx + 150.0, y + 146.0, 10.0, C_TEXT_DIM, sel(hasff, "ffmpeg found", "no ffmpeg: MP4 off"))
+    bind ab = kar_lab(lx, y + 182.0, "AUDIO")
+    bind an = ds_selector("kar_asel", ab, y + 178.0, 10.0, ["INSTRUMENTAL", "FULL MIX", "NONE"], st_get("kar_audio", 0.0), ds_col("call"), "Backing audio")
+    if an >= 0.0 { st_set("kar_audio", an) }
+    bind fn2 = ds_selector("kar_afsel", ab, y + 198.0, 10.0, ["WAV", "OGG"], st_get("kar_afmt", 0.0), ds_col("call"), "Audio format")
+    if fn2 >= 0.0 { st_set("kar_afmt", fn2) }
+    g_text(ab + 90.0, y + 200.0, 10.0, C_TEXT_DIM, "Instrumental leaves the lyric tracks out of the mix")
+    ds_word(lx, y + 232.0, 9.0, "LYRIC TRACKS", ds_col("ink"), false)
+    bind nt = list_get(sc, 3)
+    bind ti = 0.0
+    while ti < min(nt, 6.0) {
+        bind tt = list_get(sc, 4.0 + ti * 3.0)
+        bind tn = list_get(sc, 5.0 + ti * 3.0)
+        bind on = st_get("kar_tr" + num_str(tt), 1.0) > 0.5
+        bind r = ds_switch("ktr" + num_str(tt), lx, y + 252.0 + ti * 22.0, 14.0, "", on, c_track(tt), "Use this track's lyrics")
+        if r >= 0.0 { st_set("kar_tr" + num_str(tt), r) }
+        g_text_fit(lx + 26.0, y + 253.0 + ti * 22.0, 340.0, 12.0, C_TEXT, tn + "  (" + num_str(list_get(sc, 6.0 + ti * 3.0)) + " notes)")
+        bind ti = ti + 1.0
+    }
+    # what the first lines read like
+    ds_word(lx, y + 396.0, 9.0, "FIRST LINES", ds_col("ink"), false)
+    bind ls = daw_kar_lines(6.0, kar_tracks_str())
+    bind li = 0.0
+    while li < len(ls) / 3.0 {
+        g_text(lx, y + 416.0 + li * 18.0, 11.0, C_TEXT_DIM, fmt1(list_get(ls, li * 3.0 + 1.0)) + "s")
+        g_text_fit(lx + 52.0, y + 416.0 + li * 18.0, 340.0, 11.0, C_TEXT, list_get(ls, li * 3.0))
+        bind li = li + 1.0
+    }
+    # ── right: the look ──
+    bind rx = x + 430.0
+    kar_preview(rx, y + 30.0, 414.0, 118.0)
+    bind fb = kar_lab(rx, y + 162.0, "FONT")
+    bind fo = ds_selector("kar_fsel", fb, y + 158.0, 9.0, ["DEFAULT", "DAEMON", "CHESILIN", "FILE"], st_get("kar_font", 0.0), ds_col("mod"), "Karaoke font")
+    if fo >= 0.0 {
+        st_set("kar_font", fo)
+        trk_fonts_load()
+        if fo > 2.5 {
+            bind p = dlg_open("Font file", "ttf,otf", st_get("kar_fontfile", ""))
+            if p != "" { st_set("kar_fontfile", p) } else { st_set("kar_font", 0.0) }
+        }
+    }
+    kar_slider("kar_sz", rx, y + 182.0, "Size", "kar_size", 24.0, 160.0, 64.0, ds_col("bind"), " px")
+    kar_color("kar_c1", rx, y + 206.0, "kar_unsung", "Text", "ffffff")
+    kar_color("kar_c2", rx, y + 230.0, "kar_sung", "Sung", "ffc83c")
+    kar_color("kar_c3", rx, y + 254.0, "kar_outline", "Outline", "000000")
+    kar_slider("kar_ow", rx, y + 280.0, "Outline thickness", "kar_outw", 0.0, 16.0, 4.0, ds_col("asm"), " px")
+    kar_slider("kar_oa", rx, y + 302.0, "Outline opacity", "kar_outa", 0.0, 1.0, 1.0, ds_col("asm"), "")
+    kar_slider("kar_ta", rx, y + 324.0, "Text opacity", "kar_texta", 0.1, 1.0, 1.0, ds_col("call"), "")
+    kar_slider("kar_sh", rx, y + 346.0, "Shadow", "kar_shadow", 0.0, 12.0, 2.0, ds_col("func"), " px")
+    bind cb = kar_lab(rx, y + 378.0, "CURSOR")
+    bind cu = ds_selector("kar_csel", cb, y + 374.0, 8.0, ["SWEEP", "POP", "FILL", "BALL", "BAR", "BLOCK", "ARROW", "NONE"], st_get("kar_cursor", 0.0), ds_col("ctl"), "Cursor")
+    if cu >= 0.0 { st_set("kar_cursor", cu) }
+    kar_color("kar_c4", rx, y + 396.0, "kar_cursorc", "Cursor colour", "ffffff")
+    bind bb = kar_lab(rx, y + 430.0, "BACKGROUND")
+    bind bgn = []
+    bind bi = 0.0
+    while bi < len(kar_backgrounds()) {
+        bind bgn = list_push(bgn, list_get(list_get(kar_backgrounds(), bi), 0))
+        bind bi = bi + 1.0
+    }
+    bind bgs = ds_selector("kar_bgsel", bb, y + 426.0, 8.0, bgn, st_get("kar_bg", 0.0), ds_col("call"), "Background")
+    if bgs >= 0.0 { st_set("kar_bg", bgs) }
+    bind lb = kar_lab(rx, y + 456.0, "LINES")
+    bind lns = ds_selector("kar_lsel", lb, y + 452.0, 10.0, ["1", "2", "3", "4"], st_get("kar_lines", 2.0) - 1.0, ds_col("bind"), "Lines on screen")
+    if lns >= 0.0 { st_set("kar_lines", lns + 1.0) }
+    bind sb = kar_lab(lb + ds_selector_w(10.0, ["1", "2", "3", "4"]) + 10.0, y + 456.0, "SIZE")
+    bind rs = ds_selector("kar_rsel", sb, y + 452.0, 8.0, ["720P", "1080P", "1440P", "4K"], st_get("kar_res", 1.0), ds_col("bind"), "Video size")
+    if rs >= 0.0 { st_set("kar_res", rs) }
+    bind tg = [["kar_pitch", "COLOUR BY PITCH", 0.0], ["kar_ribbon", "PITCH RIBBON", 1.0], ["kar_count", "COUNT-IN", 1.0], ["kar_bold", "BOLD", 1.0], ["kar_upper", "UPPERCASE", 0.0]]
+    bind gi = 0.0
+    while gi < 5.0 {
+        bind it = list_get(tg, gi)
+        bind on = st_get(list_get(it, 0), list_get(it, 2)) > 0.5
+        bind r = ds_switch("ktg" + num_str(gi), rx + floor(gi % 2.0) * 214.0, y + 486.0 + floor(gi / 2.0) * 22.0, 14.0, list_get(it, 1), on, ds_col("ctl"), list_get(it, 1))
+        if r >= 0.0 { st_set(list_get(it, 0), r) }
+        bind gi = gi + 1.0
+    }
+    # ── bottom: progress, message, buttons ──
+    kar_tick()
+    bind stt = st_get("kar_state", 0.0)
+    if stt > 0.5 && stt < 1.5 {
+        bind pg = daw_render_progress()
+        g_text(lx, y + 560.0, 12.0, C_TEXT_DIM, "Rendering the audio...")
+        px_outline(lx, y + 580.0, 800.0, 14.0, ds_col("ctl"), 0.7)
+        px_rect(lx + 1.0, y + 581.0, max(4.0, 798.0 * pg), 12.0, ds_col("ctl"), 0.8)
+    } else if stt > 1.5 {
+        g_text(lx, y + 560.0, 12.0, C_TEXT_DIM, "Making the video with ffmpeg...")
+        px_outline(lx, y + 580.0, 800.0, 14.0, ds_col("lit"), 0.7)
+        px_rect(lx + 1.0 + floor((st_get("now", 0.0) * 300.0) % 700.0), y + 581.0, 100.0, 12.0, ds_col("lit"), 0.8)
+    } else if st_get("kar_msg", "") != "" {
+        g_text_fit(lx, y + 560.0, 810.0, 12.0, ds_col("ctl"), st_get("kar_msg", ""))
+    }
+    bind busy = stt > 0.5
+    if u_button("kar_go", x + 300.0, y + 606.0, 140.0, 30.0, sel(busy, "Working...", "Export"), sel(busy, 0.0, C_SEL)) {
+        if !busy { kar_export() }
+    }
+    if u_button("kar_close", x + 452.0, y + 606.0, 100.0, 30.0, "Close", 0.0) { modal_close() }
+}

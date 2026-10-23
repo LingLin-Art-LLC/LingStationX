@@ -11,6 +11,9 @@ use "prism.ling"
 use "presets.ling"
 use "ai.ling"
 use "icons.ling"
+use "kindicons.ling"
+use "keymatch.ling"
+use "duck.ling"
 use "shell.ling"
 use "actions.ling"
 use "modals.ling"
@@ -27,8 +30,26 @@ use "smooth.ling"
 use "timeline.ling"
 use "pattern.ling"
 use "fixall.ling"
-use "vocal.ling"
+use "vedit.ling"
+use "rvc.ling"
+use "register.ling"
+use "cloud.ling"
+use "aisong.ling"
+use "vocalgen.ling"
 use "nodes.ling"
+use "hangul.ling"
+use "konnarian.ling"
+use "tracker.ling"
+use "sampler.ling"
+use "karaoke.ling"
+use "stt.ling"
+use "sheet.ling"
+use "trackerpdf.ling"
+use "sheetview.ling"
+use "glue.ling"
+use "scripts.ling"
+use "stomp.ling"
+use "mixai.ling"
 use "perf.ling"
 use "keys.ling"
 
@@ -118,6 +139,8 @@ fn keyboard() {
     }
     bind ctrl = key_down("lctrl") || key_down("rctrl")
     bind shift = key_down("lshift") || key_down("rshift")
+    # the vocal editor owns arrows / Delete / Ctrl+A while it is on screen with notes selected
+    if ve_keys(ctrl, shift) { return 0.0 }
     if ctrl {
         if key_pressed("z") {
             if shift { do_action("edit.redo") } else { do_action("edit.undo") }
@@ -143,9 +166,19 @@ fn keyboard() {
             if tl_region_on() { tl_loop_region() } else { do_action("transport.loop") }
         }
         if key_pressed("p") { do_action("file.settings") }
-        if key_pressed("=") || key_pressed("numpad+") { kb_zoom(1.0) }
-        if key_pressed("-") || key_pressed("numpad-") { kb_zoom(0.0 - 1.0) }
+        # Ctrl+Shift+= / - : text size; Ctrl+= / - : zoom; Ctrl+0: text back to 100 %
+        if key_pressed("=") || key_pressed("numpad+") {
+            if shift { text_size_set(text_k() + 0.1) } else { kb_zoom(1.0) }
+        }
+        if key_pressed("-") || key_pressed("numpad-") {
+            if shift { text_size_set(text_k() - 0.1) } else { kb_zoom(0.0 - 1.0) }
+        }
+        if key_pressed("0") || key_pressed("numpad0") { text_size_set(1.0) }
         return 0.0
+    }
+    # the Tracker grid owns the keyboard while a cell is selected (Esc leaves it)
+    if st_get("tab", 0.0) == 4.0 && st_get("trk_cur", 0.0 - 1.0) >= 0.0 {
+        if trk_keys(shift) { return 0.0 }
     }
     # Caps Lock: the typing keyboard becomes a piano (letters are tools otherwise, like FL Studio)
     if key_pressed("capslock") {
@@ -218,27 +251,37 @@ fn center_view(x, y, w, h) {
     else if tab == 1.0 { roll_view(x, y, w, h, true) }
     else if tab == 2.0 { roll_view(x, y, w, h, false) }
     else if tab == 3.0 { nodes_view(x, y, w, h) }
-    else { perf_view(x, y, w, h) }
+    else if tab == 4.0 { tracker_view(x, y, w, h) }
+    else if tab == 5.0 { perf_view(x, y, w, h) }
+    else { sheet_view(x, y, w, h) }
 }
 
 fn draw_frame() {
     plugin_swap_apply()
     cmp_ai_tick()
     derive_tick()
-    vx_tick()
+    artic_tick()
+    arr_loop_tick()
+    lf_tick()
+    kar_tick()
+    stt_tick()
+    ve_tick()
+    rvc_tick()
+    cloud_tick()
+    as_tick()
     bind W = get_width()
     bind H = get_height()
     g_rect(0.0, 0.0, W, H, C_BG_APP)
     bind top = MENU_H + TABS_H + sel(st_get("show_transport", 1.0) > 0.5, TOOL_H, 0.0)
     bind left = 0.0
     if st_get("show_sidebar", 1.0) > 0.5 {
-        bind sw = st_get("sb_w", 220.0)
+        bind sw = st_get("sb_w", sel(W < 1100.0, sel(W < 900.0, max(120.0, W * 0.16), 168.0), 220.0))
         sidebar(0.0, top, sw, H - top)
         bind left = sw
     }
     bind right = W
     if st_get("show_mixer", 1.0) > 0.5 {
-        bind mw = st_get("mixer_w", 210.0)
+        bind mw = st_get("mixer_w", sel(W < 1100.0, 176.0, 210.0))
         bind right = W - mw
         mixer_panel(right, top, mw, H - top)
         # resize handle on the mixer's left edge
@@ -253,6 +296,8 @@ fn draw_frame() {
         info_panel(right, top, iw, H - top)
     }
     center_view(left, top, right - left, H - top)
+    # a registered copy's wallpaper, faint over the editor area (menus, mixer and dialogs stay clear)
+    wp_draw(left, top, right - left, H - top)
     view_tabs()
     toolbar()
 }
@@ -359,7 +404,22 @@ fn autosave_tick() {
 }
 
 bind start = do {
-    open_window(1360, 820, "LingStationX", 1)
+    # --size 1024x768 opens the window at that size (to check the layout on small screens)
+    bind win_w = 1360.0
+    bind win_h = 820.0
+    bind sz_args = get_args()
+    bind sz_i = 0.0
+    while sz_i < len(sz_args) {
+        if list_get(sz_args, sz_i) == "--size" {
+            bind sz_p = str_split(list_get(sz_args, sz_i + 1.0), "x")
+            if len(sz_p) > 1.5 {
+                bind win_w = max(640.0, to_number(list_get(sz_p, 0)))
+                bind win_h = max(480.0, to_number(list_get(sz_p, 1)))
+            }
+        }
+        bind sz_i = sz_i + 1.0
+    }
+    open_window(win_w, win_h, "LingStationX", 1)
     px_flat()
     ul_theme()
     bind f = font_load("assets/font.ttf")
@@ -368,6 +428,7 @@ bind start = do {
     lyr_fonts_load()
     st_set("default_root", fs_cwd())
     settings_load()
+    reg_load()
     bind pd = st_get("pref_device", "")
     if st_has("pref_buffer") || st_has("pref_latency") || st_has("pref_rate") {
         # options first, on the device that will be used (one restart)
@@ -420,6 +481,8 @@ bind start = do {
         if list_get(args, ai) == "--shot" { bind shot_at = to_number(list_get(args, ai + 1.0)) }
         if list_get(args, ai) == "--tab" { st_set("tab", to_number(list_get(args, ai + 1.0))) }
         if list_get(args, ai) == "--play" { daw_play() }
+        # the launcher passes this when the ling build has no language-model builtins (llm_*): AI stays off instead of the app stopping
+        if list_get(args, ai) == "--no-ai" { st_set("ai_off", 1.0) }
         if list_get(args, ai) == "--name" { st_set("shot_name", list_get(args, ai + 1.0)) }
         # scripted input:  --drive "frame,x,y,down,rdown;..."  --scroll "frame,amount;..."  --do "frame,action;..."
         if list_get(args, ai) == "--drive" {

@@ -53,23 +53,84 @@ fn pc_build(kind) {
     st_set("pc_built_" + kind, 1.0)
 }
 
-# a combo showing the current sound; returns nothing, loads the choice
+# the preset the track is on: what was picked this session, else what the project remembers for it, else its patch file
+fn pb_current(t) {
+    bind cur = st_get("pc_cur" + num_str(t), "")
+    if cur == "" { bind cur = daw_meta_get("preset." + daw_track_name(t)) }
+    if cur == "" && daw_track_patch(t) != "" { bind cur = pc_clean(path_base(daw_track_patch(t)), "") }
+    return cur
+}
+
+# a button showing the current sound (and its category); it opens the browser. "~" asks Qwen for a similar sound, "+" saves one.
 fn preset_chooser(t, id, x, y, w) {
     bind kind = daw_track_kind(t)
     if st_get("pc_built_" + kind, 0.0) < 0.5 { pc_build(kind) }
-    bind built = daw_inst_presets(t)
-    bind cur = st_get("pc_cur" + num_str(t), "")
-    # a track made from a patch file shows that patch until another is chosen
-    if cur == "" && daw_track_patch(t) != "" { bind cur = pc_clean(path_base(daw_track_patch(t)), "") }
-    bind names = [sel(cur == "", "Choose a preset...", cur)]
+    bind cur = pb_current(t)
+    if u_button("pcd_" + id, x + w - 52.0, y, 24.0, 24.0, "~", 0.0) { derive_open(t) }
+    if u_hot(x + w - 52.0, y, 24.0, 24.0) { u_tip("Derive: describe this sound to Qwen and get a similar but different one") }
+    if u_button("pcs_" + id, x + w - 24.0, y, 24.0, 24.0, "+", 0.0) {
+        st_set("psv_t", t)
+        modal_text("Save as a user preset", "preset_save", sel(cur != "", cur, daw_track_name(t)))
+    }
+    if u_hot(x + w - 24.0, y, 24.0, 24.0) { u_tip("Save this sound as a user preset") }
+    # [<] [>] step through the presets of the current category, [@] picks a random one
+    if u_button("pcp_" + id, x, y, 22.0, 24.0, "<", 0.0) { pb_step(t, 0.0 - 1.0, false) }
+    if u_hot(x, y, 22.0, 24.0) { u_tip("Previous preset (in this category)") }
+    if u_button("pcn_" + id, x + 24.0, y, 22.0, 24.0, ">", 0.0) { pb_step(t, 1.0, false) }
+    if u_hot(x + 24.0, y, 22.0, 24.0) { u_tip("Next preset (in this category)") }
+    if u_button("pcr_" + id, x + 48.0, y, 22.0, 24.0, "@", 0.0) { pb_step(t, 0.0, true) }
+    if u_hot(x + 48.0, y, 22.0, 24.0) { u_tip("A random preset") }
+    bind x = x + 74.0
+    bind bw = w - 56.0 - 74.0
+    bind hot = u_hot(x, y, bw, 24.0) && st_get("blk", 0.0) < 0.5
+    bind col = ki_col(kind)
+    px_rect(x, y, bw, 24.0, c_mix(C_BG_DEEP, col, sel(hot, 0.2, 0.08)))
+    px_outline(x, y, bw, 24.0, c_mix(C_BG_DEEP, col, sel(hot, 0.9, 0.5)), 0.8)
+    ds_brackets(x, y, bw, 24.0, 4.0, col)
+    g_text_fit(x + 8.0, y + 6.0, bw - 34.0, 12.0, sel(cur == "", C_TEXT_DIM, C_TEXT_STRONG), sel(cur == "", "Choose a preset...", cur))
+    ds_tile(x + bw - 20.0, y + 5.0, 14.0, "v", col, false)
+    if hot {
+        u_tip("Browse the presets by category")
+        if u_pressed() { pb_open(t) }
+    }
+}
+
+# ── the preset browser: categories on the left, the presets of one category (or all) on the right ────────────────────
+fn pb_cat_col(c) {
+    bind keys = ["call", "ctl", "mod", "lit", "bind", "func", "asm"]
+    bind h = 0.0
     bind i = 0.0
-    while i < len(built) {
-        bind names = list_push(names, list_get(built, i))
+    while i < str_len(c) {
+        bind h = (h * 31.0 + 7.0) % 1000.0
         bind i = i + 1.0
     }
+    return ds_col(list_get(keys, floor(h) % 7.0))
+}
+
+fn pb_build(t) {
+    bind kind = daw_track_kind(t)
+    if st_get("pc_built_" + kind, 0.0) < 0.5 { pc_build(kind) }
+    st_lclear("pb_n")
+    st_lclear("pb_c")
+    st_lclear("pb_s")
+    bind built = daw_inst_presets(t)
+    bind cats = daw_inst_categories(t)
     bind nb = len(built)
-    # patch files whose name is already a built-in preset (the Growl / Voice presets) are not listed twice
-    bind fidx = []
+    bind i = 0.0
+    while i < nb {
+        bind nm = list_get(built, i)
+        bind cat = "Presets"
+        bind j = 0.0
+        while j < len(cats) {
+            if list_get(cats, j) == nm { bind cat = list_get(cats, j + 1.0) bind j = len(cats) }
+            bind j = j + 2.0
+        }
+        st_lpush("pb_n", nm)
+        st_lpush("pb_c", cat)
+        st_lpush("pb_s", num_str(i))
+        bind i = i + 1.0
+    }
+    # patch files whose name is not already a built-in preset
     bind i = 0.0
     while i < st_llen("pc_n_" + kind) {
         bind fname = st_lget("pc_n_" + kind, i)
@@ -80,39 +141,246 @@ fn preset_chooser(t, id, x, y, w) {
             bind j = j + 1.0
         }
         if !dup {
-            bind names = list_push(names, fname)
-            bind fidx = list_push(fidx, i)
+            bind cat = "Patches"
+            if str_starts_with(fname, "User: ") { bind cat = "My presets" }
+            else if str_starts_with(fname, "Electronic: ") { bind cat = "Electronic" }
+            else if str_starts_with(fname, "GM: ") { bind cat = "GM" }
+            st_lpush("pb_n", fname)
+            st_lpush("pb_c", cat)
+            st_lpush("pb_s", "f" + num_str(i))
         }
         bind i = i + 1.0
     }
-    # "~" asks Qwen for a similar but different sound, "+" saves the current sound as a user preset
-    if u_button("pcd_" + id, x + w - 52.0, y, 24.0, 24.0, "~", 0.0) { derive_open(t) }
-    if u_hot(x + w - 52.0, y, 24.0, 24.0) { u_tip("Derive: describe this sound to Qwen and get a similar but different one") }
-    if u_button("pcs_" + id, x + w - 24.0, y, 24.0, 24.0, "+", 0.0) {
-        st_set("psv_t", t)
-        modal_text("Save as a user preset", "preset_save", sel(cur != "", cur, daw_track_name(t)))
-    }
-    if u_hot(x + w - 24.0, y, 24.0, 24.0) { u_tip("Save this sound as a user preset") }
-    bind r = u_combo(id, x, y, w - 56.0, 24.0, names, 0.0)
-    if r > 0.5 {
-        daw_undo_push()
-        bind pick = r - 1.0
-        if pick < nb {
-            daw_inst_preset(t, list_get(built, pick))
-            st_set("pc_cur" + num_str(t), list_get(built, pick))
-        } else {
-            bind k = list_get(fidx, pick - nb)
-            daw_inst_load(t, st_lget("pc_v_" + kind, k), 1.0)
-            st_set("pc_cur" + num_str(t), st_lget("pc_n_" + kind, k))
-            on_tracks_changed()
+    # the category list in order of first appearance, with the counts
+    st_lclear("pb_cats")
+    # the instrument's own order first (Prism lists its genres before its families), then the rest
+    bind i = 0.0
+    while i < len(cats) {
+        bind c = list_get(cats, i + 1.0)
+        bind seen = false
+        bind j = 0.0
+        while j < st_llen("pb_cats") {
+            if st_lget("pb_cats", j) == c { bind seen = true }
+            bind j = j + 1.0
         }
-        st_set("status", "Preset: " + st_get("pc_cur" + num_str(t), ""))
+        if !seen { st_lpush("pb_cats", c) }
+        bind i = i + 2.0
+    }
+    bind i = 0.0
+    while i < st_llen("pb_c") {
+        bind c = st_lget("pb_c", i)
+        bind seen = false
+        bind j = 0.0
+        while j < st_llen("pb_cats") {
+            if st_lget("pb_cats", j) == c { bind seen = true }
+            bind j = j + 1.0
+        }
+        if !seen { st_lpush("pb_cats", c) }
+        bind i = i + 1.0
     }
 }
 
+fn pb_open(t) {
+    st_set("pb_t", t)
+    st_set("pb_q", "")
+    pb_build(t)
+    bind kind = daw_track_kind(t)
+    bind cur = pb_current(t)
+    # open on the category of the current preset (else the one used last for this instrument) with the current preset in view
+    bind cat = st_get("pb_cat_" + kind, "All")
+    bind at = 0.0 - 1.0
+    bind i = 0.0
+    while i < st_llen("pb_n") {
+        if st_lget("pb_n", i) == cur { bind at = i }
+        bind i = i + 1.0
+    }
+    if at >= 0.0 { bind cat = st_lget("pb_c", at) }
+    st_set("pb_cat", cat)
+    st_set("pb_scroll", 0.0)
+    st_set("pb_follow", 1.0)
+    modal_open("presets")
+}
+
+# one step through the track's presets: the next / previous in the category of the current one, or a random one from all of them
+fn pb_step(t, dir, random) {
+    pb_build(t)
+    bind n = st_llen("pb_n")
+    if n < 0.5 { return 0.0 }
+    bind cur = pb_current(t)
+    bind at = 0.0 - 1.0
+    bind i = 0.0
+    while i < n {
+        if st_lget("pb_n", i) == cur { bind at = i }
+        bind i = i + 1.0
+    }
+    if random {
+        bind pick = floor(rand() * n * 0.999)
+        if pick == at { bind pick = (pick + 1.0) % n }
+        pb_pick(t, pick)
+        return 0.0
+    }
+    # the presets of the current category (all of them when nothing is selected yet)
+    bind cat = sel(at >= 0.0, st_lget("pb_c", at), "")
+    bind idx = []
+    bind pos = 0.0 - 1.0
+    bind i = 0.0
+    while i < n {
+        if cat == "" || st_lget("pb_c", i) == cat {
+            if i == at { bind pos = len(idx) }
+            bind idx = list_push(idx, i)
+        }
+        bind i = i + 1.0
+    }
+    bind m = len(idx)
+    bind np = sel(pos < 0.0, sel(dir > 0.0, 0.0, m - 1.0), (pos + dir + m) % m)
+    pb_pick(t, list_get(idx, np))
+}
+
+# load entry i of the browser's list onto the track and remember it
+fn pb_pick(t, i) {
+    bind kind = daw_track_kind(t)
+    bind nm = st_lget("pb_n", i)
+    bind src = st_lget("pb_s", i)
+    daw_undo_push()
+    if str_starts_with(src, "f") {
+        bind k = to_number(str_slice(src, 1.0, str_len(src) - 1.0))
+        daw_inst_load(t, st_lget("pc_v_" + kind, k), 1.0)
+        on_tracks_changed()
+    } else {
+        daw_inst_preset(t, nm)
+    }
+    st_set("pc_cur" + num_str(t), nm)
+    daw_meta_set("preset." + daw_track_name(t), nm)
+    st_set("pb_cat_" + kind, st_lget("pb_c", i))
+    st_set("status", "Preset: " + nm)
+}
+
+fn modal_presets() {
+    bind t = st_get("pb_t", 0.0)
+    if t >= daw_track_count() { modal_close() return 0.0 }
+    bind kind = daw_track_kind(t)
+    bind col = ki_col(kind)
+    win_begin("Presets - " + daw_track_name(t), 860.0, 580.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    bind cur = pb_current(t)
+    ki_icon(kind, x + 28.0, y + 12.0, 30.0)
+    ds_word(x + 52.0, y + 2.0, 11.0, "PRESETS", col, true)
+    g_text(x + 140.0, y + 4.0, 12.0, C_TEXT_DIM, "click one to load it; Up / Down step through the list")
+    # search
+    px_outline(x + 16.0, y + 32.0, 300.0, 26.0, ds_col("ink"), 0.6)
+    bind q = u_textfield("pb_q_f", x + 18.0, y + 34.0, 296.0, 22.0, st_get("pb_q", ""))
+    if q != st_get("pb_q", "") {
+        st_set("pb_q", q)
+        st_set("pb_scroll", 0.0)
+    }
+    if st_get("focus", "") == "" { st_set("focus", "pb_q_f") }
+    bind ql = str_lower(q)
+    bind cat = st_get("pb_cat", "All")
+    # left: categories
+    bind ncat = st_llen("pb_cats")
+    bind cy = y + 66.0
+    bind rows = ncat + 1.0
+    bind loffc = u_scroll_y("pb_sbc", x + 8.0, cy, 196.0, 410.0, rows * 26.0 + 8.0, st_get("pb_scrollc", 0.0))
+    st_set("pb_scrollc", loffc)
+    u_clip(x + 8.0, cy, 196.0, 410.0)
+    bind i = 0.0
+    while i < rows {
+        bind c = sel(i < 0.5, "All", st_lget("pb_cats", i - 1.0))
+        bind cnt = 0.0
+        if i < 0.5 { bind cnt = st_llen("pb_n") } else {
+            bind k = 0.0
+            while k < st_llen("pb_c") {
+                if st_lget("pb_c", k) == c { bind cnt = cnt + 1.0 }
+                bind k = k + 1.0
+            }
+        }
+        bind ry = cy + 4.0 + i * 26.0 - loffc
+        bind cc = sel(i < 0.5, col, pb_cat_col(c))
+        bind on = cat == c
+        bind hot = u_hot(x + 16.0, ry, 180.0, 22.0) && st_get("blk", 0.0) < 0.5
+        px_rect(x + 16.0, ry, 180.0, 22.0, c_mix(C_BG_DEEP, cc, sel(on, 0.32, sel(hot, 0.16, 0.0))))
+        if on { ds_hatch(x + 17.0, ry + 1.0, 178.0, 20.0, cc, 45.0, 5.0, 0.2) }
+        px_rect(x + 16.0, ry, 4.0, 22.0, cc)
+        g_text_fit(x + 28.0, ry + 5.0, 120.0, 12.0, sel(on, C_TEXT_STRONG, C_TEXT), c)
+        g_text_r(x + 190.0, ry + 6.0, 10.0, C_TEXT_DIM, num_str(cnt))
+        if hot && u_pressed() {
+            st_set("pb_cat", c)
+            st_set("pb_scroll", 0.0)
+            st_set("pb_follow", 0.0)
+        }
+        bind i = i + 1.0
+    }
+    u_unclip()
+    # right: the presets of the category (and the search), two columns
+    bind visible = []
+    bind i = 0.0
+    while i < st_llen("pb_n") {
+        if (cat == "All" || st_lget("pb_c", i) == cat) && (ql == "" || str_find(str_lower(st_lget("pb_n", i)), ql) >= 0.0) { bind visible = list_push(visible, i) }
+        bind i = i + 1.0
+    }
+    bind nv = len(visible)
+    # keys: step through the visible list
+    bind curpos = 0.0 - 1.0
+    bind k = 0.0
+    while k < nv {
+        if st_lget("pb_n", list_get(visible, k)) == cur { bind curpos = k }
+        bind k = k + 1.0
+    }
+    if nv > 0.5 && st_get("focus", "") != "pb_q_f" || (nv > 0.5 && q == "") {
+        if key_pressed("down") {
+            bind np = min(nv - 1.0, curpos + 1.0)
+            pb_pick(t, list_get(visible, np))
+            st_set("pb_follow", 1.0)
+        }
+        if key_pressed("up") {
+            bind np = max(0.0, curpos - 1.0)
+            pb_pick(t, list_get(visible, np))
+            st_set("pb_follow", 1.0)
+        }
+    }
+    bind lx = x + 214.0
+    bind lw = 636.0
+    bind cw = (lw - 24.0) / 2.0
+    bind rw = ceil(nv / 2.0)
+    bind lh = 410.0
+    # the current preset scrolls into view when the list opens or the keys move it
+    if st_get("pb_follow", 0.0) > 0.5 && curpos >= 0.0 {
+        bind want = floor(curpos / 2.0) * 24.0 - lh * 0.4
+        st_set("pb_scroll", max(0.0, want))
+        st_set("pb_follow", 0.0)
+    }
+    bind loff = u_scroll_y("pb_sb", lx, cy, lw, lh, rw * 24.0 + 12.0, st_get("pb_scroll", 0.0))
+    st_set("pb_scroll", loff)
+    u_clip(lx, cy, lw, lh)
+    bind k = 0.0
+    while k < nv {
+        bind ei = list_get(visible, k)
+        bind nm = st_lget("pb_n", ei)
+        bind ec = st_lget("pb_c", ei)
+        bind rx = lx + 6.0 + (k % 2.0) * (cw + 8.0)
+        bind ry = cy + 6.0 + floor(k / 2.0) * 24.0 - loff
+        bind cc = pb_cat_col(ec)
+        bind on = nm == cur
+        bind hot = u_hot(rx, ry, cw, 22.0) && st_get("blk", 0.0) < 0.5
+        px_rect(rx, ry, cw, 22.0, c_mix(C_BG_DEEP, col, sel(on, 0.4, sel(hot, 0.16, 0.02))))
+        if on { ds_cross(rx + 1.0, ry + 1.0, cw - 2.0, 20.0, col, 4.0, 0.22) }
+        px_outline(rx, ry, cw, 22.0, sel(on, col, c_mix(C_BG_DEEP, col, sel(hot, 0.7, 0.3))), sel(on, 1.0, 0.6))
+        px_rect(rx, ry, 4.0, 22.0, cc)
+        g_text_fit(rx + 12.0, ry + 5.0, cw - 24.0 - sel(cat == "All", 88.0, 0.0), 12.0, sel(on, C_TEXT_STRONG, C_TEXT), nm)
+        if cat == "All" { g_text_r(rx + cw - 6.0, ry + 6.0, 9.0, C_TEXT_DIM, ec) }
+        if hot && u_pressed() { pb_pick(t, ei) }
+        bind k = k + 1.0
+    }
+    if nv < 0.5 { g_text(lx + 16.0, cy + 16.0, 12.0, C_TEXT_DIM, "No preset matches.") }
+    u_unclip()
+    g_text(x + 330.0, y + 40.0, 11.0, C_TEXT_DIM, num_str(nv) + " of " + num_str(st_llen("pb_n")) + sel(cur != "", "   now: " + cur, ""))
+    if u_button("pb_close", x + 380.0, y + 500.0, 100.0, 28.0, "Close", 0.0) { modal_close() }
+}
+
 # ── plugin (instrument type) chooser ────────────────────────────────────────
-fn plugin_kinds() { return ["synth", "drums", "growl", "voice", "prism", "sf2"] }
-fn plugin_names() { return ["Ling Synth X", "Ling Membrane (drums)", "Ling Growl", "Ling Voice", "Ling Prism", "SoundFont (.sf2)..."] }
+fn plugin_kinds() { return ["synth", "drums", "growl", "voice", "prism", "pluck", "sf2", "sampler"] }
+fn plugin_names() { return ["Ling Synth X", "Ling Membrane (drums)", "Ling Growl", "Ling Voice", "Ling Prism", "Ling Pluck (strings)", "SoundFont (.sf2)...", "Sampler (your own samples)"] }
 
 # swap the instrument of a track; clips, mixer, effects and automation stay.
 # The swap is queued and done at the start of the next frame: the panel being drawn still reads the old instrument's parameters.
@@ -155,7 +423,8 @@ fn list_index(l, v) {
 # a combo showing the track's current plugin; picking another swaps it
 fn plugin_chooser(t, id, x, y, w) {
     bind cur = list_index(plugin_kinds(), daw_track_kind(t))
-    bind r = u_combo(id, x, y, w, 24.0, plugin_names(), cur)
+    ki_icon(daw_track_kind(t), x + 12.0, y + 12.0, 24.0)
+    bind r = u_combo(id, x + 30.0, y, w - 30.0, 24.0, plugin_names(), cur)
     if r >= 0.0 && r != cur { plugin_swap(t, list_get(plugin_kinds(), r)) }
 }
 

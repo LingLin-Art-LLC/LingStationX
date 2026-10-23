@@ -1,0 +1,535 @@
+# ━━━ tracker.ling — the Tracker tab: the arrangement as patterns and pages, like OpenMPT, in the Ling design system ━━━
+# Rows run down, channels across (an instrument track gets one channel per note that sounds at once, up to 8). A page is a block of rows;
+# the order list at the left lists the pages of the song. Cells show note · instrument (track number) · volume (velocity 0..64).
+# Click a cell, then type notes on the keyboard: Z S X D C V G B H N J M (lower octave) / Q 2 W 3 E R 5 T 6 Y 7 U I (upper octave),
+# Delete clears, arrows move, [ and ] shorten / lengthen the note, PageUp / PageDown change page, Esc leaves the grid.
+# State keys are prefixed trk_.
+
+# ── fonts ───────────────────────────────────────────────────────────────────
+# mode 0 = the normal (English) font, 1 = Daemon, 2 = Chesilin, 3 = Konnarian. Daemon and Chesilin have the 26 letters; Chesilin has
+# no - # = | ^ so those fall back. Konnarian (konnarian.ling) stacks Daemon letters into syllable blocks on the Hangul code points:
+# a note is a solfège block with ♯ and a raised octave (C#5 = 도♯⁵), channel names are romanized into blocks, numbers use its numerals.
+fn trk_fonts_load() {
+    if st_get("trk_fl", 0.0) > 0.5 { return 0.0 }
+    st_set("trk_fl", 1.0)
+    bind d = font_load("assets/fonts/Daemon.otf")
+    if d < 0.0 { bind d = font_load("../assets/fonts/Daemon.otf") }
+    bind c = font_load("assets/fonts/Chesilin.ttf")
+    if c < 0.0 { bind c = font_load("../assets/fonts/Chesilin.ttf") }
+    bind k = font_load("assets/fonts/KonnarianTrue.otf")
+    if k < 0.0 { bind k = font_load("../assets/fonts/KonnarianTrue.otf") }
+    st_set("trk_f1", d)
+    st_set("trk_f2", c)
+    st_set("trk_f3", k)
+}
+fn trk_font(mode) {
+    if mode > 2.5 && st_get("trk_f3", 0.0 - 1.0) >= 0.0 { return st_get("trk_f3", 0.0) }
+    if mode > 1.5 && mode < 2.5 && st_get("trk_f2", 0.0 - 1.0) >= 0.0 { return st_get("trk_f2", 0.0) }
+    if mode > 0.5 && mode < 1.5 && st_get("trk_f1", 0.0 - 1.0) >= 0.0 { return st_get("trk_f1", 0.0) }
+    return st_get("font", 0.0)
+}
+# the font mode to draw with: Konnarian needs its font file, without it the grid is drawn in English
+fn trk_mode(m) {
+    if m > 2.5 && st_get("trk_f3", 0.0 - 1.0) < 0.0 { return 0.0 }
+    return m
+}
+fn trk_chesilin_has(ch) {
+    if ch == " " || ch == "!" || ch == "," || ch == "." || ch == "?" { return true }
+    return str_find("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", ch) >= 0.0
+}
+# draw text in the chosen font; glyphs the font lacks are drawn with the normal font one by one
+fn trk_txt(x, y, size, col, s, mode) {
+    if mode > 2.5 { trk_kn_txt(x, y, size, col, s) return 0.0 }
+    if mode < 1.5 { px_text(trk_font(mode), x, y, size, col, s) return 0.0 }
+    bind n = str_len(s)
+    bind ok = true
+    bind i = 0.0
+    while i < n {
+        if !trk_chesilin_has(str_slice(s, i, 1.0)) { bind ok = false }
+        bind i = i + 1.0
+    }
+    if ok { px_text(trk_font(mode), x, y, size, col, s) return 0.0 }
+    bind px = x
+    bind i = 0.0
+    while i < n {
+        bind ch = str_slice(s, i, 1.0)
+        bind f = sel(trk_chesilin_has(ch), trk_font(mode), st_get("font", 0.0))
+        px_text(f, px, y, size, col, ch)
+        bind px = px + font_width(f, size, ch) + 1.0
+        bind i = i + 1.0
+    }
+}
+fn trk_txt_w(size, s, mode) { return font_width(trk_font(mode), size, s) }
+
+# Konnarian text: blocks and the font's symbols at the size; its numerals and letters are half a block tall, so they are drawn a
+# quarter larger on the same baseline (the font's ascent is 0.95 em); the vowels and thin marks it has no glyph for use the normal font
+fn trk_kn_txt(x, y, size, col, s) {
+    bind f = trk_font(3.0)
+    bind nf = st_get("font", 0.0)
+    bind n = str_len(s)
+    bind px = x
+    bind i = 0.0
+    while i < n {
+        bind ch = str_slice(s, i, 1.0)
+        if kn_plain(ch) {
+            px_text(nf, px, y, size, col, ch)
+            bind px = px + font_width(nf, size, ch) + 1.0
+        } else if kn_ascii(ch) {
+            bind big = size * 1.25
+            px_text(f, px, y - (big - size) * 0.95, big, col, ch)
+            bind px = px + font_width(f, big, ch) + 1.0
+        } else {
+            px_text(f, px, y, size, col, ch)
+            bind px = px + font_width(f, size, ch) + 1.0
+        }
+        bind i = i + 1.0
+    }
+}
+# a note in Konnarian: the solfège block, then ♯ and the octave as the font's raised marks, drawn at 2.5 times the size so they
+# read (they sit in the top half of the em, which lines them up with the block: 12 px blocks get 30 px marks about 4 px wide)
+fn trk_kn_note(x, y, size, col, k) {
+    bind f = trk_font(3.0)
+    px_text(f, x, y, size, col, kn_solfege(k))
+    bind mx = x + size + 1.0
+    bind ms = size * 2.5
+    if kn_sharp(k) {
+        px_text(f, mx, y, ms, col, "♯")
+        bind mx = mx + font_width(f, ms, "♯") + 1.0
+    }
+    px_text(f, mx, y, ms, col, kn_sup(floor(k / 12.0)))
+}
+
+# ── formatting ──────────────────────────────────────────────────────────────
+fn trk_hex(v, w) {
+    bind digs = "0123456789ABCDEF"
+    bind out = ""
+    bind x = floor(max(v, 0.0))
+    bind k = 0.0
+    while k < w {
+        bind out = str_slice(digs, x % 16.0, 1.0) + out
+        bind x = floor(x / 16.0)
+        bind k = k + 1.0
+    }
+    return out
+}
+fn trk_dec(v, w) {
+    bind s = num_str(floor(max(v, 0.0)))
+    while str_len(s) < w { bind s = "0" + s }
+    return s
+}
+fn trk_note(k) {
+    if k > 127.5 { return "Smp" }
+    bind names = ["C-", "C#", "D-", "D#", "E-", "F-", "F#", "G-", "G#", "A-", "A#", "B-"]
+    return list_get(names, k % 12.0) + num_str(floor(k / 12.0))
+}
+
+# ── geometry ────────────────────────────────────────────────────────────────
+fn trk_pages(rpb, prows) {
+    return max(1.0, ceil(daw_trk_length() * rpb / prows)) + 1.0
+}
+fn trk_cur_beat() { return st_get("trk_cr", 0.0) / st_get("trk_rpb", 4.0) }
+
+# ── editing ─────────────────────────────────────────────────────────────────
+fn trk_keymap() { return ["z", "s", "x", "d", "c", "v", "g", "b", "h", "n", "j", "m", "q", "2", "w", "3", "e", "r", "5", "t", "6", "y", "7", "u", "i"] }
+
+# the channel's track, for selecting it and previewing notes
+fn trk_chan_track(ch) {
+    bind cl = st_get("trk_chans", [])
+    return list_get(cl, ch * 2.0)
+}
+
+fn trk_preview_off() {
+    if st_get("trk_pv", 0.0 - 1.0) >= 0.0 {
+        daw_live(st_get("trk_pv_t", 0.0), st_get("trk_pv", 0.0), 0.8, 0.0)
+        st_set("trk_pv", 0.0 - 1.0)
+    }
+}
+fn trk_preview(t, key) {
+    trk_preview_off()
+    if key < 0.0 || key > 127.0 { return 0.0 }
+    daw_live(t, key, 0.85, 1.0)
+    st_set("trk_pv", key)
+    st_set("trk_pv_t", t)
+    st_set("trk_pv_at", st_get("now", 0.0))
+}
+
+fn trk_put(key) {
+    bind ch = st_get("trk_cc", 0.0)
+    bind rl = 1.0 / st_get("trk_rpb", 4.0)
+    daw_undo_push()
+    if daw_trk_set(ch, trk_cur_beat(), rl, key, 100.0, 0.0) < 0.5 {
+        if key >= 0.0 { st_set("status", "That channel is an audio track - drag clips in the Arranger") }
+        return 0.0
+    }
+    if key >= 0.0 { trk_preview(trk_chan_track(ch), key) }
+}
+
+fn trk_move(dr, dc) {
+    bind nch = len(st_get("trk_chans", [])) / 2.0
+    bind r = max(0.0, st_get("trk_cr", 0.0) + dr)
+    bind c = clampf(st_get("trk_cc", 0.0) + dc, 0.0, max(0.0, nch - 1.0))
+    st_set("trk_cr", r)
+    st_set("trk_cc", c)
+    st_set("trk_page", floor(r / st_get("trk_prows", 64.0)))
+    st_set("sel_t", trk_chan_track(c))
+}
+
+# the length of the note under the cursor in rows (a hold mark after it counts), 0 when the cell has no note
+fn trk_note_rows() {
+    bind ch = st_get("trk_cc", 0.0)
+    bind rpb = st_get("trk_rpb", 4.0)
+    bind r0 = st_get("trk_cr", 0.0)
+    bind pg = daw_trk_page(r0 / rpb, 64.0, rpb, ch, 1.0)
+    if list_get(pg, 0) < 0.0 { return 0.0 }
+    bind n = 1.0
+    while n < 64.0 && list_get(pg, n * 3.0 + 2.0) > 0.5 && list_get(pg, n * 3.0 + 2.0) < 1.5 && list_get(pg, n * 3.0) < 0.0 { bind n = n + 1.0 }
+    return n
+}
+fn trk_resize(d) {
+    bind rows = trk_note_rows()
+    if rows < 0.5 { return 0.0 }
+    bind ch = st_get("trk_cc", 0.0)
+    bind rpb = st_get("trk_rpb", 4.0)
+    bind pg = daw_trk_page(st_get("trk_cr", 0.0) / rpb, 1.0, rpb, ch, 1.0)
+    bind nr = max(1.0, rows + d)
+    daw_undo_push()
+    daw_trk_set(ch, trk_cur_beat(), 1.0 / rpb, list_get(pg, 0), list_get(pg, 1), nr / rpb)
+}
+
+# returns true when a tracker key was used (so the global shortcuts stay out of the way)
+fn trk_keys(shift) {
+    bind used = false
+    bind km = trk_keymap()
+    bind i = 0.0
+    while i < len(km) {
+        if key_pressed(list_get(km, i)) {
+            trk_put((st_get("trk_oct", 5.0)) * 12.0 + i)
+            trk_move(st_get("trk_step", 1.0), 0.0)
+            bind used = true
+        }
+        bind i = i + 1.0
+    }
+    if key_pressed("delete") || key_pressed("backspace") || key_pressed("period") {
+        trk_put(0.0 - 1.0)
+        trk_move(st_get("trk_step", 1.0), 0.0)
+        bind used = true
+    }
+    if key_pressed("up") { trk_move(0.0 - 1.0, 0.0)
+        bind used = true }
+    if key_pressed("down") { trk_move(1.0, 0.0)
+        bind used = true }
+    if key_pressed("left") { trk_move(0.0, 0.0 - 1.0)
+        bind used = true }
+    if key_pressed("right") { trk_move(0.0, 1.0)
+        bind used = true }
+    if key_pressed("pageup") { trk_move(0.0 - st_get("trk_prows", 64.0), 0.0)
+        bind used = true }
+    if key_pressed("pagedown") { trk_move(st_get("trk_prows", 64.0), 0.0)
+        bind used = true }
+    if key_pressed("[") { trk_resize(0.0 - 1.0)
+        bind used = true }
+    if key_pressed("]") { trk_resize(1.0)
+        bind used = true }
+    if key_pressed("escape") { st_set("trk_cur", 0.0 - 1.0)
+        bind used = true }
+    return used
+}
+
+# ── drawing ─────────────────────────────────────────────────────────────────
+fn trk_cell(x, y, k, v, h, ti, mode, hot) {
+    if k >= 0.0 {
+        bind nc = sel(k > 127.5, ds_col("mod"), C_TEXT_STRONG)
+        if mode > 2.5 && k < 127.5 { trk_kn_note(x, y, 12.0, nc, k) }
+        else { trk_txt(x, y, 12.0, nc, sel(mode > 2.5, "샘플", trk_note(k)), mode) }
+        if k < 127.5 {
+            trk_txt(x + 30.0, y, 12.0, ds_col("bind"), trk_hex(ti + 1.0, 2.0), mode)
+            trk_txt(x + 50.0, y, 12.0, ds_col("ctl"), "v" + trk_dec(round(v / 127.0 * 64.0), 2.0), mode)
+        }
+        return 0.0
+    }
+    if h > 1.5 {
+        trk_txt(x, y, 12.0, ds_col("asm"), "===", mode)
+        return 0.0
+    }
+    if h > 0.5 {
+        trk_txt(x + 9.0, y, 12.0, c_mix(ds_col("ink"), 0.0, 0.35), "|", mode)
+        return 0.0
+    }
+    px_rect(x + 3.0, y + 9.0, 2.0, 2.0, ds_col("ink"), 0.45)
+    px_rect(x + 13.0, y + 9.0, 2.0, 2.0, ds_col("ink"), 0.45)
+    px_rect(x + 23.0, y + 9.0, 2.0, 2.0, ds_col("ink"), 0.45)
+}
+
+fn trk_toolbar(x, y, w) {
+    u_clip(x, y, w, 58.0)
+    bind col = ds_col("func")
+    ds_word(x + 12.0, y + 6.0, 14.0, "TRACKER", col, true)
+    bind bx = x + 12.0 + ds_word_w(14.0, "TRACKER") + 26.0
+    # font
+    g_text(bx, y + 9.0, 11.0, C_TEXT_DIM, "Font")
+    bind fm = st_get("trk_font", 0.0)
+    bind fnames = ["ENGLISH", "DAEMON", "CHESILIN", "KONNARIAN"]
+    bind nf = ds_selector("trk_fsel", bx + 32.0, y + 7.0, 12.0, fnames, fm, ds_col("mod"), "Tracker font")
+    if nf >= 0.0 { st_set("trk_font", nf) }
+    bind bx = bx + 32.0 + ds_selector_w(12.0, fnames) + 14.0
+    bind s1 = ds_switch("trk_follow", bx, y + 7.0, 14.0, "FOLLOW", st_get("trk_follow", 1.0) > 0.5, ds_col("ctl"), "Follow the playhead")
+    if s1 >= 0.0 { st_set("trk_follow", s1) }
+    bind bx = bx + 14.0 + 8.0 + ds_word_w(12.0, "FOLLOW") + 16.0
+    bind s2 = ds_switch("trk_hexs", bx, y + 7.0, 14.0, "HEX", st_get("trk_hex", 1.0) > 0.5, ds_col("call"), "Row numbers in hexadecimal (OpenMPT style)")
+    if s2 >= 0.0 { st_set("trk_hex", s2) }
+    # row 2
+    bind y2 = y + 30.0
+    g_text(x + 12.0, y2 + 3.0, 11.0, C_TEXT_DIM, "Rows / beat")
+    bind rv = [1.0, 2.0, 4.0, 8.0]
+    bind rn = ds_selector("trk_rpbsel", x + 84.0, y2 + 1.0, 12.0, ["1", "2", "4", "8"], list_index(rv, st_get("trk_rpb", 4.0)), ds_col("bind"), "Rows per beat")
+    if rn >= 0.0 {
+        bind old = st_get("trk_rpb", 4.0)
+        bind nv = list_get(rv, rn)
+        # keep the cursor and the page on the same moment of the song
+        st_set("trk_cr", floor(st_get("trk_cr", 0.0) / old * nv))
+        st_set("trk_rpb", nv)
+        st_set("trk_page", floor(st_get("trk_cr", 0.0) / st_get("trk_prows", 64.0)))
+    }
+    bind px2 = x + 84.0 + ds_selector_w(12.0, ["1", "2", "4", "8"]) + 14.0
+    g_text(px2, y2 + 3.0, 11.0, C_TEXT_DIM, "Page rows")
+    bind pv = [16.0, 32.0, 64.0, 128.0]
+    bind pn = ds_selector("trk_prsel", px2 + 62.0, y2 + 1.0, 12.0, ["16", "32", "64", "128"], list_index(pv, st_get("trk_prows", 64.0)), ds_col("bind"), "Rows per page")
+    if pn >= 0.0 {
+        st_set("trk_prows", list_get(pv, pn))
+        st_set("trk_page", floor(st_get("trk_cr", 0.0) / list_get(pv, pn)))
+    }
+    bind ox = px2 + 62.0 + ds_selector_w(12.0, ["16", "32", "64", "128"]) + 14.0
+    g_text(ox, y2 + 3.0, 11.0, C_TEXT_DIM, "Octave")
+    if u_button("trk_om", ox + 44.0, y2, 20.0, 20.0, "-", 0.0) { st_set("trk_oct", max(0.0, st_get("trk_oct", 5.0) - 1.0)) }
+    g_text_c(ox + 78.0, y2 + 3.0, 12.0, C_TEXT_STRONG, num_str(st_get("trk_oct", 5.0)))
+    if u_button("trk_op", ox + 92.0, y2, 20.0, 20.0, "+", 0.0) { st_set("trk_oct", min(9.0, st_get("trk_oct", 5.0) + 1.0)) }
+    bind sx = ox + 126.0
+    g_text(sx, y2 + 3.0, 11.0, C_TEXT_DIM, "Step")
+    if u_button("trk_sm", sx + 30.0, y2, 20.0, 20.0, "-", 0.0) { st_set("trk_step", max(0.0, st_get("trk_step", 1.0) - 1.0)) }
+    g_text_c(sx + 64.0, y2 + 3.0, 12.0, C_TEXT_STRONG, num_str(st_get("trk_step", 1.0)))
+    if u_button("trk_sp", sx + 78.0, y2, 20.0, 20.0, "+", 0.0) { st_set("trk_step", min(16.0, st_get("trk_step", 1.0) + 1.0)) }
+    if compact_w(w) {
+        # no room for the hint line: a dot says whether the grid is taking the keyboard, the rest is a tooltip
+        bind ed = st_get("trk_cur", 0.0 - 1.0) >= 0.0
+        px_rect(sx + 116.0, y2 + 7.0, 8.0, 8.0, sel(ed, ds_col("call"), ds_col("ink")))
+        if u_hot(sx + 110.0, y2, 22.0, 20.0) { u_tip(sel(ed, "Editing - Esc to leave the grid (letters are shortcuts again)", "Click a cell, then type notes (Z S X D C V ... / Q 2 W 3 E ...)")) }
+    } else if st_get("trk_cur", 0.0 - 1.0) < 0.0 {
+        g_text(sx + 116.0, y2 + 3.0, 11.0, C_TEXT_DIM, "Click a cell, then type notes (Z S X D C V ... / Q 2 W 3 E ...)")
+    } else {
+        g_text(sx + 116.0, y2 + 3.0, 11.0, ds_col("call"), "Editing - Esc to leave the grid (letters are shortcuts again)")
+    }
+    u_unclip()
+}
+
+fn trk_order(x, y, w, h, np, rpb, prows) {
+    ds_frame(x, y, w, h, ds_col("ink"), "ORDER")
+    bind cur = st_get("trk_page", 0.0)
+    bind playp = floor(daw_position() * rpb / prows)
+    bind ry = y + 18.0
+    bind rows = floor((h - 28.0) / 20.0)
+    bind first = st_get("trk_ofirst", 0.0)
+    if u_hot(x, y, w, h) && u_scroll() != 0.0 && st_get("wheel_used", 0.0) < 0.5 {
+        bind first = clampf(first - u_scroll() * 2.0, 0.0, max(0.0, np - rows))
+        st_set("wheel_used", 1.0)
+    }
+    # keep the current page in view
+    if cur < first { bind first = cur }
+    if cur > first + rows - 1.0 { bind first = cur - rows + 1.0 }
+    st_set("trk_ofirst", first)
+    bind i = 0.0
+    while i < rows && first + i < np {
+        bind p = first + i
+        bind on = p == cur
+        bind yy = ry + i * 20.0
+        bind col = sel(on, ds_col("func"), ds_col("ink"))
+        ds_word(x + 14.0, yy, 14.0, trk_hex(p, 2.0), col, on)
+        if p == playp && daw_playing() > 0.5 {
+            g_disc(x + w - 16.0, yy + 7.0, 3.0, ds_col("ctl"))
+        }
+        bind beats = prows / rpb
+        g_text(x + 52.0, yy + 1.0, 10.0, C_TEXT_DIM, "bar " + num_str(floor(p * beats / 4.0) + 1.0))
+        if u_hot(x + 8.0, yy - 2.0, w - 16.0, 18.0) {
+            u_tip("Page " + trk_hex(p, 2.0) + " (click to show, double-click to move the playhead here)")
+            if u_pressed() {
+                st_set("trk_page", p)
+                st_set("trk_cr", p * prows)
+                st_set("trk_ry", 0.0)
+                if u_double() { daw_seek(p * beats) }
+            }
+        }
+        bind i = i + 1.0
+    }
+}
+
+fn trk_grid(x, y, w, h, rpb, prows) {
+    bind mode = trk_mode(st_get("trk_font", 0.0))
+    bind chans = st_get("trk_chans", [])
+    bind nch = len(chans) / 2.0
+    bind page = st_get("trk_page", 0.0)
+    bind pbeat = page * prows / rpb
+    bind rh = 16.0
+    bind hdr = 34.0
+    bind rnw = 38.0
+    bind cwid = 86.0
+    ds_frame(x, y, w, h, ds_col("func"), "PATTERN " + trk_hex(page, 2.0))
+    bind gx = x + 8.0
+    bind gy = y + 14.0
+    bind gw = w - 16.0
+    bind gh = h - 22.0
+    bind vis_c = max(1.0, floor((gw - rnw) / cwid))
+    bind vis_r = max(1.0, floor((gh - hdr) / rh))
+    bind c0 = clampf(st_get("trk_c0", 0.0), 0.0, max(0.0, nch - vis_c))
+    bind r0 = clampf(st_get("trk_ry", 0.0), 0.0, max(0.0, prows - vis_r))
+    # the cursor keeps itself on screen
+    bind cc = st_get("trk_cc", 0.0)
+    bind cr = st_get("trk_cr", 0.0) - page * prows
+    if st_get("trk_cur", 0.0 - 1.0) >= 0.0 {
+        if cc < c0 { bind c0 = cc }
+        if cc > c0 + vis_c - 1.0 { bind c0 = cc - vis_c + 1.0 }
+        if cr < r0 { bind r0 = cr }
+        if cr > r0 + vis_r - 1.0 { bind r0 = cr - vis_r + 1.0 }
+    }
+    # follow the playhead
+    bind pos = daw_position()
+    bind prow = pos * rpb - page * prows
+    if st_get("trk_follow", 1.0) > 0.5 && daw_playing() > 0.5 {
+        bind pg = floor(pos * rpb / prows)
+        if pg != page { st_set("trk_page", pg) }
+        if prow < r0 || prow > r0 + vis_r - 1.0 { bind r0 = clampf(floor(prow) - 2.0, 0.0, max(0.0, prows - vis_r)) }
+    }
+    # wheel scrolls rows; shift + wheel scrolls channels
+    if u_hot(gx, gy, gw, gh) && u_scroll() != 0.0 && st_get("wheel_used", 0.0) < 0.5 {
+        if u_shift() { bind c0 = clampf(c0 - u_scroll(), 0.0, max(0.0, nch - vis_c)) }
+        else { bind r0 = clampf(r0 - u_scroll() * 4.0, 0.0, max(0.0, prows - vis_r)) }
+        st_set("wheel_used", 1.0)
+    }
+    st_set("trk_c0", c0)
+    st_set("trk_ry", r0)
+    bind ncv = min(vis_c, nch - c0)
+    bind nrv = min(vis_r, prows - r0)
+    # data for the visible block
+    bind data = daw_trk_page(pbeat + r0 / rpb, nrv, rpb, c0, ncv)
+    u_clip(gx, gy, gw, gh)
+    # channel headers
+    bind c = 0.0
+    while c < ncv {
+        bind ci = c0 + c
+        bind ti = list_get(chans, ci * 2.0)
+        bind vo = list_get(chans, ci * 2.0 + 1.0)
+        bind hx = gx + rnw + c * cwid
+        bind tcol = c_track(ti)
+        px_outline(hx, gy, cwid - 4.0, hdr - 4.0, tcol, sel(ci == cc && st_get("trk_cur", 0.0 - 1.0) >= 0.0, 0.95, 0.5))
+        ds_brackets(hx, gy, cwid - 4.0, hdr - 4.0, 4.0, tcol)
+        if vo < 0.5 {
+            ki_icon(daw_track_kind(ti), hx + 12.0, gy + 11.0, 14.0)
+            bind nm = daw_track_name(ti)
+            if mode > 2.5 { bind nm = kn_hangul_cached(nm) }
+            trk_txt(hx + 24.0, gy + 3.0, 11.0, C_TEXT_STRONG, px_fit(trk_font(mode), 11.0, cwid - 56.0, nm), mode)
+            bind mt = daw_track_get(ti, "mute") > 0.5
+            if u_chip("trk_m" + num_str(ci), hx + cwid - 30.0, gy + 2.0, 22.0, 13.0, "M", mt, ds_col("lit")) {
+                daw_undo_push()
+                daw_track_set(ti, "mute", sel(mt, 0.0, 1.0))
+            }
+            g_text(hx + 6.0, gy + 17.0, 9.0, C_TEXT_DIM, "ins " + trk_hex(ti + 1.0, 2.0))
+        } else {
+            g_text(hx + 8.0, gy + 10.0, 10.0, C_TEXT_DIM, "+ voice " + num_str(vo + 1.0))
+        }
+        if u_hot(hx, gy, cwid - 4.0, hdr - 4.0) && u_pressed() {
+            st_set("sel_t", ti)
+            st_set("trk_cc", ci)
+        }
+        bind c = c + 1.0
+    }
+    # rows
+    bind r = 0.0
+    while r < nrv {
+        bind row = r0 + r
+        bind ry = gy + hdr + r * rh
+        bind beat_row = row % rpb < 0.5
+        bind bar_row = row % (rpb * 4.0) < 0.5
+        if bar_row { px_rect(gx, ry, gw, rh, ds_col("func"), 0.16) }
+        else if beat_row { px_rect(gx, ry, gw, rh, ds_col("ink"), 0.14) }
+        bind abs_row = page * prows + row
+        bind rn = sel(st_get("trk_hex", 1.0) > 0.5, trk_hex(row, 2.0), trk_dec(row, 2.0))
+        trk_txt(gx + 6.0, ry + 1.0, 12.0, sel(bar_row, ds_col("func"), sel(beat_row, C_TEXT, C_TEXT_DIM)), rn, mode)
+        bind c = 0.0
+        while c < ncv {
+            bind i3 = (r * ncv + c) * 3.0
+            bind ti = list_get(chans, (c0 + c) * 2.0)
+            trk_cell(gx + rnw + c * cwid + 2.0, ry + 1.0, list_get(data, i3), list_get(data, i3 + 1.0), list_get(data, i3 + 2.0), ti, mode, false)
+            bind c = c + 1.0
+        }
+        bind r = r + 1.0
+    }
+    # column rules
+    bind c = 0.0
+    while c <= ncv {
+        px_vline(gx + rnw + c * cwid - 3.0, gy + hdr, nrv * rh, ds_col("ink"), 0.35)
+        bind c = c + 1.0
+    }
+    # playhead row
+    if prow >= r0 && prow < r0 + nrv {
+        bind py = gy + hdr + floor(prow - r0) * rh
+        ds_hatch(gx, py, gw, rh, ds_col("ctl"), 45.0, 4.0, 0.55)
+        px_outline(gx, py, gw, rh, ds_col("ctl"), 0.9)
+    }
+    # cursor cell
+    if st_get("trk_cur", 0.0 - 1.0) >= 0.0 && cc >= c0 && cc < c0 + ncv && cr >= r0 && cr < r0 + nrv {
+        bind kx = gx + rnw + (cc - c0) * cwid
+        bind ky = gy + hdr + (cr - r0) * rh
+        px_rect(kx, ky, cwid - 4.0, rh, ds_col("call"), 0.22)
+        px_outline(kx, ky, cwid - 4.0, rh, ds_col("call"), 1.0)
+        ds_brackets(kx - 1.0, ky - 1.0, cwid - 2.0, rh + 2.0, 4.0, 16777215.0)
+    }
+    u_unclip()
+    # click: select a cell
+    if u_hot(gx + rnw, gy + hdr, gw - rnw, gh - hdr) && u_pressed() {
+        bind mc = floor((u_mx() - gx - rnw) / cwid)
+        bind mr = floor((u_my() - gy - hdr) / rh)
+        if mc >= 0.0 && mc < ncv && mr >= 0.0 && mr < nrv {
+            st_set("trk_cc", c0 + mc)
+            st_set("trk_cr", page * prows + r0 + mr)
+            st_set("trk_cur", 1.0)
+            st_set("sel_t", trk_chan_track(c0 + mc))
+        }
+    }
+    # row numbers: click moves the playhead
+    if u_hot(gx, gy + hdr, rnw, gh - hdr) && u_pressed() {
+        bind mr = floor((u_my() - gy - hdr) / rh)
+        if mr >= 0.0 && mr < nrv { daw_seek((pbeat + (r0 + mr) / rpb)) }
+    }
+    # channel scroll bar when they do not all fit
+    if nch > vis_c {
+        bind nv = u_hslider("trk_cs", gx + rnw, gy + gh - 2.0, gw - rnw - 4.0, 12.0, c0, 0.0, max(1.0, nch - vis_c), ds_col("func"))
+        if u_has(nv) { st_set("trk_c0", round(nv)) }
+    }
+}
+
+fn tracker_view(x, y, w, h) {
+    g_rect(x, y, w, h, C_ARR_BG)
+    trk_fonts_load()
+    if st_has("trk_rpb") < 0.5 {
+        st_set("trk_rpb", 4.0)
+        st_set("trk_prows", 64.0)
+        st_set("trk_page", 0.0)
+        st_set("trk_cr", 0.0)
+        st_set("trk_cc", 0.0)
+        st_set("trk_cur", 0.0 - 1.0)
+    }
+    st_set("trk_chans", daw_trk_channels())
+    # a note previewed from the keyboard rings for a moment
+    if st_get("trk_pv", 0.0 - 1.0) >= 0.0 && st_get("now", 0.0) - st_get("trk_pv_at", 0.0) > 0.3 { trk_preview_off() }
+    bind rpb = st_get("trk_rpb", 4.0)
+    bind prows = st_get("trk_prows", 64.0)
+    trk_toolbar(x, y + 4.0, w)
+    bind top = y + 62.0
+    bind np = trk_pages(rpb, prows)
+    bind ow = 112.0
+    trk_order(x + 8.0, top, ow, h - 70.0, np, rpb, prows)
+    if daw_track_count() < 0.5 {
+        g_text_c(x + w * 0.5, y + h * 0.5 - 10.0, 14.0, C_TEXT, "No tracks yet")
+        g_text_c(x + w * 0.5, y + h * 0.5 + 10.0, 12.0, C_TEXT_DIM, "Add a track from the Mixer, or import a module (.xm .it .mod .s3m .mptm).")
+        return 0.0
+    }
+    trk_grid(x + ow + 18.0, top, w - ow - 26.0, h - 70.0, rpb, prows)
+}

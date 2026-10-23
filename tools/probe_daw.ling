@@ -1,0 +1,5 @@
+// Launcher probe: exits 0 only if this `ling` build has the LingStationX audio engine (daw_*) and pixel toolkit (px_*).
+bind start = do {
+    daw_bpm()
+    px_theme(0.0)
+}

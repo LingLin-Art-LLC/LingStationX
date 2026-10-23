@@ -1,0 +1,16 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+name = "cobalt yoi"
+type = growl
+table=1.000 pos=0.274 detn=0.277 stack=0.000 b_wave=0.000 b_rat=0.143 b_fm=0.000
+b_lvl=0.000 sub=0.637 nois=0.000 ftype=1.000 cut=0.354 res=0.574 vow=0.192 drv=0.433
+shaper=0.500 amp_a=0.020 amp_d=0.400 amp_s=1.000 amp_r=0.200 env_a=0.010 env_d=0.350
+env_s=0.000 env_r=0.200 glid=0.284 wide=0.333 dely=0.000 verb=0.220 out=0.800
+tempo=0.571 bend=0.500 whl=0.000 hold=0.000 l1_len=0.400 l1_int=0.500 l1_loop=1.000
+l1_trig=1.000 l1_p0=0.000 l1_p1=0.062 l1_p2=0.125 l1_p3=0.188 l1_p4=0.250 l1_p5=0.312
+l1_p6=0.375 l1_p7=0.438 l1_p8=0.500 l1_p9=0.562 l1_p10=0.625 l1_p11=0.688 l1_p12=0.750
+l1_p13=0.812 l1_p14=0.875 l1_p15=0.938 l2_len=0.200 l2_int=0.500 l2_loop=1.000
+l2_trig=0.000 l3_len=0.200 l3_int=0.500 l3_loop=1.000 l3_trig=0.000 l4_len=0.200
+l4_int=0.500 l4_loop=1.000 l4_trig=0.000 m_l1v=1.000 m_veld=0.625 m_whlc=0.750
+talk=0.491 t_rate=0.750 t_glid=0.523 t_s0=1.000 t_s1=0.000 t_s3=0.250 t_s4=0.000
+t_s5=0.250 t_s7=0.750 t_s9=0.500 t_s10=1.000 t_s12=0.000 t_s13=0.000 t_s14=0.750
+t_s15=0.750

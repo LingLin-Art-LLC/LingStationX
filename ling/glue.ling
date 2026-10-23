@@ -1,0 +1,91 @@
+# ━━━ glue.ling — Glue phrases: merge the clips that touch in the arrangement, per instrument (the reverse of Slice) ━━━
+# Bar-length clips side by side on one track become one phrase clip; a run of identical bars becomes one clip that loops its bar.
+# Engine: daw_arr_glue_scan / daw_arr_glue_apply (ling-daw/src/api/fix_api.rs). State keys: gl_*.
+
+fn gl_gaps() { return [0.0, 1.0, 2.0, 4.0, 8.0] }
+fn gl_caps() { return [4.0, 8.0, 16.0, 0.0] }
+
+fn gl_track() { return sel(st_get("gl_sel", 0.0) > 0.5, st_get("sel_t", 0.0), 0.0 - 1.0) }
+
+fn gl_rescan() {
+    st_set("gl_scan", daw_arr_glue_scan(list_get(gl_gaps(), st_get("gl_gap", 0.0)), list_get(gl_caps(), st_get("gl_cap", 1.0)), st_get("gl_fold", 1.0), gl_track()))
+}
+
+fn gl_open() {
+    if st_has("gl_gap") < 0.5 {
+        st_set("gl_gap", 0.0)
+        st_set("gl_cap", 1.0)
+        st_set("gl_fold", 1.0)
+        st_set("gl_sel", 0.0)
+    }
+    st_set("gl_msg", "")
+    gl_rescan()
+    modal_open("glue")
+}
+
+fn gl_apply() {
+    daw_undo_push()
+    bind n = daw_arr_glue_apply(list_get(gl_gaps(), st_get("gl_gap", 0.0)), list_get(gl_caps(), st_get("gl_cap", 1.0)), st_get("gl_fold", 1.0), gl_track())
+    on_tracks_changed()
+    st_set("gl_msg", sel(n > 0.5, "Glued: " + num_str(n) + " clip(s) fewer.", "Nothing to glue with these settings."))
+    st_set("status", st_get("gl_msg", ""))
+    gl_rescan()
+}
+
+fn modal_glue() {
+    win_begin("Glue phrases", 620.0, 470.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    ds_word(x + 16.0, y + 2.0, 11.0, "GLUE CLIPS INTO PHRASES", ds_col("call"), true)
+    bind lx = x + 16.0
+    g_text_fit(lx, y + 32.0, 590.0, 11.0, C_TEXT_DIM, "Clips that touch on the same instrument join into one clip. The reverse of Slice.")
+    ds_word(lx, y + 60.0, 9.0, "INSTRUMENTS", ds_col("ink"), false)
+    bind a = ds_selector("gl_selsel", lx + 130.0, y + 58.0, 10.0, ["ALL", "SELECTED TRACK"], st_get("gl_sel", 0.0), ds_col("mod"), "Which instruments to glue")
+    if a >= 0.0 {
+        st_set("gl_sel", a)
+        gl_rescan()
+    }
+    ds_word(lx, y + 90.0, 9.0, "JOIN ACROSS", ds_col("ink"), false)
+    bind g = ds_selector("gl_gapsel", lx + 130.0, y + 88.0, 10.0, ["TOUCHING", "1 BEAT", "2 BEATS", "1 BAR", "2 BARS"], st_get("gl_gap", 0.0), ds_col("bind"), "How much rest between two clips may still be glued")
+    if g >= 0.0 {
+        st_set("gl_gap", g)
+        gl_rescan()
+    }
+    ds_word(lx, y + 120.0, 9.0, "PHRASE LIMIT", ds_col("ink"), false)
+    bind c = ds_selector("gl_capsel", lx + 130.0, y + 118.0, 10.0, ["4 BARS", "8 BARS", "16 BARS", "NONE"], st_get("gl_cap", 1.0), ds_col("bind"), "The longest phrase a glue may make")
+    if c >= 0.0 {
+        st_set("gl_cap", c)
+        gl_rescan()
+    }
+    bind f = ds_switch("gl_foldsw", lx, y + 152.0, 14.0, "FOLD IDENTICAL BARS INTO A LOOP", st_get("gl_fold", 1.0) > 0.5, ds_col("ctl"), "A run of the same bar becomes one clip that loops it, not a long copy")
+    if f >= 0.0 {
+        st_set("gl_fold", f)
+        gl_rescan()
+    }
+    # what would change
+    ds_word(lx, y + 190.0, 9.0, "WHAT WILL CHANGE", ds_col("ink"), false)
+    bind sc = st_get("gl_scan", [])
+    bind n = len(sc) / 4.0
+    px_rect(lx, y + 208.0, 588.0, 190.0, c_rgb(10.0, 12.0, 16.0))
+    px_outline(lx, y + 208.0, 588.0, 190.0, ds_col("ink"), 0.6)
+    bind i = 0.0
+    bind total = 0.0
+    while i < n {
+        bind t = list_get(sc, i * 4.0)
+        bind before = list_get(sc, i * 4.0 + 2.0)
+        bind after = list_get(sc, i * 4.0 + 3.0)
+        bind total = total + before - after
+        if i < 10.0 {
+            px_rect(lx + 8.0, y + 216.0 + i * 18.0, 4.0, 14.0, c_track(t))
+            g_text_fit(lx + 20.0, y + 216.0 + i * 18.0, 360.0, 12.0, C_TEXT, list_get(sc, i * 4.0 + 1.0))
+            g_text_r(lx + 576.0, y + 216.0 + i * 18.0, 12.0, ds_col("ctl"), num_str(before) + " clips  ->  " + num_str(after))
+        }
+        bind i = i + 1.0
+    }
+    if n > 10.0 { g_text(lx + 20.0, y + 216.0 + 10.0 * 18.0, 11.0, C_TEXT_DIM, "... and " + num_str(n - 10.0) + " more instruments") }
+    if n < 0.5 { g_text(lx + 20.0, y + 218.0, 12.0, C_TEXT_DIM, "Nothing to glue with these settings.") }
+    g_text(lx, y + 408.0, 12.0, sel(total > 0.5, ds_col("ctl"), C_TEXT_DIM), sel(total > 0.5, num_str(total) + " clip(s) fewer on " + num_str(n) + " instrument(s).", ""))
+    if st_get("gl_msg", "") != "" { g_text_fit(lx + 260.0, y + 408.0, 330.0, 12.0, ds_col("bind"), st_get("gl_msg", "")) }
+    if u_button("gl_go", x + 180.0, y + 428.0, 130.0, 28.0, "Glue", sel(total > 0.5, C_SEL, 0.0)) { if total > 0.5 { gl_apply() } }
+    if u_button("gl_close", x + 322.0, y + 428.0, 100.0, 28.0, "Close", 0.0) { modal_close() }
+}

@@ -1,0 +1,18 @@
+# bitcrush.ling - lo-fi: fewer bits, a lower sample rate. A custom effect in LingDSP.
+fn bitcrush_info() { return ["Bit Crusher", "Quantise to fewer bits and hold samples (custom effect)", "fx"] }
+fn bitcrush_dsp() {
+    return "param bits 8 2 16
+param rate 8000 500 48000
+param mix 1 0 1
+state hl = 0
+state hr = 0
+state ph = 0
+ph = ph + rate / sr
+step = ph >= 1
+ph = ph - floor(ph)
+q = pow(2, bits - 1)
+hl = if(step, floor(l * q + 0.5) / q, hl)
+hr = if(step, floor(r * q + 0.5) / q, hr)
+out_l = mix(l, hl, mix)
+out_r = mix(r, hr, mix)"
+}

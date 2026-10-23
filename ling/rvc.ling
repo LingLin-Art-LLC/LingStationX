@@ -1,0 +1,202 @@
+# ━━━ rvc.ling — Voice Skin: sing a vocal, or a Ling Voice part, with an RVC voice model ━━━
+# The conversion runs in the background with one of two engines: NATIVE (the default; ling-ai's RVC on candle, CUDA or CPU, no Python;
+# it needs hubert_base.pt in models/rvc or the RVC folder) or PYTHON (an RVC WebUI install on this machine with its own Python, HuBERT
+# and RMVPE, driven by tools/rvc_skin.py; it adds RMVPE pitch, the .index accent and breath protection). An audio clip is converted in place (Restore brings the recording back); a MIDI clip - a Ling
+# Voice part singing its lyrics, or any instrument - is rendered alone and sung by the model on a new audio track (the part is muted).
+# Models: models/rvc/ (Name.pth with its .index beside it, or a folder per voice) and the RVC install's weights/ (+ logs/<name>/*.index).
+# Engine: daw_rvc_* (ling-daw/src/api/rvc_api.rs). State keys: rvc_*.
+
+fn rvc_methods() { return ["rmvpe", "harvest", "crepe", "pm"] }
+
+# the RVC install: the one set in Settings, else the usual place on this machine
+fn rvc_folder() {
+    bind d = st_get("rvc_dir", "")
+    if d == "" && file_exists("E:/SannyChat/talk/hubert_base.pt") { return "E:/SannyChat/talk" }
+    return d
+}
+fn rvc_model_dirs() {
+    bind d = "models/rvc"
+    bind r = rvc_folder()
+    if r != "" { bind d = d + ";" + fs_join(r, "weights") }
+    return d
+}
+# the engine the next job uses: "native" (rvc_engine 0, when this build and a HuBERT allow it) or the Python script
+fn rvc_native_ok() { return list_get(daw_rvc_info(rvc_folder()), 3) > 0.5 }
+fn rvc_script() {
+    if st_get("rvc_engine", 0.0) < 0.5 && rvc_native_ok() { return "native" }
+    return "tools/rvc_skin.py"
+}
+fn rvc_refresh() { st_set("rvc_models", daw_rvc_models(rvc_model_dirs())) }
+
+# the model chosen (by name, so it survives new models arriving): its index in rvc_models, 0 when the name is gone
+fn rvc_model_idx() {
+    bind ms = st_get("rvc_models", [])
+    bind want = st_get("rvc_model", "")
+    bind i = 0.0
+    while i < len(ms) / 3.0 {
+        if list_get(ms, i * 3.0) == want { return i }
+        bind i = i + 1.0
+    }
+    return 0.0
+}
+
+fn rvc_open() {
+    bind tc = roll_clip()
+    if list_get(tc, 1) < 0.0 {
+        st_set("status", "Voice skin: select a vocal clip or a Ling Voice part first")
+        return 0.0
+    }
+    st_set("rvc_t", list_get(tc, 0))
+    st_set("rvc_c", list_get(tc, 1))
+    if st_get("rvc_busy", 0.0) < 0.5 { st_set("rvc_msg", "") }
+    rvc_refresh()
+    modal_open("rvc")
+}
+
+fn rvc_go() {
+    bind ms = st_get("rvc_models", [])
+    if len(ms) < 3.0 {
+        st_set("rvc_msg", "No voice models: put Name.pth (and its .index) in models/rvc, or point the RVC folder at an install with weights/")
+        return 0.0
+    }
+    bind k = rvc_model_idx()
+    st_set("rvc_model", list_get(ms, k * 3.0))
+    settings_save()
+    bind ok = daw_rvc_start(st_get("rvc_t", 0.0), st_get("rvc_c", 0.0), rvc_folder(), rvc_script(), list_get(ms, k * 3.0 + 1.0), list_get(ms, k * 3.0 + 2.0), st_get("rvc_key", 0.0), list_get(rvc_methods(), st_get("rvc_method", 0.0)), st_get("rvc_index", 0.66), st_get("rvc_protect", 0.33), st_get("rvc_mix", 0.25), sel(st_get("rvc_gpu", 1.0) > 0.5, 0.0, 1.0))
+    st_set("rvc_msg", daw_status())
+    if ok {
+        st_set("rvc_busy", 1.0)
+        st_set("rvc_pct", 0.0)
+    }
+}
+
+# every frame: follow the background job; the result lands in the project when it is done
+fn rvc_tick() {
+    if st_get("rvc_busy", 0.0) < 0.5 { return 0.0 }
+    bind r = daw_rvc_poll()
+    bind state = list_get(r, 0)
+    if state > 0.5 && state < 1.5 {
+        st_set("rvc_pct", list_get(r, 3))
+        st_set("rvc_msg", list_get(r, 1) + "  (" + num_str(round(list_get(r, 2))) + " s)")
+        return 0.0
+    }
+    st_set("rvc_busy", 0.0)
+    st_set("rvc_msg", list_get(r, 1))
+    st_set("status", list_get(r, 1))
+    if state > 1.5 { on_tracks_changed() }
+}
+
+fn rvc_slider(id, x, y, w, label, key, dflt, lo, hi, shown) {
+    g_text(x, y + 2.0, 11.0, C_TEXT_DIM, label)
+    bind v = u_hslider(id, x + 130.0, y, w - 130.0 - 70.0, 16.0, st_get(key, dflt), lo, hi, ds_col("mod"))
+    if u_has(v) { st_set(key, v) }
+    g_text_r(x + w, y + 2.0, 11.0, C_TEXT, shown)
+}
+
+fn modal_rvc() {
+    win_begin("Voice Skin (RVC)", 640.0, 520.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    bind lx = x + 16.0
+    bind w = 608.0
+    bind t = st_get("rvc_t", 0.0)
+    bind c = st_get("rvc_c", 0.0)
+    ds_word(lx, y + 2.0, 11.0, "VOICE SKIN", ds_col("mod"), true)
+    bind ok_clip = t < daw_track_count() && c < daw_clip_count(t)
+    bind is_audio = ok_clip && daw_clip_get(t, c, "audio") > 0.5
+    bind what = "No clip"
+    if ok_clip {
+        if is_audio { bind what = "Audio clip '" + daw_clip_name(t, c) + "': converted in place (Restore brings the recording back)" }
+        else { bind what = "'" + daw_track_name(t) + "': the part is rendered alone and sung by the model on a new audio track" }
+    }
+    g_text_fit(lx + 150.0, y + 4.0, w - 150.0, 11.0, C_TEXT_DIM, what)
+    # the RVC install
+    g_text(lx, y + 38.0, 11.0, C_TEXT_DIM, "RVC folder")
+    bind dv = u_textfield("rvc_dir_f", lx + 80.0, y + 34.0, w - 170.0, 22.0, rvc_folder())
+    if dv != rvc_folder() {
+        st_set("rvc_dir", dv)
+        rvc_refresh()
+    }
+    if u_button("rvc_browse", lx + w - 82.0, y + 34.0, 82.0, 22.0, "Browse", 0.0) {
+        bind p = dlg_folder("The RVC WebUI folder (with hubert_base.pt)")
+        if p != "" {
+            st_set("rvc_dir", p)
+            rvc_refresh()
+        }
+    }
+    bind info = daw_rvc_info(rvc_folder())
+    bind has_py = list_get(info, 0) != ""
+    bind nat_ok = list_get(info, 3) > 0.5
+    bind native = st_get("rvc_engine", 0.0) < 0.5
+    bind found = sel(native, nat_ok, has_py)
+    bind line = sel(has_py, "RVC install found (" + path_base(list_get(info, 0)) + ")", "Not an RVC install here: it needs the WebUI with its Python (.venv or runtime)")
+    if has_py && list_get(info, 1) < 0.5 { bind line = "hubert_base.pt is missing from the RVC folder" }
+    if native { bind line = sel(nat_ok, "Native engine ready: no Python needed (HuBERT found)", "Native engine: put hubert_base.pt in models/rvc or the RVC folder") }
+    g_text_fit(lx + 80.0, y + 60.0, w - 240.0, 10.0, sel(found, C_GREEN, C_ORANGE), line)
+    bind en = ds_selector("rvc_eng", lx + w - 150.0, y + 58.0, 9.0, ["NATIVE", "PYTHON"], st_get("rvc_engine", 0.0), ds_col("ctl"), "NATIVE: LingStation's own RVC engine (no Python). PYTHON: the RVC install (RMVPE pitch, index, protect)")
+    if en >= 0.0 { st_set("rvc_engine", en) }
+    # the voice
+    bind ms = st_get("rvc_models", [])
+    bind names = []
+    bind i = 0.0
+    while i < len(ms) / 3.0 {
+        bind names = list_push(names, list_get(ms, i * 3.0) + sel(list_get(ms, i * 3.0 + 2.0) == "", "  (no index)", ""))
+        bind i = i + 1.0
+    }
+    if len(names) < 0.5 { bind names = ["(no models found)"] }
+    g_text(lx, y + 92.0, 11.0, C_TEXT_DIM, "Voice")
+    bind mi = u_combo("rvc_model_c", lx + 80.0, y + 88.0, w - 270.0, 22.0, names, rvc_model_idx())
+    if mi >= 0.0 && len(ms) > 2.5 { st_set("rvc_model", list_get(ms, mi * 3.0)) }
+    if u_button("rvc_rf", lx + w - 182.0, y + 88.0, 70.0, 22.0, "Refresh", 0.0) { rvc_refresh() }
+    if u_button("rvc_of", lx + w - 106.0, y + 88.0, 106.0, 22.0, "Models folder", 0.0) {
+        if !file_exists("models/rvc") { fs_mkdir("models/rvc") }
+        fs_reveal("models\\rvc")
+    }
+    # the settings of the conversion
+    bind yy = y + 128.0
+    bind key = round(st_get("rvc_key", 0.0))
+    rvc_slider("rvc_key_s", lx, yy, w, "Pitch", "rvc_key", 0.0, 0.0 - 24.0, 24.0, sel(key > 0.0, "+", "") + num_str(key) + " semitones")
+    st_set("rvc_key", round(st_get("rvc_key", 0.0)))
+    bind yy = yy + 26.0
+    g_text(lx, yy + 2.0, 11.0, C_TEXT_DIM, "Pitch tracking")
+    bind ms2 = ds_selector("rvc_meth", lx + 130.0, yy, 9.0, ["RMVPE", "HARVEST", "CREPE", "PM"], st_get("rvc_method", 0.0), ds_col("ctl"), "How RVC follows the melody (RMVPE is the best for singing)")
+    if ms2 >= 0.0 { st_set("rvc_method", ms2) }
+    if native { g_text_fit(lx + 400.0, yy + 2.0, w - 400.0, 10.0, C_TEXT_DIM, "native: LingStation's tracker") }
+    if !native && has_py && list_get(info, 2) < 0.5 && st_get("rvc_method", 0.0) < 0.5 { g_text_fit(lx + 400.0, yy + 2.0, w - 400.0, 10.0, C_ORANGE, "rmvpe.pt missing: harvest is used") }
+    bind yy = yy + 26.0
+    rvc_slider("rvc_ix_s", lx, yy, w, "Index (accent)", "rvc_index", 0.66, 0.0, 1.0, num_str(round(st_get("rvc_index", 0.66) * 100.0)) + " %")
+    bind yy = yy + 26.0
+    rvc_slider("rvc_pr_s", lx, yy, w, "Protect breaths", "rvc_protect", 0.33, 0.0, 0.5, fmt2(st_get("rvc_protect", 0.33)))
+    bind yy = yy + 26.0
+    rvc_slider("rvc_mx_s", lx, yy, w, "Loudness of", "rvc_mix", 0.25, 0.0, 1.0, sel(st_get("rvc_mix", 0.25) < 0.5, "the vocal", "the model"))
+    bind yy = yy + 30.0
+    bind gp = ds_switch("rvc_gpu_s", lx, yy, 14.0, "USE THE GPU", st_get("rvc_gpu", 1.0) > 0.5, ds_col("ctl"), "CUDA when the RVC install has it (much faster); off = CPU")
+    if gp >= 0.0 { st_set("rvc_gpu", gp) }
+    th_wrap(lx, yy + 30.0, w, 10.0, C_TEXT_DIM, sel(native, "Native engine: pitch tracking, index and protect are Python-only and are not used. ", "") + "Pitch: semitones to move the voice (+12 a male voice into a female model's range, -12 the other way). Index: how much of the model's accent and timbre is used. Protect: keeps breaths and consonants clean. A Ling Voice part sings its lyrics (Fit lyrics...) and the model gives it a real voice.", 4.0)
+    # go
+    bind by = y + 420.0
+    bind busy = st_get("rvc_busy", 0.0) > 0.5
+    if busy {
+        bind pct = clampf(st_get("rvc_pct", 0.0), 0.0, 100.0)
+        g_rect(lx, by, w - 120.0, 26.0, C_BG_DEEP)
+        g_rect(lx, by, (w - 120.0) * pct / 100.0, 26.0, ds_col("mod"))
+        g_text(lx + 8.0, by + 7.0, 11.0, C_TEXT_STRONG, "Converting ... " + num_str(round(pct)) + " %")
+        if u_button("rvc_cancel", lx + w - 110.0, by, 110.0, 26.0, "Cancel", 0.0) {
+            daw_rvc_cancel()
+            st_set("rvc_busy", 0.0)
+            st_set("rvc_msg", "Cancelled")
+        }
+    } else {
+        bind mname = sel(len(ms) > 2.5, list_get(ms, rvc_model_idx() * 3.0), "")
+        if u_button("rvc_go", lx, by, 260.0, 28.0, sel(mname == "", "Skin", "Skin with " + mname), C_SEL) && ok_clip && found { rvc_go() }
+        if is_audio && daw_rvc_original(t, c) != "" {
+            if u_button("rvc_rest", lx + 270.0, by, 160.0, 28.0, "Restore original", 0.0) {
+                daw_undo_push()
+                daw_rvc_restore(t, c)
+                st_set("rvc_msg", "The clip plays its original recording again")
+            }
+        }
+        if u_button("rvc_close", lx + w - 100.0, by, 100.0, 28.0, "Close", 0.0) { modal_close() }
+    }
+    if st_get("rvc_msg", "") != "" { g_text_fit(lx, by + 40.0, w, 11.0, sel(busy, C_YELLOW, C_GREEN), st_get("rvc_msg", "")) }
+}

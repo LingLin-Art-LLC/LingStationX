@@ -1,0 +1,223 @@
+# ━━━ mixai.ling — AI Mix & Master ━━━
+# Measure every track and the master (loudness, peaks, dynamics, spectrum, width), name each track's role, then plan the moves of a mix engineer:
+# levels by role, panning of crowded instruments, low cut / mud cut, light compression, master level for a loudness target. The numbers decide;
+# Qwen only corrects the roles and picks the style. Every move comes with its reason and can be left out. One Undo takes it all back.
+# Engine: daw_mix_* (ling-daw/src/api/mix_api.rs, mixai.rs). State keys: mx_*.
+
+fn mx_roles() { return ["drums", "bass", "vocal", "lead", "chords", "pad", "fx", "other"] }
+
+fn mx_open() {
+    st_set("mx_msg", "")
+    modal_open("mix")
+}
+
+fn mx_start() {
+    if daw_mix_start(150.0) {
+        st_set("mx_state", 1.0)
+        st_set("mx_msg", "Rendering every track on its own and measuring it ...")
+        st_set("mx_plan", [])
+    } else { st_set("mx_msg", "An analysis is already running.") }
+}
+
+fn mx_replan() {
+    daw_mix_style(st_get("mx_loud", 0.0 - 14.0), st_get("mx_bright", 0.0), st_get("mx_punch", 0.5), st_get("mx_width", 0.5))
+    st_set("mx_plan", daw_mix_plan())
+    bind n = len(st_get("mx_plan", [])) / 6.0
+    # every move starts accepted
+    bind i = 0.0
+    while i < n {
+        st_set("mx_skip" + num_str(i), 0.0)
+        bind i = i + 1.0
+    }
+}
+
+fn mx_apply() {
+    bind plan = st_get("mx_plan", [])
+    bind n = len(plan) / 6.0
+    bind skip = ""
+    bind i = 0.0
+    while i < n {
+        if st_get("mx_skip" + num_str(i), 0.0) > 0.5 { bind skip = skip + sel(skip == "", "", ",") + num_str(i) }
+        bind i = i + 1.0
+    }
+    daw_undo_push()
+    bind done = daw_mix_apply(skip)
+    on_tracks_changed()
+    st_set("mx_msg", "Applied " + num_str(done) + " move(s). Ctrl+Z undoes them all; Analyze again to hear what changed.")
+    st_set("status", "AI Mix: " + num_str(done) + " move(s) applied")
+    st_set("mx_plan", [])
+    st_set("mx_state", 2.0)
+}
+
+# Qwen corrects the roles and picks the style from the measurements
+fn mx_ai_start() {
+    if !ai_enabled() {
+        st_set("mx_msg", "This build has no language model: the built-in role guesses are used.")
+        return 0.0
+    }
+    st_set("mx_state", 3.0)
+    st_set("mx_wait", 0.0)
+    st_set("mx_msg", "Loading Qwen3 ...")
+}
+
+fn mx_tick() {
+    bind s = st_get("mx_state", 0.0)
+    if s == 1.0 {
+        bind r = daw_mix_poll()
+        st_set("mx_prog", list_get(r, 0))
+        if list_get(r, 1) > 0.5 {
+            if list_get(r, 2) != "" {
+                st_set("mx_state", 0.0)
+                st_set("mx_msg", "Could not analyse: " + list_get(r, 2))
+            } else {
+                st_set("mx_state", 2.0)
+                st_set("mx_msg", "Analysis done: " + num_str(len(daw_mix_tracks()) / 14.0) + " tracks measured.")
+                mx_replan()
+            }
+        }
+    }
+    if s == 3.0 {
+        if st_get("mx_wait", 0.0) < 1.5 { st_set("mx_wait", st_get("mx_wait", 0.0) + 1.0) return 0.0 }
+        bind h = ai_load()
+        if h < 0.0 {
+            st_set("mx_state", 2.0)
+            st_set("mx_msg", "No model (" + st_get("ai_msg", "") + "): the built-in role guesses are used.")
+            return 0.0
+        }
+        bind job = llm_generate_start(h, daw_mix_system(), daw_mix_prompt(), 500.0, 0.2, 0.9)
+        if job == "" { st_set("mx_state", 2.0) return 0.0 }
+        st_set("mx_job", job)
+        st_set("mx_state", 4.0)
+    }
+    if s == 4.0 {
+        bind job = st_get("mx_job", "")
+        bind part = llm_generate_poll(job)
+        st_set("mx_msg", "Qwen is looking at the measurements ... " + num_str(str_len(part)) + " characters")
+        if llm_generate_done(job) {
+            println("[ai] mix reply: ", part)
+            bind n = daw_mix_parse(part)
+            st_set("mx_state", 2.0)
+            st_set("mx_msg", "Qwen set " + num_str(n) + " role(s) and the style.")
+            mx_replan()
+        }
+    }
+}
+
+fn mx_band_bars(x, y, bands) {
+    bind names = ["sub", "bass", "lmid", "mid", "pres", "air"]
+    bind i = 0.0
+    while i < 6.0 {
+        bind v = clampf((list_get(bands, i) + 40.0) / 40.0, 0.0, 1.0)
+        px_rect(x + i * 11.0, y + 12.0 - v * 12.0, 8.0, v * 12.0 + 1.0, sel(i < 1.5, ds_col("asm"), sel(i < 3.5, ds_col("ctl"), ds_col("call"))))
+        bind i = i + 1.0
+    }
+}
+
+fn modal_mix() {
+    win_begin("AI Mix & Master", 980.0, 650.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    mx_tick()
+    ds_word(x + 16.0, y + 2.0, 11.0, "MIX & MASTER", ds_col("lit"), true)
+    bind state = st_get("mx_state", 0.0)
+    bind busy = state == 1.0 || state == 3.0 || state == 4.0
+    if u_button("mx_go", x + 200.0, y + 0.0, 120.0, 24.0, sel(state == 1.0, "Analysing...", "Analyze"), sel(busy, 0.0, C_SEL)) { if !busy { mx_start() } }
+    if u_button("mx_ai", x + 328.0, y + 0.0, 200.0, 24.0, "Ask Qwen: roles + style", 0.0) { if state == 2.0 { mx_ai_start() } }
+    if u_hot(x + 328.0, y + 0.0, 200.0, 24.0) { u_tip("The language model corrects each track's role and picks a style from the measurements") }
+    if state == 1.0 {
+        bind pg = st_get("mx_prog", 0.0)
+        px_outline(x + 540.0, y + 6.0, 400.0, 12.0, ds_col("ctl"), 0.7)
+        px_rect(x + 541.0, y + 7.0, max(3.0, 398.0 * pg), 10.0, ds_col("ctl"), 0.8)
+    }
+    bind tr = daw_mix_tracks()
+    bind nt = len(tr) / 14.0
+    bind lx = x + 16.0
+    if nt < 0.5 {
+        g_text(lx, y + 50.0, 13.0, C_TEXT_DIM, "Press Analyze: every track is rendered on its own and measured (the first 150 seconds).")
+        g_text(lx, y + 72.0, 12.0, C_TEXT_DIM, "Then you get a plan with a reason for every move, and you choose which ones to apply.")
+    } else {
+        # the tracks: role, level, peak, centre, spectrum
+        ds_word(lx, y + 36.0, 9.0, "TRACKS", ds_col("ink"), false)
+        g_text(lx + 150.0, y + 38.0, 10.0, C_TEXT_DIM, "role")
+        g_text(lx + 240.0, y + 38.0, 10.0, C_TEXT_DIM, "level")
+        g_text(lx + 290.0, y + 38.0, 10.0, C_TEXT_DIM, "peak")
+        g_text(lx + 336.0, y + 38.0, 10.0, C_TEXT_DIM, "centre")
+        g_text(lx + 392.0, y + 38.0, 10.0, C_TEXT_DIM, "spectrum")
+        bind loff = u_scroll_y("mx_sb", x + 8.0, y + 54.0, 480.0, 300.0, nt * 26.0 + 6.0, st_get("mx_scroll", 0.0))
+        st_set("mx_scroll", loff)
+        u_clip(x + 8.0, y + 54.0, 480.0, 300.0)
+        bind i = 0.0
+        while i < nt {
+            bind b = i * 14.0
+            bind ti = list_get(tr, b)
+            bind ry = y + 58.0 + i * 26.0 - loff
+            px_rect(x + 16.0, ry + 2.0, 4.0, 18.0, c_track(ti))
+            g_text_fit(lx + 10.0, ry + 5.0, 128.0, 11.0, C_TEXT, daw_track_name(ti))
+            bind role = list_get(tr, b + 1.0)
+            bind rc = u_combo("mx_role" + num_str(i), lx + 148.0, ry, 84.0, 22.0, mx_roles(), list_index(mx_roles(), role))
+            if rc >= 0.0 {
+                daw_mix_set_role(ti, list_get(mx_roles(), rc))
+                mx_replan()
+            }
+            g_text(lx + 240.0, ry + 5.0, 10.0, C_TEXT, num_str(round(list_get(tr, b + 2.0))))
+            g_text(lx + 290.0, ry + 5.0, 10.0, C_TEXT, num_str(round(list_get(tr, b + 3.0))))
+            g_text(lx + 336.0, ry + 5.0, 10.0, C_TEXT, num_str(round(list_get(tr, b + 5.0))))
+            bind bands = [list_get(tr, b + 8.0), list_get(tr, b + 9.0), list_get(tr, b + 10.0), list_get(tr, b + 11.0), list_get(tr, b + 12.0), list_get(tr, b + 13.0)]
+            mx_band_bars(lx + 392.0, ry + 5.0, bands)
+            bind i = i + 1.0
+        }
+        u_unclip()
+        # the master
+        bind m = daw_mix_master()
+        ds_word(lx, y + 368.0, 9.0, "MASTER", ds_col("ink"), false)
+        if len(m) > 8.0 {
+            g_text(lx, y + 388.0, 12.0, C_TEXT, num_str(round(list_get(m, 0) * 10.0) / 10.0) + " LUFS    peak " + num_str(round(list_get(m, 1) * 10.0) / 10.0) + " dB    crest " + num_str(round(list_get(m, 3))) + " dB    width " + num_str(round(list_get(m, 5))) + " dB    " + sel(list_get(m, 8) > 0.5, num_str(list_get(m, 8)) + " clipped samples", "no clipping"))
+            mx_band_bars(lx, y + 410.0, [list_get(m, 9), list_get(m, 10), list_get(m, 11), list_get(m, 12), list_get(m, 13), list_get(m, 14)])
+        }
+        # the style
+        ds_word(lx, y + 440.0, 9.0, "STYLE", ds_col("ink"), false)
+        bind sl = [["mx_loud", "Loudness", 0.0 - 20.0, 0.0 - 8.0, 0.0 - 14.0, " LUFS"], ["mx_bright", "Brightness", 0.0 - 1.0, 1.0, 0.0, ""], ["mx_punch", "Punch", 0.0, 1.0, 0.5, ""], ["mx_width", "Width", 0.0, 1.0, 0.5, ""]]
+        bind k = 0.0
+        while k < 4.0 {
+            bind it = list_get(sl, k)
+            bind key = list_get(it, 0)
+            g_text(lx, y + 464.0 + k * 24.0 + 3.0, 11.0, C_TEXT_DIM, list_get(it, 1))
+            bind v = st_get(key, list_get(it, 4))
+            bind nv = u_hslider(key + "_s", lx + 84.0, y + 464.0 + k * 24.0, 260.0, 18.0, v, list_get(it, 2), list_get(it, 3), ds_col("bind"))
+            if u_has(nv) {
+                st_set(key, nv)
+                mx_replan()
+            }
+            g_text(lx + 354.0, y + 464.0 + k * 24.0 + 3.0, 11.0, C_TEXT, fmt1(v) + list_get(it, 5))
+            bind k = k + 1.0
+        }
+    }
+    # the plan
+    bind plan = st_get("mx_plan", [])
+    bind np = len(plan) / 6.0
+    ds_word(x + 508.0, y + 36.0, 9.0, "THE PLAN", ds_col("ctl"), false)
+    g_text(x + 600.0, y + 38.0, 10.0, C_TEXT_DIM, num_str(np) + " move(s): untick any you do not want")
+    bind poff = u_scroll_y("mx_psb", x + 500.0, y + 54.0, 470.0, 480.0, np * 44.0 + 6.0, st_get("mx_pscroll", 0.0))
+    st_set("mx_pscroll", poff)
+    u_clip(x + 500.0, y + 54.0, 470.0, 480.0)
+    bind i = 0.0
+    while i < np {
+        bind b = i * 6.0
+        bind ti = list_get(plan, b)
+        bind what = list_get(plan, b + 1.0)
+        bind ry = y + 58.0 + i * 44.0 - poff
+        bind skip = st_get("mx_skip" + num_str(i), 0.0) > 0.5
+        bind cc = sel(what == "gain", ds_col("ctl"), sel(what == "pan", ds_col("call"), sel(what == "eq", ds_col("func"), sel(what == "comp", ds_col("asm"), ds_col("lit")))))
+        if u_check("mx_c" + num_str(i), x + 508.0, ry + 2.0, "", !skip) { st_set("mx_skip" + num_str(i), sel(skip, 0.0, 1.0)) }
+        px_rect(x + 534.0, ry, 4.0, 38.0, sel(skip, C_TEXT_DIM, cc))
+        ds_word(x + 544.0, ry + 1.0, 8.0, str_upper(what), sel(skip, C_TEXT_DIM, cc), false)
+        g_text(x + 640.0, ry + 1.0, 11.0, C_TEXT_STRONG, sel(ti < 0.0, "Master", daw_track_name(ti)))
+        g_text_fit(x + 544.0, ry + 17.0, 420.0, 10.0, sel(skip, C_TEXT_DIM, C_TEXT), list_get(plan, b + 2.0))
+        bind i = i + 1.0
+    }
+    if np < 0.5 && nt > 0.5 { g_text(x + 520.0, y + 70.0, 12.0, C_TEXT_DIM, "Nothing to change: the mix is already close to this style.") }
+    u_unclip()
+    if st_get("mx_msg", "") != "" { g_text_fit(x + 16.0, y + 560.0, 940.0, 12.0, ds_col("ctl"), st_get("mx_msg", "")) }
+    if u_button("mx_apply", x + 340.0, y + 580.0, 150.0, 30.0, "Apply the plan", sel(np > 0.5, C_SEL, 0.0)) { if np > 0.5 { mx_apply() } }
+    if u_button("mx_close", x + 500.0, y + 580.0, 100.0, 30.0, "Close", 0.0) { modal_close() }
+}

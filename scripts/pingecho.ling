@@ -1,0 +1,17 @@
+# pingecho.ling - a ping-pong echo with a dark feedback loop, written in LingDSP.
+fn pingecho_info() { return ["Ping Echo", "Stereo ping-pong delay, each repeat a little darker (custom effect)", "fx"] }
+fn pingecho_dsp() {
+    return "param time 0.28 0.05 1.2
+param feedback 0.45 0 0.95
+param tone 0.5 0 1
+param mix 0.35 0 1
+state fl = 0
+state fr = 0
+dl = delay(l + fr * feedback, time)
+dr = delay(r + fl * feedback, time * 1.0)
+cut = 1500 + tone * 9000
+fl = lp(dl, cut)
+fr = lp(dr, cut)
+out_l = l + dl * mix
+out_r = r + dr * mix"
+}

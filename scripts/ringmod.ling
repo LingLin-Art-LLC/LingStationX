@@ -1,0 +1,11 @@
+# ringmod.ling - ring modulator with a wobbling carrier: robot and bell sounds. A custom effect.
+fn ringmod_info() { return ["Ring Mod", "Multiply by a sine carrier that wobbles (custom effect)", "fx"] }
+fn ringmod_dsp() {
+    return "param carrier 220 20 4000
+param wobble 0.2 0 1
+param rate 3 0.1 12
+param mix 0.7 0 1
+c = osc(carrier * (1 + wobble * 0.5 * osc(rate)))
+out_l = mix(l, l * c, mix)
+out_r = mix(r, r * c, mix)"
+}

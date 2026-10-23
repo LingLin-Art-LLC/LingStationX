@@ -1,0 +1,701 @@
+# ━━━ vedit.ling — the inline vocal editor: the piano roll on an audio clip, like Melodyne ━━━
+# Analyze a vocal and every sung note becomes a blob on the pitch grid: its shape is the loudness, the line through it is the pitch
+# as sung. Drag a blob up / down to move its pitch (semitones; Alt = free), sideways to move it in time (snapped to the grid; Alt = free),
+# drag its left or right edge to stretch it (the breaths and consonants around it stretch along). Double-click a blob to put its centre
+# on the nearest note. The Split tool cuts a blob where you click, Drift flattens the wobble of the pitch (drag up), Gain changes its level.
+# The panel on the left corrects the pitch to a scale, quantizes the timing, aligns pitch and timing to a guide (a MIDI part or another
+# edited vocal), adds vibrato and writes the notes out as MIDI. Every edit re-renders the clip (formants kept); the recording itself is kept,
+# so Compare plays the original and Reset puts notes back. It replaces Vocal to MIDI, the Vocal Tuner and Tune to the score.
+# Engine: daw_ve_* (ling-daw/src/api/vedit_api.rs). State keys: ve_*, selection list "vesel".
+
+fn ve_names() { return ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"] }
+# the piano roll's octave numbering (C4 = 60)
+fn ve_note_name(m) {
+    bind k = round(m)
+    return list_get(ve_names(), ((k % 12.0) + 12.0) % 12.0) + num_str(floor(k / 12.0) - 1.0)
+}
+fn ve_grid_names() { return ["1/32", "1/16", "1/8", "1/4", "1/2", "1 beat"] }
+fn ve_grid_beats() { return list_get([0.125, 0.25, 0.5, 1.0, 2.0, 4.0], st_get("ve_grid", 1.0)) }
+fn ve_alt() { return key_down("lalt") || key_down("ralt") }
+
+# ── selection ───────────────────────────────────────────────────────────────
+fn ve_sel_has(i) {
+    bind n = st_llen("vesel")
+    bind k = 0.0
+    while k < n {
+        if st_lget("vesel", k) == i { return true }
+        bind k = k + 1.0
+    }
+    return false
+}
+fn ve_sel_drop(i) {
+    bind n = st_llen("vesel")
+    bind k = 0.0
+    while k < n {
+        if st_lget("vesel", k) == i {
+            st_ldel("vesel", k)
+            return 0.0
+        }
+        bind k = k + 1.0
+    }
+}
+# "3,4,7" for the engine; "" means every note
+fn ve_sel_str() {
+    bind out = ""
+    bind n = st_llen("vesel")
+    bind k = 0.0
+    while k < n {
+        bind out = out + sel(k > 0.5, ",", "") + num_str(st_lget("vesel", k))
+        bind k = k + 1.0
+    }
+    return out
+}
+
+# ── geometry: seconds on the recording's time line <-> pixels, pitch <-> pixels ─
+fn ve_X(s) { return st_get("ve_gx", 0.0) + (s - st_get("ve_x0", 0.0)) * st_get("ve_pps", 100.0) }
+fn ve_S(px) { return st_get("ve_x0", 0.0) + (px - st_get("ve_gx", 0.0)) / st_get("ve_pps", 100.0) }
+fn ve_Y(m) { return st_get("ve_gy", 0.0) + st_get("ve_gh", 100.0) - (m - st_get("ve_bot", 48.0) + 0.5) * st_get("ve_kh", 12.0) }
+fn ve_beat_of(s) { return st_get("ve_cst", 0.0) + (s - st_get("ve_off", 0.0)) / st_get("ve_spb", 0.5) }
+fn ve_secs_of(b) { return st_get("ve_off", 0.0) + (b - st_get("ve_cst", 0.0)) * st_get("ve_spb", 0.5) }
+fn ve_snap_s(s) {
+    bind g = ve_grid_beats()
+    return ve_secs_of(round(ve_beat_of(s) / g) * g)
+}
+
+# ── render scheduling ───────────────────────────────────────────────────────
+# an edit marks the clip; two frames later (so "Rendering ..." gets drawn first) it is rendered, unless the mouse is still down
+fn ve_mark(t, c) {
+    st_set("ve_dirty", 1.0)
+    st_set("ve_rt", t)
+    st_set("ve_rc", c)
+    st_set("ve_wait", 0.0)
+}
+fn ve_render_now(t, c) {
+    bind r = daw_ve_render(t, c)
+    if list_get(r, 0) > 0.5 { st_set("ve_msg", daw_status()) } else { st_set("ve_msg", "Could not render: " + list_get(r, 1)) }
+    st_set("ve_dirty", 0.0)
+    st_set("ve_wait", 0.0)
+}
+fn ve_tick() {
+    if st_get("ve_dirty", 0.0) < 0.5 || u_down() { return 0.0 }
+    if st_get("ve_auto", 1.0) < 0.5 { return 0.0 }
+    st_set("ve_wait", st_get("ve_wait", 0.0) + 1.0)
+    if st_get("ve_wait", 0.0) < 2.5 { return 0.0 }
+    bind t = st_get("ve_rt", 0.0)
+    bind c = st_get("ve_rc", 0.0)
+    if t < daw_track_count() && c < daw_clip_count(t) { ve_render_now(t, c) } else { st_set("ve_dirty", 0.0) }
+}
+
+# one undo step per gesture
+fn ve_begin_edit() {
+    if st_get("ve_pushed", 0.0) < 0.5 {
+        daw_undo_push()
+        st_set("ve_pushed", 1.0)
+    }
+}
+
+# keys while the editor is on screen: Up / Down a semitone (Shift = an octave), Delete mutes, Ctrl+A selects all, Esc clears
+fn ve_keys(ctrl, shift) {
+    if st_get("tab", 0.0) != 1.0 && st_get("tab", 0.0) != 2.0 { return false }
+    if st_get("now", 0.0) - st_get("ve_seen", 0.0 - 10.0) > 0.25 { return false }
+    bind t = st_get("ve_t", 0.0)
+    bind c = st_get("ve_c", 0.0)
+    if len(daw_ve_info(t, c)) < 0.5 || list_get(daw_ve_info(t, c), 0) < 0.5 { return false }
+    if ctrl && key_pressed("a") {
+        st_lclear("vesel")
+        bind n = list_get(daw_ve_info(t, c), 1)
+        bind i = 0.0
+        while i < n {
+            st_lpush("vesel", i)
+            bind i = i + 1.0
+        }
+        return true
+    }
+    if ctrl { return false }
+    if key_pressed("escape") {
+        st_lclear("vesel")
+        return true
+    }
+    if st_llen("vesel") < 0.5 { return false }
+    bind d = 0.0
+    if key_pressed("up") { bind d = sel(shift, 12.0, 1.0) }
+    if key_pressed("down") { bind d = sel(shift, 0.0 - 12.0, 0.0 - 1.0) }
+    if d != 0.0 {
+        daw_undo_push()
+        daw_ve_set(t, c, ve_sel_str(), "dshift", d)
+        ve_mark(t, c)
+        return true
+    }
+    if key_pressed("delete") || key_pressed("backspace") {
+        daw_undo_push()
+        daw_ve_set(t, c, ve_sel_str(), "gain", 0.0)
+        ve_mark(t, c)
+        st_set("ve_msg", "Muted " + num_str(st_llen("vesel")) + " note(s) (Gain tool or Reset brings them back)")
+        return true
+    }
+    return false
+}
+
+# ── the editor canvas ───────────────────────────────────────────────────────
+fn ve_view(t, c, x, y, w, h) {
+    st_set("ve_seen", st_get("now", 0.0))
+    st_set("ve_t", t)
+    st_set("ve_c", c)
+    g_rect(x, y, w, h, C_ROLL_BG)
+    bind info = daw_ve_info(t, c)
+    if len(info) < 0.5 { return 0.0 }
+    bind off = list_get(info, 2)
+    bind spb = max(0.01, list_get(info, 3))
+    bind cur_secs = list_get(info, 4)
+    bind cst = daw_clip_get(t, c, "start")
+    bind clen = daw_clip_get(t, c, "len")
+    bind cend = off + clen * spb
+    st_set("ve_off", off)
+    st_set("ve_spb", spb)
+    st_set("ve_cst", cst)
+    bind key_w = 56.0
+    bind ruler_h = 20.0
+    bind lane_h = 64.0
+    bind gx = x + key_w
+    bind gy = y + ruler_h
+    bind gw = w - key_w
+    bind gh = h - ruler_h - lane_h - 4.0
+    if gh < 60.0 || gw < 80.0 { return 0.0 }
+    bind owner = num_str(t) + ":" + num_str(c)
+    if st_get("ve_owner", "") != owner {
+        st_set("ve_owner", owner)
+        st_lclear("vesel")
+        st_set("ve_x0", off)
+        st_set("ve_pps", clampf(gw / max(0.5, clen * spb), 10.0, 3000.0))
+        st_set("ve_fit", 1.0)
+        st_set("ve_nb", 0.0 - 1.0)
+    }
+    if st_has("ve_kh") < 0.5 { st_set("ve_kh", 12.0) }
+    if st_has("ve_bot") < 0.5 { st_set("ve_bot", 48.0) }
+    bind edited = list_get(info, 0) > 0.5
+    bind blobs = []
+    if edited { bind blobs = daw_ve_blobs(t, c) }
+    bind nb = len(blobs) / 9.0
+    if nb != st_get("ve_nb", 0.0 - 1.0) {
+        st_lclear("vesel")
+        st_set("ve_nb", nb)
+    }
+    bind kh = st_get("ve_kh", 12.0)
+    # fit the sung range in view once per clip
+    if st_get("ve_fit", 0.0) > 0.5 && nb > 0.5 {
+        bind lo = 127.0
+        bind hi = 0.0
+        bind i = 0.0
+        while i < nb {
+            bind m = list_get(blobs, i * 9.0 + 4.0) + list_get(blobs, i * 9.0 + 5.0)
+            if m < lo { bind lo = m }
+            if m > hi { bind hi = m }
+            bind i = i + 1.0
+        }
+        bind kh = clampf(gh / max(12.0, hi - lo + 8.0), 6.0, 28.0)
+        st_set("ve_kh", kh)
+        st_set("ve_bot", clampf(floor((lo + hi) * 0.5 - gh / kh * 0.5), 0.0, 120.0))
+        st_set("ve_fit", 0.0)
+    }
+    # wheel: pitch scroll; Shift = along time; Ctrl = zoom time at the mouse; Ctrl+Shift = zoom pitch
+    if u_hot(x, y, w, h) && u_scroll() != 0.0 && st_get("wheel_used", 0.0) < 0.5 {
+        if u_ctrl() && u_shift() {
+            bind kh = clampf(kh * (1.0 + u_scroll() * 0.1), 5.0, 40.0)
+            st_set("ve_kh", kh)
+        } else if u_ctrl() {
+            bind at = st_get("ve_x0", 0.0) + (u_mx() - gx) / st_get("ve_pps", 100.0)
+            bind pps = clampf(st_get("ve_pps", 100.0) * (1.0 + u_scroll() * 0.12), 10.0, 3000.0)
+            st_set("ve_pps", pps)
+            st_set("ve_x0", at - (u_mx() - gx) / pps)
+        } else if u_shift() {
+            st_set("ve_x0", st_get("ve_x0", 0.0) - u_scroll() * 60.0 / st_get("ve_pps", 100.0))
+        } else {
+            st_set("ve_bot", clampf(st_get("ve_bot", 48.0) + u_scroll() * 2.0, 0.0, 120.0))
+        }
+        st_set("wheel_used", 1.0)
+    }
+    bind pps = st_get("ve_pps", 100.0)
+    st_set("ve_x0", clampf(st_get("ve_x0", 0.0), off - 1.0, max(off, cend - gw / pps * 0.5)))
+    st_set("ve_gx", gx)
+    st_set("ve_gy", gy)
+    st_set("ve_gw", gw)
+    st_set("ve_gh", gh)
+    bind bot = st_get("ve_bot", 48.0)
+    bind x0 = st_get("ve_x0", 0.0)
+    bind x1 = x0 + gw / pps
+    u_clip(x, y, w, h)
+    # pitch rows and the keyboard
+    bind scs = daw_vm_scales()
+    bind sc = st_get("ve_scale", 8.0)
+    bind root = st_get("ve_root", 0.0)
+    bind sc_steps = ve_scale_mask(sc)
+    bind k = floor(bot)
+    while ve_Y(k) > gy - kh {
+        bind ry = ve_Y(k) - kh * 0.5
+        bind pc = ((k % 12.0) + 12.0) % 12.0
+        bind black = pc == 1.0 || pc == 3.0 || pc == 6.0 || pc == 8.0 || pc == 10.0
+        if black { g_rect_a(gx, ry, gw, kh, 0.0, 0.28) }
+        bind inscale = list_get(sc_steps, ((pc - root) % 12.0 + 12.0) % 12.0) > 0.5
+        if !inscale { g_rect_a(gx, ry, gw, kh, 0.0, 0.22) }
+        if pc < 0.5 { g_rect(gx, ry + kh - 1.0, gw, 1.0, C_GRID_MAJ) }
+        g_rect(x, ry, key_w - 2.0, max(1.0, kh - 1.0), sel(black, C_KEY_BLACK, C_KEY_WHITE))
+        if pc < 0.5 && kh >= 8.0 { g_text(x + 3.0, ry + kh * 0.5 - 5.0, 9.0, 3158064.0, "C" + num_str(floor(k / 12.0) - 1.0)) }
+        bind k = k + 1.0
+    }
+    # outside the clip is dimmed
+    if ve_X(off) > gx { g_rect_a(gx, gy, ve_X(off) - gx, gh, 0.0, 0.45) }
+    if ve_X(cend) < gx + gw { g_rect_a(ve_X(cend), gy, gx + gw - ve_X(cend), gh, 0.0, 0.45) }
+    # beat and bar lines, ruler
+    g_rect(gx, y, gw, ruler_h, C_RULER)
+    bind b = floor(ve_beat_of(x0))
+    bind bend = ve_beat_of(x1) + 1.0
+    bind beat_px = spb * pps
+    while b <= bend {
+        bind px = ve_X(ve_secs_of(b))
+        bind bar = b % 4.0 < 0.5
+        if px >= gx && (bar || beat_px >= 10.0) {
+            g_rect(px, gy, 1.0, gh, sel(bar, C_GRID_MAJ, C_GRID_MIN))
+            if bar && (beat_px * 4.0 >= 30.0 || b % 16.0 < 0.5) { g_text(px + 3.0, y + 4.0, 10.0, C_TEXT_DIM, num_str(floor(b / 4.0) + 1.0)) }
+        }
+        bind b = b + 1.0
+    }
+    # the blobs
+    bind hov = 0.0 - 1.0
+    bind hov_edge = ""
+    bind mx = u_mx()
+    bind my = u_my()
+    bind in_grid = u_hot(gx, gy, gw, gh)
+    bind col = c_track(t)
+    bind i = 0.0
+    while i < nb {
+        bind bo = i * 9.0
+        bind on = list_get(blobs, bo + 2.0)
+        bind of = list_get(blobs, bo + 3.0)
+        bind midi = list_get(blobs, bo + 4.0)
+        bind shift = list_get(blobs, bo + 5.0)
+        bind gain = list_get(blobs, bo + 7.0)
+        bind bx0 = ve_X(on)
+        bind bx1 = ve_X(of)
+        if bx1 >= gx && bx0 <= gx + gw {
+            bind m = midi + shift
+            bind cy = ve_Y(m)
+            bind half = max(kh * 0.6, 6.0)
+            bind seld = ve_sel_has(i)
+            if in_grid && mx >= bx0 - 3.0 && mx <= bx1 + 3.0 && my >= cy - half && my <= cy + half {
+                bind hov = i
+                bind hov_edge = ""
+                if bx1 - bx0 > 14.0 {
+                    if mx <= bx0 + 5.0 { bind hov_edge = "on" }
+                    if mx >= bx1 - 5.0 { bind hov_edge = "off" }
+                }
+            }
+            # where it was sung, when it has been moved
+            if abs(shift) > 0.05 { px_outline(bx0, ve_Y(midi) - kh * 0.3, max(2.0, bx1 - bx0), kh * 0.6, C_TEXT_DIM, 0.35) }
+            bind np = clampf(floor((bx1 - bx0) / 3.0), 4.0, 120.0)
+            bind cv = daw_ve_curve(t, c, i, np)
+            bind cw = (bx1 - bx0) / np
+            bind bcol = sel(seld, C_BLUE, col)
+            bind al = sel(gain < 0.01, 0.15, sel(seld, 0.85, 0.6))
+            bind q = 0.0
+            bind px0 = 0.0 - 1.0
+            bind py0 = 0.0
+            while q < np {
+                bind a = min(1.0, list_get(cv, q * 2.0 + 1.0))
+                bind hh = kh * (0.15 + 0.7 * a)
+                bind cx = bx0 + q * cw
+                g_rect_a(cx, cy - hh, cw + 1.0, hh * 2.0, bcol, al)
+                bind pm = list_get(cv, q * 2.0)
+                if pm >= 0.0 {
+                    bind pxn = cx + cw * 0.5
+                    bind pyn = ve_Y(pm)
+                    if px0 >= 0.0 { px_line(px0, py0, pxn, pyn, 16119285.0) }
+                    bind px0 = pxn
+                    bind py0 = pyn
+                } else { bind px0 = 0.0 - 1.0 }
+                bind q = q + 1.0
+            }
+            if seld || hov == i {
+                px_outline(bx0, cy - half, max(2.0, bx1 - bx0), half * 2.0, sel(seld, C_BLUE, C_TEXT), 0.9)
+                bind dev = round((m - round(m)) * 100.0)
+                bind lab = ve_note_name(m) + sel(abs(dev) < 0.5, "", sel(dev > 0.0, " +", " ") + num_str(dev) + "c")
+                if gain < 0.99 || gain > 1.01 { bind lab = lab + "  " + sel(gain < 0.01, "muted", fmt1(20.0 * log10(max(gain, 0.0001))) + " dB") }
+                if list_get(blobs, bo + 6.0) > 0.01 { bind lab = lab + "  drift " + num_str(round(list_get(blobs, bo + 6.0) * 100.0)) + "%" }
+                g_text(bx0, cy - half - 13.0, 10.0, C_TEXT_STRONG, lab)
+            }
+        }
+        bind i = i + 1.0
+    }
+    # playhead
+    bind ph = ve_X(ve_secs_of(daw_position()))
+    if ph >= gx && ph <= gx + gw { g_rect(ph, y, 1.0, h - lane_h - 4.0, C_PLAYHEAD) }
+    # the waveform of what the clip plays now (the render, or the recording)
+    bind ly = y + h - lane_h
+    g_rect(gx, ly, gw, lane_h, C_BG_DEEP)
+    bind pk = daw_clip_peaks(t, c, 2048.0)
+    if len(pk) > 0.5 && cur_secs > 0.0 {
+        bind lm = ly + lane_h * 0.5
+        bind q = 0.0
+        while q < gw {
+            bind s = x0 + q / pps
+            if s >= 0.0 && s <= cur_secs {
+                bind hgt = list_get(pk, min(2047.0, floor(s / cur_secs * 2048.0))) * lane_h * 0.45
+                g_rect(gx + q, lm - hgt, 1.0, max(1.0, hgt * 2.0), sel(s >= off && s <= cend, col, C_LINE))
+            }
+            bind q = q + 1.0
+        }
+    }
+    g_text(x + 4.0, ly + 4.0, 9.0, C_TEXT_DIM, sel(list_get(info, 5) > 0.5, "original", sel(list_get(info, 11) > 0.5, "edited", "recording")))
+    # status in the corner
+    bind note = ""
+    if !edited { bind note = "Analyze the vocal (Tools panel) to edit its notes" }
+    if st_get("ve_dirty", 0.0) > 0.5 { bind note = sel(st_get("ve_auto", 1.0) > 0.5, "Rendering ...", "Edited - press Render to hear it") }
+    if list_get(info, 5) > 0.5 { bind note = "Playing the ORIGINAL recording (Compare)" }
+    if note != "" { g_text_r(gx + gw - 8.0, gy + 6.0, 11.0, C_ORANGE, note) }
+    # box selection
+    if st_get("ve_mode", "") == "box" && u_active() == "ve_drag" {
+        bind bx = min(st_get("ve_mx0", 0.0), mx)
+        bind by = min(st_get("ve_my0", 0.0), my)
+        px_outline(bx, by, abs(mx - st_get("ve_mx0", 0.0)), abs(my - st_get("ve_my0", 0.0)), C_TEXT, 0.8)
+    }
+    u_unclip()
+    # ruler: click moves the playhead
+    if u_hot(gx, y, gw, ruler_h) && u_pressed() { daw_seek(max(0.0, ve_beat_of(ve_S(mx)))) }
+    if !edited { return 0.0 }
+    if hov >= 0.0 {
+        if hov_edge != "" { u_tip("Drag to stretch this note (Alt: off the grid)") }
+        st_set("cursor_hand", 1.0)
+    }
+    ve_mouse(t, c, blobs, nb, hov, hov_edge, in_grid)
+}
+
+# the steps of the scale `sc` (index into daw_vm_scales) as twelve 0 / 1, counted from the tonic
+fn ve_scale_mask(sc) {
+    bind masks = [[1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1], [1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0], [1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 0, 1], [1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 1, 0], [1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0], [1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0], [1, 0, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0], [1, 0, 0, 1, 0, 1, 1, 1, 0, 0, 1, 0], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]]
+    return list_get(masks, clampf(sc, 0.0, 8.0))
+}
+
+fn ve_mouse(t, c, blobs, nb, hov, hov_edge, in_grid) {
+    bind mx = u_mx()
+    bind my = u_my()
+    bind tool = st_get("ve_tool", 0.0)
+    if in_grid && u_pressed() && u_active() == "" {
+        st_set("ve_pushed", 0.0)
+        st_set("ve_mx0", mx)
+        st_set("ve_my0", my)
+        st_set("ve_app", 0.0)
+        if hov >= 0.0 {
+            if tool == 1.0 {
+                daw_undo_push()
+                if daw_ve_split(t, c, hov, ve_S(mx)) { ve_mark(t, c) }
+                return 0.0
+            }
+            if u_shift() && ve_sel_has(hov) {
+                ve_sel_drop(hov)
+                return 0.0
+            }
+            if !ve_sel_has(hov) {
+                if !u_shift() { st_lclear("vesel") }
+                st_lpush("vesel", hov)
+            }
+            if u_double() && tool == 0.0 && hov_edge == "" {
+                # the centre of this note onto the nearest semitone
+                daw_undo_push()
+                daw_ve_correct(t, c, num_str(hov), 1.0, 0.0 - 1.0, 8.0, 0.0)
+                ve_mark(t, c)
+                return 0.0
+            }
+            bind mode = "pend"
+            if hov_edge != "" {
+                bind mode = hov_edge
+                st_lclear("vesel")
+                st_lpush("vesel", hov)
+            }
+            if tool == 2.0 { bind mode = "drift" }
+            if tool == 3.0 { bind mode = "gain" }
+            st_set("ve_mode", mode)
+            st_set("ve_anchor", hov)
+            st_set("ve_a_on", list_get(blobs, hov * 9.0 + 2.0))
+            st_set("ve_d0", list_get(blobs, hov * 9.0 + 6.0))
+        } else {
+            if !u_shift() { st_lclear("vesel") }
+            st_set("ve_mode", "box")
+        }
+        u_set_active("ve_drag")
+    }
+    if u_active() != "ve_drag" { return 0.0 }
+    bind mode = st_get("ve_mode", "")
+    bind dx = mx - st_get("ve_mx0", 0.0)
+    bind dy = my - st_get("ve_my0", 0.0)
+    bind sel_s = ve_sel_str()
+    bind a = st_get("ve_anchor", 0.0)
+    if u_down() {
+        if mode == "pend" && (abs(dx) > 4.0 || abs(dy) > 4.0) {
+            bind mode = sel(abs(dy) > abs(dx), "pitch", "move")
+            st_set("ve_mode", mode)
+        }
+        if mode == "pitch" {
+            bind want = 0.0 - dy / st_get("ve_kh", 12.0)
+            if ve_alt() { bind want = round(want * 100.0) / 100.0 } else { bind want = round(want) }
+            bind d = want - st_get("ve_app", 0.0)
+            if abs(d) > 0.0001 {
+                ve_begin_edit()
+                daw_ve_set(t, c, sel_s, "dshift", d)
+                st_set("ve_app", want)
+            }
+        }
+        if mode == "move" && a < nb {
+            bind want_on = st_get("ve_a_on", 0.0) + dx / st_get("ve_pps", 100.0)
+            if !ve_alt() { bind want_on = ve_snap_s(want_on) }
+            bind d = want_on - list_get(blobs, a * 9.0 + 2.0)
+            if abs(d) > 0.0005 {
+                ve_begin_edit()
+                daw_ve_set(t, c, sel_s, "move", d)
+            }
+        }
+        if (mode == "on" || mode == "off") && a < nb {
+            bind tt = ve_S(mx)
+            if !ve_alt() { bind tt = ve_snap_s(tt) }
+            bind now_v = list_get(blobs, a * 9.0 + sel(mode == "on", 2.0, 3.0))
+            if abs(tt - now_v) > 0.0005 {
+                ve_begin_edit()
+                daw_ve_set(t, c, num_str(a), mode, tt)
+            }
+        }
+        if mode == "drift" {
+            bind want = clampf(st_get("ve_d0", 0.0) - dy / 150.0, 0.0, 1.0)
+            if abs(want - st_get("ve_app", 0.0 - 1.0)) > 0.005 {
+                ve_begin_edit()
+                daw_ve_set(t, c, sel_s, "drift", want)
+                st_set("ve_app", want)
+            }
+            u_tip("Drift correction " + num_str(round(want * 100.0)) + "%")
+        }
+        if mode == "gain" {
+            bind want = round((0.0 - dy / 4.0) * 2.0) / 2.0
+            bind d = want - st_get("ve_app", 0.0)
+            if abs(d) > 0.001 {
+                ve_begin_edit()
+                daw_ve_set(t, c, sel_s, "dgain", d)
+                st_set("ve_app", want)
+            }
+            u_tip(sel(want >= 0.0, "+", "") + fmt1(want) + " dB")
+        }
+    }
+    if u_released() {
+        if mode == "box" {
+            bind bx0 = ve_S(min(st_get("ve_mx0", 0.0), mx))
+            bind bx1 = ve_S(max(st_get("ve_mx0", 0.0), mx))
+            bind ytop = min(st_get("ve_my0", 0.0), my)
+            bind ybot = max(st_get("ve_my0", 0.0), my)
+            bind i = 0.0
+            while i < nb {
+                bind cy = ve_Y(list_get(blobs, i * 9.0 + 4.0) + list_get(blobs, i * 9.0 + 5.0))
+                if list_get(blobs, i * 9.0 + 3.0) >= bx0 && list_get(blobs, i * 9.0 + 2.0) <= bx1 && cy >= ytop && cy <= ybot && !ve_sel_has(i) { st_lpush("vesel", i) }
+                bind i = i + 1.0
+            }
+        }
+        if st_get("ve_pushed", 0.0) > 0.5 { ve_mark(t, c) }
+        st_set("ve_mode", "")
+        st_set("ve_pushed", 0.0)
+    }
+}
+
+# ── the tools panel (Piano Roll > Tools, with an audio clip) ────────────────
+fn ve_slider(id, x, y, w, label, v, lo, hi, col) {
+    g_text(x, y + 2.0, 11.0, C_TEXT_DIM, label)
+    return u_hslider(id, x + 92.0, y, w - 92.0, 16.0, v, lo, hi, col)
+}
+fn ve_msg_set(s) { st_set("ve_msg", s) }
+
+fn ve_tools(t, c, x, y, w, h) {
+    bind info = daw_ve_info(t, c)
+    if len(info) < 0.5 { return 0.0 }
+    u_clip(x, y, w, h)
+    bind lx = x + 10.0
+    bind iw = w - 20.0
+    bind yy = y
+    if list_get(info, 0) < 0.5 {
+        g_text(lx, yy, 13.0, C_TEXT_STRONG, "Vocal editor")
+        th_wrap(lx, yy + 22.0, iw, 11.0, C_TEXT_DIM, "Find the sung notes, then edit every one like in Melodyne: pitch, drift, timing, length and level. Correct to a scale, quantize, align to a MIDI part or another vocal, and write the notes out as MIDI.", 8.0)
+        if u_button("ve_an", lx, yy + 142.0, iw, 30.0, "Analyze the vocal", C_SEL) {
+            daw_undo_push()
+            bind n = daw_ve_analyze(t, c)
+            ve_msg_set(daw_status())
+            st_set("ve_fit", 1.0)
+        }
+        if st_get("ve_msg", "") != "" { th_wrap(lx, yy + 184.0, iw, 11.0, C_GREEN, st_get("ve_msg", ""), 4.0) }
+        u_unclip()
+        return 0.0
+    }
+    bind nb = list_get(info, 1)
+    bind nsel = st_llen("vesel")
+    # tool
+    bind tw = iw / 4.0
+    bind names = ["Edit", "Split", "Drift", "Gain"]
+    bind tips = ["Drag a note: up / down = pitch, sideways = time, edges = stretch. Double-click: onto the nearest note", "Click a note where it should be cut in two", "Drag a note up to flatten the wobble of its pitch", "Drag a note up / down to make it louder / quieter"]
+    bind ti = 0.0
+    while ti < 4.0 {
+        if u_button("ve_tl" + num_str(ti), lx + ti * tw, yy, tw - 3.0, 22.0, list_get(names, ti), sel(st_get("ve_tool", 0.0) == ti, C_SEL, 0.0)) { st_set("ve_tool", ti) }
+        if u_hot(lx + ti * tw, yy, tw - 3.0, 22.0) { u_tip(list_get(tips, ti)) }
+        bind ti = ti + 1.0
+    }
+    bind yy = yy + 28.0
+    g_text(lx, yy, 11.0, C_TEXT, sel(nsel > 0.5, num_str(nsel) + " of " + num_str(nb) + " notes selected", num_str(nb) + " notes - none selected = all"))
+    bind sel_s = ve_sel_str()
+    bind yy = yy + 20.0
+    # correct pitch
+    ds_word(lx, yy, 9.0, "CORRECT PITCH", ds_col("asm"), false)
+    bind yy = yy + 16.0
+    bind scs = daw_vm_scales()
+    bind sc = u_combo("ve_scale_c", lx, yy, iw - 58.0, 22.0, scs, st_get("ve_scale", 8.0))
+    if sc >= 0.0 { st_set("ve_scale", sc) }
+    bind rt = u_combo("ve_root_c", lx + iw - 54.0, yy, 54.0, 22.0, ve_names(), st_get("ve_root", 0.0))
+    if rt >= 0.0 { st_set("ve_root", rt) }
+    bind yy = yy + 28.0
+    bind v = ve_slider("ve_cc_s", lx, yy, iw, "Centre " + num_str(round(st_get("ve_cc", 1.0) * 100.0)) + "%", st_get("ve_cc", 1.0), 0.0, 1.0, ds_col("asm"))
+    if u_has(v) { st_set("ve_cc", v) }
+    bind yy = yy + 22.0
+    bind v = ve_slider("ve_cd_s", lx, yy, iw, "Drift " + num_str(round(st_get("ve_cd", 0.0) * 100.0)) + "%", st_get("ve_cd", 0.0), 0.0, 1.0, ds_col("asm"))
+    if u_has(v) { st_set("ve_cd", v) }
+    bind yy = yy + 22.0
+    if u_button("ve_corr", lx, yy, iw, 24.0, "Correct pitch", 0.0) {
+        daw_undo_push()
+        bind n = daw_ve_correct(t, c, sel_s, st_get("ve_cc", 1.0), st_get("ve_cd", 0.0), st_get("ve_scale", 8.0), st_get("ve_root", 0.0))
+        ve_msg_set(num_str(n) + " note(s) corrected to " + list_get(scs, st_get("ve_scale", 8.0)))
+        ve_mark(t, c)
+    }
+    bind yy = yy + 32.0
+    # timing
+    ds_word(lx, yy, 9.0, "TIMING", ds_col("bind"), false)
+    bind yy = yy + 16.0
+    bind gc = u_combo("ve_grid_c", lx, yy, 70.0, 22.0, ve_grid_names(), st_get("ve_grid", 1.0))
+    if gc >= 0.0 { st_set("ve_grid", gc) }
+    bind v = u_hslider("ve_qs_s", lx + 78.0, yy + 3.0, iw - 120.0, 16.0, st_get("ve_qs", 1.0), 0.0, 1.0, ds_col("bind"))
+    if u_has(v) { st_set("ve_qs", v) }
+    g_text_r(lx + iw, yy + 4.0, 11.0, C_TEXT, num_str(round(st_get("ve_qs", 1.0) * 100.0)) + "%")
+    bind yy = yy + 28.0
+    if u_button("ve_quant", lx, yy, iw, 24.0, "Quantize timing", 0.0) {
+        daw_undo_push()
+        bind n = daw_ve_quantize(t, c, sel_s, ve_grid_beats(), st_get("ve_qs", 1.0))
+        ve_msg_set(num_str(n) + " note(s) moved toward the " + list_get(ve_grid_names(), st_get("ve_grid", 1.0)) + " grid")
+        ve_mark(t, c)
+    }
+    bind yy = yy + 32.0
+    # align to a guide
+    ds_word(lx, yy, 9.0, "ALIGN TO", ds_col("ctl"), false)
+    bind yy = yy + 16.0
+    bind gd = daw_ve_guides(t, c)
+    bind ng = len(gd) / 3.0
+    if ng < 0.5 {
+        th_wrap(lx, yy, iw, 10.0, C_TEXT_DIM, "Nothing to align to: put the melody on a MIDI track under this clip, or analyze another vocal (a lead to double).", 3.0)
+        bind yy = yy + 44.0
+    } else {
+        bind gnames = []
+        bind gi = 0.0
+        while gi < ng {
+            bind gnames = list_push(gnames, list_get(gd, gi * 3.0 + 1.0) + sel(list_get(gd, gi * 3.0 + 2.0) > 0.5, " (vocal)", ""))
+            bind gi = gi + 1.0
+        }
+        if st_get("ve_guide", 0.0) >= ng { st_set("ve_guide", 0.0) }
+        bind gs = u_combo("ve_guide_c", lx, yy, iw, 22.0, gnames, st_get("ve_guide", 0.0))
+        if gs >= 0.0 { st_set("ve_guide", gs) }
+        bind yy = yy + 26.0
+        th_check("ve_ap", lx, yy, "Pitch", "ve_al_p", 1.0)
+        th_check("ve_at", lx + 80.0, yy, "Timing", "ve_al_t", 1.0)
+        bind yy = yy + 22.0
+        if u_button("ve_align", lx, yy, iw, 24.0, "Align", 0.0) {
+            daw_undo_push()
+            bind n = daw_ve_align(t, c, list_get(gd, st_get("ve_guide", 0.0) * 3.0), st_get("ve_al_p", 1.0), st_get("ve_al_t", 1.0), st_get("ve_qs", 1.0))
+            if n < 0.0 { ve_msg_set("The guide has no notes under this clip") } else { ve_msg_set(num_str(n) + " note(s) aligned to " + list_get(gnames, st_get("ve_guide", 0.0))) }
+            ve_mark(t, c)
+        }
+        if u_hot(lx, yy, iw, 24.0) { u_tip("Every sung note goes to the guide note it overlaps most (strength = the Timing slider)") }
+        bind yy = yy + 32.0
+    }
+    # notes
+    bind hw = (iw - 6.0) * 0.5
+    if u_button("ve_merge", lx, yy, hw, 24.0, "Merge", 0.0) {
+        if nsel < 0.5 { ve_msg_set("Select the first of two notes to join") } else {
+            daw_undo_push()
+            if daw_ve_merge(t, c, st_lget("vesel", 0.0)) { ve_mark(t, c) }
+        }
+    }
+    if u_hot(lx, yy, hw, 24.0) { u_tip("Join the selected note with the one after it") }
+    if u_button("ve_reset", lx + hw + 6.0, yy, hw, 24.0, "Reset", 0.0) {
+        daw_undo_push()
+        daw_ve_reset(t, c, sel_s)
+        ve_msg_set(sel(nsel > 0.5, "The selected notes are", "Every note is") + " back as sung")
+        ve_mark(t, c)
+    }
+    bind yy = yy + 28.0
+    if u_button("ve_midi", lx, yy, hw, 24.0, "Notes to MIDI", 0.0) {
+        daw_undo_push()
+        bind nt = daw_ve_to_midi(t, c)
+        ve_msg_set(daw_status())
+        if nt >= 0.0 { on_tracks_changed() }
+    }
+    if u_hot(lx, yy, hw, 24.0) { u_tip("A new MIDI track with the notes as they are now (Vocal to MIDI)") }
+    if u_button("ve_rean", lx + hw + 6.0, yy, hw, 24.0, "Re-analyze", 0.0) {
+        daw_undo_push()
+        daw_ve_analyze(t, c)
+        ve_msg_set(daw_status() + " (edits started over)")
+        st_set("ve_fit", 1.0)
+    }
+    bind yy = yy + 32.0
+    # expression
+    th_check("ve_ex", lx, yy, "Vibrato and tuning", "ve_expr", 0.0)
+    bind yy = yy + 22.0
+    if st_get("ve_expr", 0.0) > 0.5 {
+        bind vd = list_get(info, 6)
+        bind v = ve_slider("ve_vd_s", lx, yy, iw, "Vibrato " + sel(vd < 0.5, "off", num_str(round(vd)) + "c"), vd, 0.0, 80.0, ds_col("lit"))
+        if u_has(v) {
+            if u_pressed() { daw_undo_push() }
+            daw_ve_opt(t, c, "vdepth", round(v))
+            ve_mark(t, c)
+        }
+        bind yy = yy + 22.0
+        bind v = ve_slider("ve_vr_s", lx, yy, iw, "Rate " + fmt1(list_get(info, 7)) + " Hz", list_get(info, 7), 3.0, 8.0, ds_col("lit"))
+        if u_has(v) {
+            if u_pressed() { daw_undo_push() }
+            daw_ve_opt(t, c, "vrate", v)
+            ve_mark(t, c)
+        }
+        bind yy = yy + 22.0
+        bind v = ve_slider("ve_gl_s", lx, yy, iw, "Glide " + num_str(round(list_get(info, 8))) + " ms", list_get(info, 8), 1.0, 120.0, ds_col("lit"))
+        if u_has(v) {
+            if u_pressed() { daw_undo_push() }
+            daw_ve_opt(t, c, "retune", round(v))
+            ve_mark(t, c)
+        }
+        bind yy = yy + 24.0
+        bind tn = u_combo("ve_temp_c", lx, yy, iw - 58.0, 22.0, daw_vm_temperaments(), list_get(info, 9))
+        if tn >= 0.0 {
+            daw_undo_push()
+            daw_ve_opt(t, c, "temp", tn)
+            ve_msg_set("Temperament for Correct pitch and Align: " + list_get(daw_vm_temperaments(), tn))
+        }
+        bind tr = u_combo("ve_troot_c", lx + iw - 54.0, yy, 54.0, 22.0, ve_names(), list_get(info, 10))
+        if tr >= 0.0 {
+            daw_undo_push()
+            daw_ve_opt(t, c, "troot", tr)
+        }
+        bind yy = yy + 30.0
+    }
+    # render
+    bind au = ds_switch("ve_auto_s", lx, yy + 4.0, 13.0, "AUTO", st_get("ve_auto", 1.0) > 0.5, ds_col("ctl"), "Render after every edit")
+    if au >= 0.0 { st_set("ve_auto", au) }
+    bind rx = 13.0 + 8.0 + ds_word_w(13.0, "AUTO") + 10.0
+    bind rw = iw - rx
+    if u_button("ve_rend", lx + rx, yy, rw, 24.0, sel(st_get("ve_dirty", 0.0) > 0.5, "Render *", "Render"), sel(st_get("ve_dirty", 0.0) > 0.5, C_SEL, 0.0)) { ve_render_now(t, c) }
+    bind yy = yy + 28.0
+    bind cmp = list_get(info, 5) > 0.5
+    if u_button("ve_cmp", lx, yy, iw, 24.0, sel(cmp, "Back to the edit", "Compare: play the original"), sel(cmp, C_SEL, 0.0)) {
+        daw_ve_compare(t, c, sel(cmp, 0.0, 1.0))
+    }
+    bind yy = yy + 28.0
+    if u_button("ve_rvc", lx, yy, iw, 24.0, "Voice skin (RVC)...", 0.0) { rvc_open() }
+    if u_hot(lx, yy, iw, 24.0) { u_tip("Sing this vocal with an RVC voice model (after editing: a later edit renders from the recording again)") }
+    bind yy = yy + 32.0
+    if st_get("ve_msg", "") != "" { th_wrap(lx, yy, iw, 11.0, C_GREEN, st_get("ve_msg", ""), 4.0) }
+    u_unclip()
+}

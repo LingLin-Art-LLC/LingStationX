@@ -52,18 +52,45 @@ fn sel_add(t, c) {
 }
 fn sel_count() { return st_llen("selclips") }
 
+# with "Loop at last clip" ticked the loop region is kept to [loop start, end of the last clip] (whole bars)
+fn arr_loop_tick() {
+    if st_get("a_loopend", 0.0) < 0.5 { return 0.0 }
+    bind e = ceil(daw_end_beat() / 4.0) * 4.0
+    if e < 4.0 { return 0.0 }
+    bind s0 = min(daw_loop_start(), e - 4.0)
+    if daw_loop_on() < 0.5 || abs(daw_loop_end() - e) > 0.01 || abs(daw_loop_start() - s0) > 0.01 { daw_set_loop(1.0, s0, e) }
+}
+
 fn arranger_view(x, y, w, h) {
     g_rect(x, y, w, h, C_ARR_BG)
     # the header rows may be wider than a narrow view: keep them inside it
     u_clip(x, y, w, 64.0)
     # heading + options
     g_text(x + 12.0, y + 8.0, 14.0, C_TEXT_STRONG, "Arranger")
+    bind cp = compact_w(w)
     bind hide = st_get("hide_labels", 0.0) > 0.5
-    bind cw = 24.0 + g_text_w(12.0, "Hide clip labels")
-    if u_check("hidelabels", x + w - cw - 12.0, y + 9.0, "Hide clip labels", hide) { st_set("hide_labels", sel(hide, 0.0, 1.0)) }
-    if u_button("fixall_btn", x + w - cw - 12.0 - 128.0, y + 5.0, 118.0, 22.0, "Fix all scores", sel(fa_open(), C_SEL, 0.0)) {
+    bind cw = sel(cp, 28.0, 24.0 + g_text_w(12.0, "Hide clip labels"))
+    if u_xcheck("hidelabels", x + w - cw - 12.0, y + 9.0, "Hide clip labels", "eye", hide, cp) { st_set("hide_labels", sel(hide, 0.0, 1.0)) }
+    bind fx0 = x + w - cw - 12.0 - sel(cp, 34.0, 128.0)
+    if u_xbtn("fixall_btn", fx0, y + 5.0, 118.0, 22.0, "Fix all scores", "gear", cp, sel(fa_open(), C_SEL, 0.0)) {
         if fa_open() { st_set("fa_open", 0.0) } else { fa_start() }
     }
+    # the view follows the playhead; the song loops at the end of its last clip
+    bind lw = sel(cp, 28.0, 24.0 + g_text_w(12.0, "Loop at last clip"))
+    bind fw = sel(cp, 28.0, 24.0 + g_text_w(12.0, "Follow playhead"))
+    # Glue phrases: the clips that touch become one phrase per instrument (the reverse of Slice)
+    bind gbx = fx0 - sel(cp, 34.0, 104.0)
+    if u_xbtn("glue_btn", gbx, y + 5.0, 94.0, 22.0, "Glue phrases: merge clips that sit next to each other on an instrument into phrases (identical bars fold into one looping clip)", "layers", cp, 0.0) { gl_open() }
+    if !cp && u_hot(gbx, y + 5.0, 94.0, 22.0) { u_tip("Merge clips that sit next to each other on an instrument into phrases (identical bars fold into one looping clip)") }
+    bind lx0 = gbx - lw - sel(cp, 6.0, 14.0)
+    if u_xcheck("loopend_c", lx0, y + 9.0, "Loop at last clip: the loop end follows the end of the last clip, and the loop start stays where it is", "loop", st_get("a_loopend", 0.0) > 0.5, cp) {
+        st_set("a_loopend", 1.0 - st_get("a_loopend", 0.0))
+        if st_get("a_loopend", 0.0) > 0.5 { st_set("status", "The song now loops at the end of its last clip") } else { st_set("status", "Loop back to manual") }
+    }
+    if !cp && u_hot(lx0, y + 5.0, lw, 22.0) { u_tip("Loop the whole song: the loop end follows the end of the last clip, and the loop start stays where it is") }
+    bind fx1 = lx0 - fw - sel(cp, 6.0, 14.0)
+    if u_xcheck("follow_c", fx1, y + 9.0, "Follow playhead: while playing, the arranger scrolls to keep the playhead in view", "play", st_get("a_follow", 1.0) > 0.5, cp) { st_set("a_follow", 1.0 - st_get("a_follow", 1.0)) }
+    if !cp && u_hot(fx1, y + 5.0, fw, 22.0) { u_tip("While playing, the arranger scrolls to keep the playhead in view") }
     # tools row
     bind ty = y + 32.0
     bind tools = ["Draw MIDI", "Select (Box)", "Move", "Slice"]
@@ -71,34 +98,47 @@ fn arranger_view(x, y, w, h) {
     bind tool = st_get("atool", 1.0)
     bind i = 0.0
     bind tx = x + 12.0
+    bind tw = sel(cp, 30.0, 110.0)
     while i < 4.0 {
         bind on = tool == i
-        bind hot = u_hot(tx, ty, 110.0, 22.0)
-        g_rrect_a(tx, ty, 110.0, 22.0, 3.0, sel(on, C_SEL, C_BG_DEEP), sel(on, 0.85, 0.85))
-        if hot && !on { g_rrect_a(tx, ty, 110.0, 22.0, 3.0, C_BTN, 0.5) }
-        icon_draw(list_get(icons, i), tx + 16.0, ty + 11.0, 12.0, 14342874.0)
-        g_text(tx + 30.0, ty + 5.0, 12.0, C_TEXT, list_get(tools, i))
+        bind hot = u_hot(tx, ty, tw, 22.0)
+        px_rect(tx, ty, tw, 22.0, c_mix(C_BG_PANEL, 0.0, 0.3))
+        if on { ds_hatch(tx + 1.0, ty + 1.0, tw - 2.0, 20.0, ds_col("call"), 45.0, 5.0, 0.28) }
+        px_outline(tx, ty, tw, 22.0, sel(on, ds_col("call"), ds_col("ink")), sel(on || hot, 0.95, 0.5))
+        if on { ds_brackets(tx, ty, tw, 22.0, 5.0, ds_col("call")) }
+        icon_draw(list_get(icons, i), sel(cp, tx + tw * 0.5, tx + 16.0), ty + 11.0, 12.0, 14342874.0)
+        if !cp { g_text(tx + 30.0, ty + 5.0, 12.0, C_TEXT, list_get(tools, i)) }
         if hot { u_tip(list_get(["Draw MIDI clips (P)", "Select, box-select, move clips (E)", "Move clips only (Y)", "Slice a clip at the cursor (S)"], i)) }
         if hot && u_pressed() { st_set("atool", i) }
-        bind tx = tx + 116.0
+        bind tx = tx + tw + 6.0
         bind i = i + 1.0
     }
     u_vsep(tx, ty + 3.0, 16.0)
     bind tx = tx + 10.0
     # grid snap combo
-    g_text(tx, ty + 5.0, 12.0, C_TEXT_DIM, "Grid Snap")
+    if !cp { g_text(tx, ty + 5.0, 12.0, C_TEXT_DIM, "Grid Snap") }
     bind snap_names = ["None", "Cell", "Beat", "Bar"]
     bind sm = st_get("snap", 1.0)
-    bind sc = u_combo("snapbtn", tx + 66.0, ty, 72.0, 22.0, snap_names, sm)
+    bind sc = u_combo("snapbtn", tx + sel(cp, 0.0, 66.0), ty, sel(cp, 62.0, 72.0), 22.0, snap_names, sm)
     if sc >= 0.0 { st_set("snap", sc) }
-    bind tx = tx + 148.0
+    if cp && u_hot(tx, ty, 62.0, 22.0) { u_tip("Grid snap: None, Cell, Beat or Bar") }
+    bind tx = tx + sel(cp, 70.0, 148.0)
     u_vsep(tx, ty + 3.0, 16.0)
-    if u_button("autoperf", tx + 10.0, ty, 128.0, 22.0, "Auto Performance", 0.0) { do_action("perf.auto_0") }
-    bind zx = tx + 150.0
+    if u_xbtn("autoperf", tx + sel(cp, 6.0, 10.0), ty, 128.0, 22.0, "Auto Performance: make launcher scenes from the arrangement", "bars", cp, 0.0) { do_action("perf.auto_0") }
+    bind zx = tx + sel(cp, 40.0, 150.0)
     u_vsep(zx, ty + 3.0, 16.0)
-    g_text(zx + 8.0, ty + 5.0, 12.0, C_TEXT_DIM, "Zoom")
-    if u_icon_button("zoom_out", zx + 48.0, ty, 26.0, 22.0, "minus", 10.0, C_TEXT, false) { sm_zoom("az", 0.8, 0.05, 4.0) }
-    if u_icon_button("zoom_in", zx + 78.0, ty, 26.0, 22.0, "plus", 10.0, C_TEXT, false) { sm_zoom("az", 1.25, 0.05, 4.0) }
+    if !cp { g_text(zx + 8.0, ty + 5.0, 12.0, C_TEXT_DIM, "Zoom") }
+    bind zo = sel(cp, 6.0, 48.0)
+    if u_icon_button("zoom_out", zx + zo, ty, 26.0, 22.0, "minus", 10.0, C_TEXT, false) { sm_zoom("az", 0.8, 0.05, 4.0) }
+    if u_icon_button("zoom_in", zx + zo + 30.0, ty, 26.0, 22.0, "plus", 10.0, C_TEXT, false) { sm_zoom("az", 1.25, 0.05, 4.0) }
+    if cp && u_hot(zx + zo, ty, 56.0, 22.0) { u_tip("Zoom out / in") }
+    bind kx = zx + zo + sel(cp, 62.0, 66.0)
+    u_vsep(kx - 10.0, ty + 3.0, 16.0)
+    if u_xbtn("keymatch_btn", kx, ty, 100.0, 22.0, "Match key: find the song's key and tune the tracks to it (notes, melodic audio and loops)", "note", cp, 0.0) { km_open() }
+    bind dkx = kx + sel(cp, 34.0, 108.0)
+    if u_xbtn("duck_btn", dkx, ty, 70.0, 22.0, "Duck: sidechain - let a kick (or any notes) duck the volume of other tracks", "arrow_down", cp, 0.0) { duck_open() }
+    if !cp && u_hot(dkx, ty, 70.0, 22.0) { u_tip("Sidechain: let a kick (or any notes) duck the volume of other tracks") }
+    if !cp && u_hot(kx, ty, 100.0, 22.0) { u_tip("Find the song's key and tune the tracks to it: notes, melodic audio and loops") }
 
     u_unclip()
     bind cy = y + 64.0
@@ -372,7 +412,13 @@ fn track_tile(t, x, y, w, h) {
         }
     }
     g_text_outlined(x + 20.0, y + 6.0, 12.0, sel(selected, 14476287.0, 14474460.0), px_fit(st_get("font", 0.0), 12.0, w - 68.0, nm))
-    g_text(x + 8.0, y + 24.0, 10.0, C_TEXT_DIM, daw_track_inst(t))
+    bind ik = daw_track_kind(t)
+    if ki_known(ik) {
+        ki_icon(ik, x + 15.0, y + 30.0, 15.0)
+        g_text_fit(x + 27.0, y + 24.0, w - 36.0, 10.0, C_TEXT_DIM, daw_track_inst(t))
+    } else {
+        g_text(x + 8.0, y + 24.0, 10.0, C_TEXT_DIM, daw_track_inst(t))
+    }
     if daw_track_get(t, "mute") > 0.5 { g_text_r(x + w - 8.0, y + 24.0, 10.0, C_ORANGE, "MUTE") }
     if daw_track_get(t, "solo") > 0.5 { g_text_r(x + w - 8.0, y + 24.0, 10.0, C_YELLOW, "SOLO") }
     # peak meter 36 x 8
@@ -385,8 +431,9 @@ fn track_tile(t, x, y, w, h) {
 # ── one clip ─────────────────────────────────────────────────────────────────
 fn clip_draw(t, c, x, y, w, h, col, issel, bw, cs) {
     bind hdr = 14.0
-    g_rect_a(x, y, w, h, col, 0.28)
-    g_rect_a(x, y, w, hdr, col, sel(issel, 0.86, 0.66))
+    g_rect_a(x, y, w, h, col, 0.18)
+    g_rect_a(x, y, w, hdr, col, sel(issel, 0.5, 0.3))
+    if w > 8.0 { ds_hatch(x, y, w, hdr, col, 45.0, 4.0, sel(issel, 0.75, 0.5)) }
     # alternate 4-beat blocks darkened
     if bw * 4.0 > 6.0 {
         bind b = floor(cs / 4.0) * 4.0
@@ -413,8 +460,11 @@ fn clip_draw(t, c, x, y, w, h, col, issel, bw, cs) {
     } else {
         clip_notes(t, c, x, y + hdr + 1.0, w, h - hdr - 2.0, bw)
     }
-    if issel { g_frame(x, y, w, h, col) g_frame(x + 1.0, y + 1.0, w - 2.0, h - 2.0, col) }
-    else { g_frame(x, y, w, h, c_tint(col, 0.7)) }
+    if issel {
+        g_frame(x, y, w, h, c_mix(col, 16777215.0, 0.4))
+        g_frame(x + 2.0, y + 2.0, w - 4.0, h - 4.0, col)
+        if w > 16.0 && h > 16.0 { ds_brackets(x - 1.0, y - 1.0, w + 2.0, h + 2.0, 7.0, 16777215.0) }
+    } else { g_frame(x, y, w, h, col) }
     if st_get("hide_labels", 0.0) < 0.5 && w > 16.0 {
         g_text_fit(x + 5.0, y + 1.0, w - 8.0, 11.0, C_TEXT_STRONG, daw_clip_name(t, c))
     }

@@ -1,0 +1,26 @@
+# euclid.ling — a Euclidean rhythm: PULSES hits spread as evenly as they can over STEPS, written as a new one-bar clip at the playhead
+# on the selected track. Change the numbers, save, run again.
+fn euclid_info() { return ["Euclidean rhythm", "5 hits over 16 steps on the selected track (edit the numbers in euclid.ling)", "generate"] }
+
+fn euclid_pulses() { return 5.0 }
+fn euclid_steps() { return 16.0 }
+# the MIDI key to hit (36 = kick, 38 = snare, 42 = closed hat on a drum track; any note on a synth)
+fn euclid_key() { return 36.0 }
+
+fn euclid_run(t, c) {
+    bind steps = euclid_steps()
+    bind pulses = euclid_pulses()
+    bind start = floor(daw_position() / 4.0) * 4.0
+    bind nc = daw_clip_add_midi(t, start, 4.0)
+    if nc < 0.0 { return "could not add a clip" }
+    bind hit = 0.0
+    bind i = 0.0
+    while i < steps {
+        if (i * pulses) % steps < pulses {
+            daw_note_add(t, nc, i * 4.0 / steps, 4.0 / steps * 0.8, euclid_key(), 0.85)
+            bind hit = hit + 1.0
+        }
+        bind i = i + 1.0
+    }
+    return "Euclid: " + num_str(hit) + " hits in " + num_str(steps) + " steps, new clip at beat " + num_str(start)
+}
