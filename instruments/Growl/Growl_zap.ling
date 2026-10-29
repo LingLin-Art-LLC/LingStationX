@@ -1,0 +1,6 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# three-octave pitch drop in a few milliseconds: laser zap
+name = "zap"
+type = growl
+table=0.000 pos=0.500 penv=0.875 pdec=0.120 amp_d=0.300 amp_s=0.000 amp_r=0.100 cut=0.800
+drv=0.400 sub=0.000

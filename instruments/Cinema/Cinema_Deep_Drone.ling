@@ -1,0 +1,14 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# a heavy, slowly beating drone for tension under a scene
+name = "Deep Drone"
+type = cinema
+engine=1.0000
+bright=0.3000
+grit=0.2000
+space=0.6000
+motion=0.1500
+detune=0.8000
+shimmer=0.0500
+wind=0.1500
+attack=0.5000
+release=0.5500

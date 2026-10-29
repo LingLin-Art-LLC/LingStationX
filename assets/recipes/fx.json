@@ -1,0 +1,745 @@
+{
+ "family": "Risers, impacts and master moves",
+ "recipes": [
+  {
+   "id": "noise_sweep_riser",
+   "name": "Noise Sweep Riser",
+   "role": "fx",
+   "genres": [
+    "dubstep",
+    "drum and bass",
+    "future bass",
+    "trance",
+    "house",
+    "techno",
+    "hardstyle",
+    "trap",
+    "hyperpop",
+    "breakbeat",
+    "garage",
+    "acid techno"
+   ],
+   "styles": [],
+   "tags": [
+    "riser",
+    "noise"
+   ],
+   "mood": {
+    "valence": 0.0,
+    "energy": 0.8
+   },
+   "priority": 0.5,
+   "description": "White noise through a resonant band-pass that sweeps up through the build, narrow until the drop, gone in the breath before it.",
+   "inspired_by": "white noise into a band-pass with cutoff+resonance automated over the build; narrowed to mono, opened on the drop",
+   "techniques": [
+    "Noise into a band-pass; cutoff and resonance rise (faster at the end)",
+    "Narrow through the build, the image opens on the drop",
+    "Silent for the last beat or half beat before the drop"
+   ],
+   "instrument": "prism",
+   "params": {
+    "a lvl": 0.0,
+    "b lvl": 0.0,
+    "sub": 0.0,
+    "noise": 0.9,
+    "noise c": 0.5,
+    "ftype": 0.5,
+    "cut": 0.35,
+    "res": 0.5,
+    "fenv": 0.5,
+    "amp a": 0.3,
+    "amp s": 1.0,
+    "amp r": 0.5,
+    "drift": 0.0,
+    "glide": 0.0,
+    "width": 0.3,
+    "rv mix": 0.35,
+    "rv size": 0.8
+   },
+   "fx_chain": [
+    {
+     "effect": "Imager",
+     "params": {
+      "width": 0.3,
+      "mono below": 0.52
+     },
+     "why": "narrow during the build, wide on the drop"
+    },
+    {
+     "effect": "Reverb",
+     "params": {
+      "mix": 0.35,
+      "size": 0.8,
+      "damp": 0.4
+     },
+     "why": "tail that carries over the gap"
+    }
+   ],
+   "automation": [
+    {
+     "target": "cut",
+     "sections": [
+      "build"
+     ],
+     "shape": "ramp_exp",
+     "range": [
+      0.35,
+      0.9
+     ],
+     "end_gap": 0.5,
+     "why": "the sweep rises, faster at the end"
+    },
+    {
+     "target": "res",
+     "sections": [
+      "build"
+     ],
+     "shape": "ramp",
+     "range": [
+      0.4,
+      0.7
+     ],
+     "why": "more resonance as it rises"
+    },
+    {
+     "target": "vol",
+     "sections": [
+      "build"
+     ],
+     "shape": "ramp_exp",
+     "range": [
+      -12.0,
+      0.0
+     ],
+     "unit": "db",
+     "end_gap": 0.5,
+     "why": "swells into the drop, silent in the breath before it"
+    }
+   ],
+   "composition": {
+    "mode": "oneshot",
+    "register": [
+     60,
+     60
+    ],
+    "voicing": "single",
+    "pitch": {
+     "riser": true
+    },
+    "rhythm": "one held note across the build",
+    "note_lengths": "the whole build"
+   },
+   "mix": {
+    "level_db": -15,
+    "width": 0.3,
+    "mono_below_hz": 200,
+    "reverb": 0.35,
+    "pan": 0
+   },
+   "sources": [
+    "https://blog.faderpro.com/techniques/3-tips-for-better-edm-drops/",
+    "https://create.routenote.com/blog/how-to-create-impactful-edm-drops-5-top-tips/"
+   ],
+   "notes": "Imager param names are 'width', 'mono below', 'out'."
+  },
+  {
+   "id": "pitch_riser",
+   "name": "Pitch Riser",
+   "role": "fx",
+   "genres": [
+    "dubstep",
+    "drum and bass",
+    "future bass",
+    "trance",
+    "house",
+    "techno",
+    "hardstyle",
+    "trap",
+    "hyperpop",
+    "breakbeat",
+    "garage",
+    "acid techno"
+   ],
+   "styles": [],
+   "tags": [
+    "riser",
+    "pitch"
+   ],
+   "mood": {
+    "valence": 0.2,
+    "energy": 0.8
+   },
+   "description": "A triangle synth whose pitch climbs over the build (an envelope into pitch) with an LFO that speeds up.",
+   "inspired_by": "FaderPro synth riser: triangle, 50 ms attack, ~1 s release, envelope raising pitch over the build, pitch LFO that speeds up",
+   "techniques": [
+    "Envelope into pitch for the climb (this is a riser: the pitch guard allows it)",
+    "The LFO rate rises with the build",
+    "Cut for the gap before the drop"
+   ],
+   "instrument": "prism",
+   "params": {
+    "a wave": 0.1429,
+    "a uni": 0.5,
+    "a det": 0.3,
+    "b lvl": 0.0,
+    "ftype": 0.0,
+    "cut": 0.6,
+    "fenv": 0.5,
+    "amp a": 0.13,
+    "amp s": 1.0,
+    "amp r": 0.45,
+    "l1 shp": 0.0,
+    "l1 rate": 0.3,
+    "drift": 0.0,
+    "glide": 0.0,
+    "m1 len": 0.0714,
+    "m1 time": 0.9,
+    "m1 loop": 0.0,
+    "m1 x0": 0.0,
+    "m1 y0": 0.0,
+    "m1 x1": 1.0,
+    "m1 y1": 1.0,
+    "x m1pit": 0.9,
+    "x l1pit": 0.55,
+    "width": 0.4,
+    "rv mix": 0.3
+   },
+   "fx_chain": [
+    {
+     "effect": "Imager",
+     "params": {
+      "width": 0.3
+     },
+     "why": "narrow -> wide at the drop"
+    }
+   ],
+   "automation": [
+    {
+     "target": "l1 rate",
+     "sections": [
+      "build"
+     ],
+     "shape": "ramp_exp",
+     "range": [
+      0.3,
+      0.8
+     ],
+     "why": "the LFO speeds up"
+    },
+    {
+     "target": "vol",
+     "sections": [
+      "build"
+     ],
+     "shape": "ramp_exp",
+     "range": [
+      -12.0,
+      0.0
+     ],
+     "unit": "db",
+     "end_gap": 0.5,
+     "why": "swells, cut for the gap"
+    }
+   ],
+   "composition": {
+    "mode": "oneshot",
+    "register": [
+     48,
+     72
+    ],
+    "voicing": "single",
+    "pitch": {
+     "riser": true
+    },
+    "rhythm": "one note per build",
+    "note_lengths": "the whole build"
+   },
+   "mix": {
+    "level_db": -15,
+    "width": 0.4,
+    "mono_below_hz": 200,
+    "reverb": 0.3,
+    "pan": 0
+   },
+   "sources": [
+    "https://blog.faderpro.com/techniques/3-tips-for-better-edm-drops/"
+   ],
+   "notes": "amp a 0.13 ~ 50 ms (0.002 + v^2*3 s); amp r 0.45 ~ 1 s. MSEG 'm1 len' = point count index, 'm1 time' = length - both scalings are guesses: set the MSEG to span the build length."
+  },
+  {
+   "id": "cinema_shepard_riser",
+   "name": "Cinema Shepard Riser",
+   "role": "fx",
+   "genres": [
+    "dubstep",
+    "drum and bass",
+    "future bass",
+    "trance",
+    "techno",
+    "hardstyle",
+    "hyperpop",
+    "breakbeat",
+    "acid techno",
+    "cinematic"
+   ],
+   "styles": [
+    "trailer",
+    "cinematic",
+    "epic"
+   ],
+   "tags": [
+    "riser",
+    "shepard",
+    "tension"
+   ],
+   "mood": {
+    "valence": -0.1,
+    "energy": 0.85
+   },
+   "priority": 0.4,
+   "description": "Ling Cinema's endless Shepard tone with a noise sweep: it climbs through the whole build without ever arriving, the flutter tightening, gone in the breath before the drop.",
+   "inspired_by": "the Shepard-tone riser of film trailers and big-room builds",
+   "techniques": [
+    "A Shepard glissando (octave-spaced sines under a bell) for endless rise",
+    "Noise band-pass sweeping up under it",
+    "One held note across the build: the riser's length is the note's"
+   ],
+   "instrument": "cinema",
+   "params": {
+    "engine": 0.0,
+    "shepard": 1.0,
+    "noise": 0.35,
+    "amount": 0.75,
+    "curve": 0.3,
+    "motion": 0.45,
+    "bright": 0.65,
+    "space": 0.35,
+    "width": 0.5,
+    "sync": 1.0,
+    "release": 0.05
+   },
+   "fx_chain": [
+    {
+     "effect": "Imager",
+     "params": {
+      "width": 0.35,
+      "mono below": 0.52
+     },
+     "why": "narrow through the build, it opens with the drop"
+    }
+   ],
+   "automation": [
+    {
+     "target": "vol",
+     "sections": [
+      "build"
+     ],
+     "shape": "ramp_exp",
+     "range": [
+      -10.0,
+      0.0
+     ],
+     "unit": "db",
+     "end_gap": 0.5,
+     "why": "swells into the drop"
+    }
+   ],
+   "composition": {
+    "mode": "oneshot",
+    "register": [
+     60,
+     72
+    ],
+    "voicing": "single",
+    "pitch": {
+     "riser": true
+    },
+    "rhythm": "one held note across the build",
+    "note_lengths": "the whole build"
+   },
+   "mix": {
+    "level_db": -14,
+    "width": 0.35,
+    "mono_below_hz": 200,
+    "reverb": 0.2,
+    "pan": 0
+   },
+   "sources": [
+    "https://en.wikipedia.org/wiki/Shepard_tone"
+   ],
+   "notes": "Ling Cinema (cinema.rs): engine 0 = riser, shepard on."
+  },
+  {
+   "id": "drop_impact_boom",
+   "name": "Drop Impact Boom",
+   "role": "fx",
+   "genres": [
+    "dubstep",
+    "future bass",
+    "trap",
+    "house",
+    "trance",
+    "drum and bass",
+    "hardstyle"
+   ],
+   "styles": [
+    "big room",
+    "riddim"
+   ],
+   "tags": [
+    "impact",
+    "boom"
+   ],
+   "mood": {
+    "valence": -0.2,
+    "energy": 1.0
+   },
+   "description": "A sub boom with a falling pitch knock and a dark hall on beat one of the drop.",
+   "inspired_by": "first hit of the drop: crash + kick + a sub boom with a falling pitch",
+   "techniques": [
+    "Sub plus noise, a falling pitch envelope (designed)",
+    "One hit on the downbeat, with the crash and the kick"
+   ],
+   "instrument": "growl",
+   "params": {
+    "table": 0.0,
+    "cut": 0.3,
+    "res": 0.0,
+    "drv": 0.2,
+    "sub": 1.0,
+    "nois": 0.2,
+    "amp a": 0.0,
+    "amp d": 0.85,
+    "amp s": 0.0,
+    "amp r": 0.6,
+    "verb": 0.3,
+    "penv": 0.7,
+    "pdec": 0.5,
+    "sub oct": 1.0,
+    "sub sat": 0.4,
+    "mono lo": 1.0,
+    "out": 0.85
+   },
+   "fx_chain": [
+    {
+     "effect": "Reverb",
+     "params": {
+      "mix": 0.3,
+      "size": 0.85,
+      "damp": 0.5
+     },
+     "why": "big tail"
+    }
+   ],
+   "automation": [],
+   "composition": {
+    "mode": "oneshot",
+    "register": [
+     24,
+     36
+    ],
+    "voicing": "single",
+    "hold_beats": 6,
+    "pitch": {
+     "vibrato": false,
+     "designed": "a falling pitch envelope on the hit"
+    },
+    "rhythm": "one hit on beat 1 of the drop",
+    "note_lengths": "1-2 bars"
+   },
+   "mix": {
+    "level_db": -9,
+    "width": 0.0,
+    "mono_below_hz": 400,
+    "reverb": 0.3,
+    "pan": 0
+   },
+   "sources": [
+    "https://create.routenote.com/blog/how-to-create-impactful-edm-drops-5-top-tips/",
+    "https://blog.faderpro.com/techniques/3-tips-for-better-edm-drops/"
+   ],
+   "notes": "[inference]: songgen already places crash + kick on the downbeat; this adds the boom."
+  },
+  {
+   "id": "cinema_trailer_impact",
+   "name": "Cinema Trailer Impact",
+   "role": "fx",
+   "genres": [
+    "dubstep",
+    "future bass",
+    "trap",
+    "house",
+    "trance",
+    "drum and bass",
+    "hardstyle",
+    "techno",
+    "cinematic"
+   ],
+   "styles": [
+    "trailer",
+    "cinematic",
+    "epic",
+    "big room"
+   ],
+   "tags": [
+    "impact",
+    "boom",
+    "hit"
+   ],
+   "mood": {
+    "valence": -0.3,
+    "energy": 1.0
+   },
+   "priority": 0.45,
+   "description": "Ling Cinema's trailer hit on the downbeat of the drop: a sub boom with a knock, a noise crack, a ring of metal and a long dark tail into the hall.",
+   "inspired_by": "the layered trailer impact: sub + crack + metal + tail",
+   "techniques": [
+    "Layers: a sub boom with a falling knock, a short noise crack, inharmonic metal, a dark noise tail",
+    "One hit on beat one, with the crash and the kick"
+   ],
+   "instrument": "cinema",
+   "params": {
+    "engine": 0.2,
+    "sub": 0.9,
+    "crack": 0.6,
+    "metal": 0.45,
+    "tail": 0.6,
+    "amount": 0.5,
+    "space": 0.5,
+    "grit": 0.2
+   },
+   "fx_chain": [],
+   "automation": [],
+   "composition": {
+    "mode": "oneshot",
+    "register": [
+     24,
+     36
+    ],
+    "voicing": "single",
+    "hold_beats": 4,
+    "pitch": {
+     "vibrato": false,
+     "designed": "the boom's knock falls into the note"
+    },
+    "rhythm": "one hit on beat 1 of the drop",
+    "note_lengths": "one bar"
+   },
+   "mix": {
+    "level_db": -9,
+    "width": 0.3,
+    "mono_below_hz": 150,
+    "reverb": 0.3,
+    "pan": 0
+   },
+   "sources": [
+    "https://create.routenote.com/blog/how-to-create-impactful-edm-drops-5-top-tips/"
+   ],
+   "notes": "Ling Cinema (cinema.rs): engine 0.2 = impact."
+  },
+  {
+   "id": "cinema_downlifter",
+   "name": "Cinema Noise Downlifter",
+   "role": "fx",
+   "genres": [
+    "dubstep",
+    "future bass",
+    "trance",
+    "house",
+    "techno",
+    "hardstyle",
+    "drum and bass",
+    "breakbeat"
+   ],
+   "styles": [
+    "transition"
+   ],
+   "tags": [
+    "downlifter",
+    "fall",
+    "sweep"
+   ],
+   "mood": {
+    "valence": -0.1,
+    "energy": 0.6
+   },
+   "priority": 0.3,
+   "description": "Ling Cinema's noise downlifter: white noise falling from the air to the lows and fading after the drop, into the breakdown.",
+   "inspired_by": "the falling noise sweep after a drop",
+   "techniques": [
+    "Noise band-pass falling, the level dying away",
+    "Four beats from the end of the drop into the quiet section"
+   ],
+   "instrument": "cinema",
+   "params": {
+    "engine": 0.1,
+    "noise": 1.0,
+    "bright": 0.7,
+    "curve": 0.4,
+    "motion": 0.0,
+    "length": 0.571,
+    "sync": 0.0,
+    "space": 0.4
+   },
+   "fx_chain": [],
+   "automation": [],
+   "composition": {
+    "mode": "oneshot",
+    "register": [
+     60,
+     72
+    ],
+    "voicing": "single",
+    "hold_beats": 4,
+    "pitch": {
+     "riser": true
+    },
+    "rhythm": "one note where the drop ends",
+    "note_lengths": "one bar"
+   },
+   "mix": {
+    "level_db": -15,
+    "width": 0.6,
+    "mono_below_hz": 200,
+    "reverb": 0.25,
+    "pan": 0
+   },
+   "sources": [
+    "https://blog.faderpro.com/techniques/3-tips-for-better-edm-drops/"
+   ],
+   "notes": "Ling Cinema (cinema.rs): engine 0.1 = downlifter."
+  },
+  {
+   "id": "cinema_ambience",
+   "name": "Cinema Ambience",
+   "role": "pad",
+   "genres": [
+    "ambient",
+    "cinematic",
+    "techno",
+    "witch house",
+    "trance",
+    "dubstep"
+   ],
+   "styles": [
+    "ambient",
+    "cinematic",
+    "drone"
+   ],
+   "tags": [
+    "texture",
+    "soundscape",
+    "ambience",
+    "drone"
+   ],
+   "mood": {
+    "valence": -0.2,
+    "energy": 0.25
+   },
+   "priority": 0.3,
+   "description": "Ling Cinema's soundscape held under a section: drifting detuned layers (no sub, it leaves the lows to the bass), wind in gusts and a shimmer of high grains, slowly moving.",
+   "inspired_by": "the evolving drone bed of film scores and ambient intros",
+   "techniques": [
+    "Detuned oscillator layers on slow random modulation",
+    "Noise wind through a wandering band-pass",
+    "Granular shimmer an octave and a twelfth up"
+   ],
+   "instrument": "cinema",
+   "params": {
+    "engine": 1.0,
+    "detune": 0.45,
+    "motion": 0.35,
+    "wind": 0.4,
+    "shimmer": 0.3,
+    "density": 0.4,
+    "bright": 0.45,
+    "attack": 0.55,
+    "release": 0.6,
+    "space": 0.7,
+    "width": 0.9,
+    "sub": 0.0
+   },
+   "fx_chain": [],
+   "automation": [],
+   "composition": {
+    "mode": "hold",
+    "register": [
+     57,
+     69
+    ],
+    "voicing": "single",
+    "rhythm": "one note per chord, held",
+    "note_lengths": "the chord"
+   },
+   "mix": {
+    "level_db": -18,
+    "width": 0.9,
+    "mono_below_hz": 120,
+    "reverb": 0.3,
+    "pan": 0
+   },
+   "sources": [
+    "https://en.wikipedia.org/wiki/Drone_music"
+   ],
+   "notes": "Ling Cinema (cinema.rs): engine 1 = ambience; a texture part only (or when the words ask for an atmosphere)."
+  },
+  {
+   "id": "master_drop_dip",
+   "name": "Master Volume Dip (build) and Return (drop)",
+   "role": "fx",
+   "genres": [
+    "dubstep",
+    "drum and bass",
+    "future bass",
+    "house",
+    "trance",
+    "hardstyle"
+   ],
+   "styles": [
+    "electro"
+   ],
+   "tags": [
+    "master"
+   ],
+   "mood": {
+    "valence": 0.0,
+    "energy": 0.9
+   },
+   "description": "The master dips a few dB through the build and steps back to full level on the drop's downbeat, so the drop feels louder.",
+   "inspired_by": "Virtual Riot (after Knife Party / Pendulum): master dips during the build and comes up a few dB on the drop",
+   "techniques": [
+    "Master volume -3 dB at the end of the build, 0 dB on the downbeat"
+   ],
+   "instrument": "none",
+   "params": {},
+   "fx_chain": [],
+   "automation": [
+    {
+     "target": "master:vol",
+     "sections": [
+      "build"
+     ],
+     "shape": "ramp_down",
+     "range": [
+      -3.0,
+      0.0
+     ],
+     "unit": "db",
+     "why": "the build gets a little quieter, the drop comes back at full level"
+    }
+   ],
+   "composition": {
+    "mode": "none"
+   },
+   "mix": {
+    "level_db": 0,
+    "pan": 0
+   },
+   "sources": [
+    "https://www.antarestech.com/blog/virtual-riot-interview",
+    "https://www.kvraudio.com/forum/viewtopic.php?p=8979058"
+   ],
+   "notes": "Arrangement move rather than a sound; the -2..-3 dB figure is a guess ('a few dB'). MISSING in songgen today."
+  }
+ ]
+}

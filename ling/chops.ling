@@ -1,0 +1,204 @@
+# ━━━ chops.ling — Vocal Chops: choppy EDM vocals cut at the syllables ━━━
+# Pick a vocal (a Ling Voice part with lyrics, or an audio track made by SingTTS / Voice Skin, or any audio) and the song's sections. The vocal is cut at its
+# syllables and words (the notes say where; lyrics fitted to the notes say which word), the hook is found (the repeated, stressed words, most of all in the
+# chorus), and chops are arranged on new Sampler tracks, EDM style: a dry hit of the hook on the drop, call and response, a gated rhythm of 1/16s that avoids
+# the kicks, stutters ("fa-fa-falling"), a reverse swell into the downbeat, and DJ build-ups - the last phrase repeated 1 bar, 1/2, 1/4 ... 1/32 with a high-pass
+# opening, a breath of silence, the drop. Every pitched chop is tuned to the song: a static shift onto a chord tone of what sounds where it plays (else
+# the key), the smallest that fits and never more than 5 semitones; unvoiced chops (s, t, breaths) play as recorded.
+# Engine: ling-daw chops.rs (+ chops/tune.rs) + api/chops_api.rs (daw_chopx_*). State keys: cx_*.
+
+fn cx_defaults() {
+    if st_has("cx_density") < 0.5 {
+        st_set("cx_density", 0.6)
+        st_set("cx_stutter", 0.5)
+        st_set("cx_build", 0.0)
+        st_set("cx_secs", 0.0)
+        st_set("cx_layer", 1.0)
+        st_set("cx_rev", 1.0)
+        st_set("cx_dry", 1.0)
+        st_set("cx_riser", 0.0)
+        st_set("cx_duck", 1.0)
+        st_set("cx_seed", 1.0)
+    }
+    if st_has("cx_tune") < 0.5 {
+        st_set("cx_tune", 1.0)
+        st_set("cx_tamt", 3.0)
+    }
+}
+
+# "tune=off|key|chords|fine": the switch, then the amount (0 off, 1 key only, 2 chords, 3 chords + fine)
+fn cx_tune_opt() {
+    if st_get("cx_tune", 1.0) < 0.5 { return "off" }
+    return list_get(["off", "key", "chords", "fine"], st_get("cx_tamt", 3.0))
+}
+
+# the options string daw_chopx_make reads
+fn cx_options() {
+    bind b = list_get(["dj", "stutter", "off"], st_get("cx_build", 0.0))
+    bind s = list_get(["auto", "all", "chorus,drop,hook,final"], st_get("cx_secs", 0.0))
+    return "density=" + num_str(round(st_get("cx_density", 0.6) * 100.0) / 100.0) + ";stutter=" + num_str(round(st_get("cx_stutter", 0.5) * 100.0) / 100.0) + ";build=" + b + ";sections=" + s + ";layer=" + num_str(st_get("cx_layer", 1.0)) + ";reverse=" + num_str(st_get("cx_rev", 1.0)) + ";dry=" + num_str(st_get("cx_dry", 1.0)) + ";riser=" + num_str(st_get("cx_riser", 0.0)) + ";duck=" + sel(st_get("cx_duck", 1.0) > 0.5, "0.4", "0") + ";seed=" + num_str(st_get("cx_seed", 1.0)) + ";tune=" + cx_tune_opt()
+}
+
+fn chops_open() {
+    cx_defaults()
+    bind v = daw_chopx_vocals()
+    st_set("cx_msg", "")
+    if len(v) < 2.5 {
+        st_set("status", "Vocal chops: no vocal track (give a Ling Voice part lyrics, or make an audio vocal with Sing Track / Voice Skin)")
+        return 0.0
+    }
+    # the selected track when it sings, else the last vocal (a SingTTS / skin take comes after its part)
+    bind pick = len(v) / 3.0 - 1.0
+    bind i = 0.0
+    while i < len(v) / 3.0 {
+        if list_get(v, i * 3.0) == st_get("sel_t", 0.0 - 1.0) { bind pick = i }
+        bind i = i + 1.0
+    }
+    st_set("cx_t", list_get(v, pick * 3.0))
+    modal_open("chops")
+}
+
+fn chops_go() {
+    daw_undo_push()
+    bind r = daw_chopx_make(st_get("cx_t", 0.0), cx_options())
+    on_tracks_changed()
+    if r == "" {
+        st_set("cx_msg", "Nothing made: " + daw_status())
+        return 0.0
+    }
+    st_set("cx_msg", r)
+    st_set("status", r + " (Ctrl+Z undoes)")
+}
+
+# the AI Song step: chop the finished vocal when the option is on; the sentence is added to the song's summary
+fn as_chops_step() {
+    if st_get("as_chops", 0.0) < 0.5 { return 0.0 }
+    cx_defaults()
+    bind t = st_get("as_voice", 0.0 - 1.0)
+    if t < 0.0 { return 0.0 }
+    bind r = daw_chopx_make(t, "sections=auto;" + cx_options())
+    on_tracks_changed()
+    st_set("as_summary", st_get("as_summary", "") + sel(r == "", "; vocal chops: " + daw_status(), "; " + r))
+}
+
+fn cx_role_text(role) {
+    if role == "hot" { return "dry hit, call and response, gated rhythm, stutters" }
+    if role == "build" { return "DJ loops 1 > 1/2 > 1/4 ... 1/32, rising filter, silence" }
+    if role == "break" { return "long soft chops, swell into the drop" }
+    return "soft accents (swell into a drop or build)"
+}
+
+fn cx_role_col(role) {
+    if role == "hot" { return C_RED }
+    if role == "build" { return C_ORANGE }
+    if role == "break" { return C_BLUE }
+    return C_TEXT_DIM
+}
+
+fn modal_chops() {
+    cx_defaults()
+    win_begin("Vocal Chops", 800.0, 600.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    bind v = daw_chopx_vocals()
+    bind nv = len(v) / 3.0
+    bind cur = st_get("cx_t", 0.0)
+    bind ci = 0.0
+    bind names = []
+    bind i = 0.0
+    while i < nv {
+        bind names = list_push(names, list_get(v, i * 3.0 + 1.0) + sel(list_get(v, i * 3.0 + 2.0) == "audio", "  (audio)", "  (Ling Voice part)"))
+        if list_get(v, i * 3.0) == cur { bind ci = i }
+        bind i = i + 1.0
+    }
+    ds_word(x + 16.0, y + 4.0, 11.0, "VOCAL CHOPS", ds_col("mod"), true)
+    g_text_fit(x + 16.0 + ds_word_w(11.0, "VOCAL CHOPS") + 10.0, y + 6.0, 620.0, 11.0, C_TEXT_DIM, "cut at the syllables, arranged around the drums and the sections")
+    g_text(x + 16.0, y + 38.0, 12.0, C_TEXT_DIM, "Vocal")
+    if nv > 0.5 {
+        bind r = u_combo("cx_vocal", x + 70.0, y + 34.0, 330.0, 24.0, names, ci)
+        if r >= 0.0 { st_set("cx_t", list_get(v, r * 3.0)) bind cur = list_get(v, r * 3.0) }
+    }
+    # what the chops will be cut from
+    bind info = daw_chopx_info(cur)
+    if len(info) > 3.5 {
+        bind line = "no usable vocal on this track"
+        if list_get(info, 0.0) == "midi" { bind line = "Ling Voice part, " + num_str(list_get(info, 1.0)) + " sung notes" + sel(list_get(info, 3.0) > 0.5, " with lyrics: cut at the syllables, hook from the words", ": cut at the notes") + " (bounced alone)" }
+        if list_get(info, 0.0) == "audio" {
+            bind line = "audio, " + sel(list_get(info, 2.0) >= 0.0, "sung from \"" + daw_track_name(list_get(info, 2.0)) + "\" (" + num_str(list_get(info, 1.0)) + " notes): cut at its syllables", "no MIDI part found: cut at the transients")
+        }
+        g_text_fit(x + 410.0, y + 38.0, 374.0, 11.0, C_TEXT_DIM, line)
+    }
+    # the sections and what each gets
+    g_text(x + 16.0, y + 74.0, 12.0, C_TEXT_DIM, "Sections (from the ruler tags)")
+    bind secs = daw_chopx_sections()
+    bind ns = len(secs) / 5.0
+    g_rrect_a(x + 16.0, y + 94.0, 768.0, 188.0, 4.0, C_BG_DEEP, 0.6)
+    bind k = 0.0
+    while k < min(ns, 8.0) {
+        bind b = k * 5.0
+        bind ry = y + 98.0 + k * 22.0
+        bind role = list_get(secs, b + 3.0)
+        g_rect(x + 24.0, ry + 3.0, 4.0, 14.0, cx_role_col(role))
+        g_text_fit(x + 36.0, ry + 4.0, 120.0, 11.0, C_TEXT, list_get(secs, b + 2.0))
+        g_text(x + 160.0, ry + 4.0, 11.0, C_TEXT_DIM, "bar " + num_str(floor(list_get(secs, b) / 4.0) + 1.0) + " - " + num_str(floor(list_get(secs, b + 1.0) / 4.0)))
+        g_text_fit(x + 260.0, ry + 4.0, 520.0, 11.0, cx_role_col(role), cx_role_text(role))
+        bind k = k + 1.0
+    }
+    if ns > 8.5 { g_text(x + 24.0, y + 98.0 + 8.0 * 22.0, 11.0, C_TEXT_DIM, "... and " + num_str(ns - 8.0) + " more") }
+    # how it chops
+    bind cy = y + 296.0
+    g_text(x + 16.0, cy + 4.0, 12.0, C_TEXT_DIM, "Density")
+    bind dv = u_hslider("cx_dn", x + 100.0, cy, 200.0, 20.0, st_get("cx_density", 0.6), 0.0, 1.0, C_GREEN)
+    if u_has(dv) { st_set("cx_density", dv) }
+    g_text(x + 308.0, cy + 4.0, 11.0, C_TEXT, sel(st_get("cx_density", 0.6) < 0.35, "sparse", sel(st_get("cx_density", 0.6) < 0.7, "groovy", "busy")))
+    g_text(x + 16.0, cy + 34.0, 12.0, C_TEXT_DIM, "Stutter")
+    bind sv = u_hslider("cx_st", x + 100.0, cy + 30.0, 200.0, 20.0, st_get("cx_stutter", 0.5), 0.0, 1.0, C_ORANGE)
+    if u_has(sv) { st_set("cx_stutter", sv) }
+    g_text(x + 308.0, cy + 34.0, 11.0, C_TEXT, sel(st_get("cx_stutter", 0.5) < 0.15, "none", sel(st_get("cx_stutter", 0.5) < 0.7, "1/16 edits", "1/16 and 1/32")))
+    g_text(x + 16.0, cy + 64.0, 12.0, C_TEXT_DIM, "Build-ups")
+    bind bn = ["DJ loops", "Stutters", "None"]
+    bind bi = 0.0
+    while bi < 3.0 {
+        if u_tab("cx_b" + num_str(bi), x + 100.0 + bi * 84.0, cy + 60.0, 80.0, 22.0, list_get(bn, bi), st_get("cx_build", 0.0) == bi, 0.0) { st_set("cx_build", bi) }
+        bind bi = bi + 1.0
+    }
+    g_text(x + 16.0, cy + 94.0, 12.0, C_TEXT_DIM, "Sections")
+    bind sn = ["Auto", "All", "Drops only"]
+    bind si2 = 0.0
+    while si2 < 3.0 {
+        if u_tab("cx_s" + num_str(si2), x + 100.0 + si2 * 84.0, cy + 90.0, 80.0, 22.0, list_get(sn, si2), st_get("cx_secs", 0.0) == si2, 0.0) { st_set("cx_secs", si2) }
+        bind si2 = si2 + 1.0
+    }
+    # the extras
+    bind ox = x + 440.0
+    if u_check("cx_dry", ox, cy + 4.0, "Dry hit on the drop", st_get("cx_dry", 1.0) > 0.5) { st_set("cx_dry", 1.0 - st_get("cx_dry", 1.0)) }
+    if u_check("cx_rev", ox, cy + 28.0, "Reverse swell into drops", st_get("cx_rev", 1.0) > 0.5) { st_set("cx_rev", 1.0 - st_get("cx_rev", 1.0)) }
+    if u_check("cx_lay", ox, cy + 52.0, "Layer a third / octave up when loud", st_get("cx_layer", 1.0) > 0.5) { st_set("cx_layer", 1.0 - st_get("cx_layer", 1.0)) }
+    if u_check("cx_rsr", ox, cy + 76.0, "Riser: the last loops bend up", st_get("cx_riser", 0.0) > 0.5) { st_set("cx_riser", 1.0 - st_get("cx_riser", 0.0)) }
+    if u_check("cx_dk", ox, cy + 100.0, "Kick ducks the chops", st_get("cx_duck", 1.0) > 0.5) { st_set("cx_duck", 1.0 - st_get("cx_duck", 1.0)) }
+    g_text(x + 16.0, cy + 128.0, 12.0, C_TEXT_DIM, "Take")
+    bind sd = u_dragval("cx_seed_d", x + 100.0, cy + 124.0, 70.0, 22.0, st_get("cx_seed", 1.0), 1.0, 99999.0, 1.0, num_str(st_get("cx_seed", 1.0)))
+    if u_has(sd) { st_set("cx_seed", round(sd)) }
+    if u_button("cx_dice", x + 178.0, cy + 124.0, 80.0, 22.0, "Another", 0.0) { st_set("cx_seed", 1.0 + floor(time_now() * 1000.0) % 99000.0) }
+    g_text_fit(x + 270.0, cy + 130.0, 510.0, 10.0, C_TEXT_DIM, "tracks: Vocal Chops (+ layer); Ctrl+Z undoes")
+    # tuning: a static shift per chop onto the chord (or key) where it plays
+    g_text(x + 16.0, cy + 158.0, 12.0, C_TEXT_DIM, "Tuning")
+    bind tnv = st_get("cx_tune", 1.0)
+    if u_check("cx_tn", x + 100.0, cy + 156.0, "Tune to the song", tnv > 0.5) {
+        st_set("cx_tune", 1.0 - tnv)
+        if tnv < 0.5 { if st_get("cx_tamt", 3.0) < 0.5 { st_set("cx_tamt", 3.0) } }
+    }
+    bind tl = ["Off", "Key only", "Chords", "Chords + fine"]
+    bind ta = sel(st_get("cx_tune", 1.0) > 0.5, st_get("cx_tamt", 3.0), 0.0)
+    bind ti = 0.0
+    while ti < 4.0 {
+        if u_tab("cx_ta" + num_str(ti), x + 260.0 + ti * 104.0, cy + 154.0, 100.0, 22.0, list_get(tl, ti), ta == ti, 0.0) {
+            st_set("cx_tamt", ti)
+            st_set("cx_tune", sel(ti > 0.5, 1.0, 0.0))
+        }
+        bind ti = ti + 1.0
+    }
+    if st_get("cx_msg", "") != "" { g_text_fit(x + 16.0, y + 482.0, 768.0, 12.0, sel(str_starts_with(st_get("cx_msg", ""), "Nothing"), C_RED, C_GREEN), st_get("cx_msg", "")) }
+    if u_button("cx_go", x + 280.0, y + 540.0, 130.0, 28.0, "Make Chops", C_SEL) { chops_go() }
+    if u_button("cx_close", x + 420.0, y + 540.0, 100.0, 28.0, "Close", 0.0) { modal_close() }
+}

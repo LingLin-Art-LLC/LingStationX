@@ -1,0 +1,10 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# chords as one fast arpeggio of the held notes - the C64 trick for harmony on one voice
+name = "C64 Arp Chords"
+type = chip
+chip=0.2500
+duty=0.4000
+pwm=0.4000
+arp=1.0000
+arp_speed=0.0000
+poly=0.0000

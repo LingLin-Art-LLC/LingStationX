@@ -1,0 +1,8 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# short metallic noise - a closed hat
+name = "NES Hi-Hat"
+type = chip
+wave=0.8000
+amp_d=0.1200
+amp_s=0.0000
+amp_r=0.0200

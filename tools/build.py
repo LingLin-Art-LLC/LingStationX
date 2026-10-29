@@ -16,6 +16,8 @@ Options
     --ling PATH       the ling compiler (default: $LING_BIN, else ../ling/target/release/ling[.exe])
     --build-ling      cargo build --release --bin ling --bin lingc in ../ling first
     --installer       after win: tools/make_installer.ps1 -SkipBuild (Inno Setup, the models in assets/models)
+    --installers      after each desktop target: its installer (tools/installers.py: Windows setup.exe, macOS .dmg, Linux .deb)
+    --build-id ID     appended to the version as +ID in every file name (the weekly builds pass the date)
     --no-docker       never fall back to Docker (lin on Windows / macOS, LingOS packaging without a WSL distro)
     --clean           remove .ling-build and the platform folders under --out first
 
@@ -50,6 +52,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 NAME = "ling-station"  # [spirit] name in Ling.toml: the file name `ling build` gives the launcher
 HOST = {"Windows": "win", "Linux": "lin", "Darwin": "mac"}.get(platform.system(), platform.system().lower())
 LING_ROOT = Path(os.environ.get("LING_HOME") or ROOT.parent / "ling")
@@ -182,6 +185,9 @@ def build_win(args, out, ver):
     ling_build(args, "win", out, env)
     dest = stage(out / "windows" / f"{NAME}.exe", out / f"LingStationX-{ver}-win64", "LingStationX.exe")
     made = [dest, archive(dest, "zip")]
+    if args.installers:
+        import installers
+        made.append(installers.win_installer(out, ver, out / "installers"))
     if args.installer:
         if out.resolve() != (ROOT / "dist").resolve():
             raise BuildError("--installer reads dist/windows/ling-station.exe: run it with the default --out")
@@ -205,7 +211,12 @@ def build_lin(args, out, ver):
     else:
         raise Skip("Linux: build on Linux, or install Docker (Docker Desktop) for the container build; or use the GitHub workflow")
     dest = stage(out / "linux" / NAME, out / f"LingStationX-{ver}-linux-x86_64", "LingStationX")
-    return [dest, archive(dest, "gztar")]
+    import installers
+    installers.add_linux_install_scripts(dest)
+    made = [dest, archive(dest, "gztar")]
+    if args.installers:
+        made.append(installers.linux_deb(out, ver, out / "installers"))
+    return made
 
 
 def build_lin_docker(args, out):
@@ -256,14 +267,20 @@ def build_mac(args, out, ver):
         '  <key>CFBundleName</key><string>LingStationX</string>\n'
         '  <key>CFBundleDisplayName</key><string>LingStationX</string>\n'
         '  <key>CFBundleIdentifier</key><string>org.ling-lang.lingstationx</string>\n'
-        f'  <key>CFBundleVersion</key><string>{ver}</string>\n'
-        f'  <key>CFBundleShortVersionString</key><string>{ver}</string>\n'
+        f'  <key>CFBundleVersion</key><string>{ver.split("+")[0]}</string>\n'
+        f'  <key>CFBundleShortVersionString</key><string>{ver.split("+")[0]}</string>\n'
         '  <key>CFBundleExecutable</key><string>LingStationX</string>\n'
         '  <key>CFBundlePackageType</key><string>APPL</string>\n'
         '  <key>NSHighResolutionCapable</key><true/>\n'
         '  <key>NSMicrophoneUsageDescription</key><string>LingStationX records audio tracks and vocals.</string>\n'
         '</dict></plist>\n', encoding="utf-8")
-    return [folder, archive(folder, "zip")]
+    import installers
+    installers.mac_icns(app, ver)
+    made = [folder]
+    if args.installers:
+        made.append(installers.mac_dmg(out, ver, out / "installers"))
+    made.append(archive(folder, "zip"))
+    return made
 
 
 # ── web ──────────────────────────────────────────────────────────────────────
@@ -414,6 +431,8 @@ def main():
     ap.add_argument("--ling")
     ap.add_argument("--build-ling", action="store_true")
     ap.add_argument("--installer", action="store_true")
+    ap.add_argument("--installers", action="store_true")
+    ap.add_argument("--build-id", default=os.environ.get("LSX_BUILD_ID", ""))
     ap.add_argument("--no-docker", action="store_true")
     ap.add_argument("--clean", action="store_true")
     args = ap.parse_args()
@@ -421,7 +440,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     everything = "all" in args.targets
     targets = ALL_TARGETS if everything else list(dict.fromkeys(args.targets))
-    ver = version()
+    ver = version() + (f"+{args.build_id}" if args.build_id else "")
     log(f"LingStationX {ver} on {platform.system()} {platform.machine()}: {' '.join(targets)} -> {out}")
     if args.clean:
         clean(out)

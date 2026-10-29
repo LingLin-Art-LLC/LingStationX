@@ -1,0 +1,10 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# a fast falling triangle with a click of noise
+name = "SID Drum Kick"
+type = chip
+chip=0.2500
+wave=0.2000
+amp_s=0.0000
+sweep=0.0200
+sweep_time=0.1800
+noise=0.2000

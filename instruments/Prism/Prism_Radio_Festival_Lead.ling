@@ -1,0 +1,10 @@
+# Ling Prism patch - edit freely; load from the Parameters tab
+# huge detuned saw lead, clean and bright with air, a touch of saturation and a long echo
+name = "Radio Festival Lead"
+type = prism
+drift=0.0000 glide=0.0000 tempo=0.5700 a_wave=0.2857 a_uni=1.0000 a_det=0.6000
+a_sprd=1.0000 a_lvl=0.6500 b_wave=0.2857 b_uni=0.8333 b_det=0.5500 b_sprd=1.0000
+b_semi=0.7500 b_lvl=0.4500 cut=0.8500 res=0.1000 drive=0.0500 fenv=0.5500 amp_a=0.0200
+amp_d=0.5000 amp_s=0.9000 amp_r=0.3000 blend=0.6500 vsat=0.3000 width=0.7000
+mono_lo=0.5000 air=0.6000 warm=0.2500 clip=0.3500 dl_mix=0.2200 dl_time=0.4286
+dl_fb=0.4000 rv_mix=0.3500 rv_size=0.8000 out=0.8610

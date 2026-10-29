@@ -1,0 +1,8 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# nine-voice saw stack in octaves, open filter, delay and reverb: the festival lead
+name = "big room lead"
+type = growl
+table=0.000 uni=1.000 detn=0.450 stack=0.500 cut=0.820 res=0.100 drv=0.250 amp_r=0.350
+wide=0.600 dely=0.250 verb=0.300 sub=0.200 m_velc=0.625
+fx OTT depth=0.400
+fx Imager width=0.700

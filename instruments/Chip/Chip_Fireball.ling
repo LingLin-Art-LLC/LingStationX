@@ -1,0 +1,14 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# noise with a quick downward sweep and a soft filter - whoosh
+name = "Fireball"
+type = chip
+chip=0.2500
+wave=0.6000
+amp_d=0.4000
+amp_s=0.0000
+amp_r=0.1000
+sweep=0.3000
+sweep_time=0.3000
+cutoff=0.7500
+filter=0.3330
+poly=0.0000

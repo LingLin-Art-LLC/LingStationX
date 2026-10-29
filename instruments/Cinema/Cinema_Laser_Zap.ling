@@ -1,0 +1,13 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# a single laser shot: a fast pitch fall from far above the note
+name = "Laser Zap"
+type = cinema
+engine=0.7000
+length=0.1430
+sync=0.0000
+amount=0.7500
+curve=0.4000
+bright=0.7000
+grit=0.2000
+space=0.2500
+motion=0.0000

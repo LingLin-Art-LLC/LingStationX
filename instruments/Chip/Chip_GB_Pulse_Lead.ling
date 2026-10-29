@@ -1,0 +1,9 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# the Game Boy square at 25 % - nasal, bright, pocket-sized
+name = "GB Pulse Lead"
+type = chip
+chip=0.5000
+duty=0.3300
+amp_s=0.7500
+vib=0.1500
+vib_delay=0.3000

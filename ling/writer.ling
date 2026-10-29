@@ -1,0 +1,186 @@
+# ━━━ writer.ling — "Write" buttons: Qwen writes a song description, a story or lyrics into a box ━━━
+# One job at a time (wr_state 0 idle, 1 load + start, 2 writing). Without a language model the description and the story are
+# made up from word lists; lyrics need the model.
+
+fn wr_busy() { return st_get("wr_state", 0.0) > 0.5 }
+
+fn wr_pick(xs) { return list_get(xs, floor(rand() * len(xs)) % len(xs)) }
+
+# start a job: kind "desc" | "story" | "lyrics"; key = the st key the text goes to; box = its text box id; msgkey = where the
+# window shows messages; prompt = the request
+fn wr_start(kind, key, box, msgkey, prompt) {
+    if wr_busy() {
+        st_set(msgkey, "Still writing the " + st_get("wr_kind", "") + " ...")
+        return 0.0
+    }
+    st_set("wr_kind", kind)
+    st_set("wr_key", key)
+    st_set("wr_box", box)
+    st_set("wr_msgkey", msgkey)
+    st_set("wr_prompt", prompt)
+    if !ai_enabled() {
+        wr_fallback(sel(kind == "lyrics", "this ling.exe has no language model", "no language model"))
+        return 0.0
+    }
+    st_set("wr_state", 1.0)
+    st_set(msgkey, "Loading Qwen3 to write the " + wr_what(kind) + " ...")
+}
+
+fn wr_what(kind) {
+    if kind == "desc" { return "song description" }
+    if kind == "story" { return "story" }
+    return "lyrics"
+}
+
+# put the text in its box (and in the text field when it has the focus)
+fn wr_put(text) {
+    bind key = st_get("wr_key", "")
+    st_set(key, text)
+    if str_starts_with(key, "as_") { st_set("as_line", "") }
+    if st_get("focus", "") == st_get("wr_box", "") {
+        text_set(sel(key == "lf_text", str_replace(text, "\n", " / "), text))
+        st_set("text_owner", st_get("wr_box", ""))
+    }
+}
+
+fn wr_fallback(why) {
+    bind kind = st_get("wr_kind", "")
+    bind mk = st_get("wr_msgkey", "")
+    st_set("wr_state", 0.0)
+    if kind == "desc" {
+        wr_put(wr_made_desc())
+        st_set(mk, "Description made up from the word lists (" + why + ")")
+    } else if kind == "story" {
+        wr_put(wr_made_story())
+        st_set(mk, "Story picked from the built-in ones (" + why + ")")
+    } else { st_set(mk, "No lyrics written: " + why + " (Settings > AI chooses a Qwen3 .gguf)") }
+}
+
+fn wr_clean(raw, kind) {
+    bind t = raw
+    bind a = str_find(t, "</think>")
+    if a >= 0.0 { bind t = str_slice(t, a + 8.0, str_len(t) - a - 8.0) }
+    bind t = str_trim(str_replace(str_replace(str_replace(t, "**", ""), "<|im_end|>", ""), "<think>", ""))
+    if kind == "lyrics" { return t }
+    # a description or a story: one paragraph, no quotes or labels
+    bind t = str_replace(str_replace(t, "\r", ""), "\n", " ")
+    bind t = str_trim(str_replace(t, "\"", ""))
+    bind c = str_find(t, ":")
+    if c >= 0.0 && c < 24.0 && (str_starts_with(str_lower(t), "description") || str_starts_with(str_lower(t), "story")) { bind t = str_trim(str_slice(t, c + 1.0, str_len(t) - c - 1.0)) }
+    return t
+}
+
+fn wr_tick() {
+    bind s = st_get("wr_state", 0.0)
+    if s < 0.5 { return 0.0 }
+    bind kind = st_get("wr_kind", "")
+    bind mk = st_get("wr_msgkey", "")
+    if s == 1.0 {
+        bind h = ai_load()
+        if h < 0.0 {
+            wr_fallback(st_get("ai_msg", "no model"))
+            return 0.0
+        }
+        bind sys = sel(kind == "lyrics", "You are a professional songwriter. You write singable, original lyrics.", "You are a creative music producer and songwriter. You answer with only the requested text.")
+        bind toks = sel(kind == "lyrics", 700.0, sel(kind == "story", 220.0, 140.0))
+        bind job = llm_generate_start(h, sys, "<|user|>\n" + st_get("wr_prompt", "") + " /no_think\n", toks, sel(kind == "lyrics", 0.8, 0.95), 0.95)
+        if job == "" {
+            wr_fallback("the model did not start")
+            return 0.0
+        }
+        st_set("wr_job", job)
+        st_set("wr_state", 2.0)
+        st_set(mk, "Qwen is writing the " + wr_what(kind) + " ...")
+        return 0.0
+    }
+    bind job = st_get("wr_job", "")
+    bind part = llm_generate_poll(job)
+    if llm_generate_done(job) {
+        st_set("wr_state", 0.0)
+        bind out = wr_clean(part, kind)
+        if out == "" {
+            wr_fallback("Qwen wrote nothing")
+            return 0.0
+        }
+        wr_put(out)
+        st_set(mk, "The " + wr_what(kind) + " was written by Qwen")
+    } else { st_set(mk, "Qwen is writing the " + wr_what(kind) + " ... " + num_str(str_len(part)) + " characters") }
+}
+
+# ── the requests ──
+
+# a new song description: the genre combo's genre (when picked), the story and the lyrics steer it; a few random seed words keep
+# every press different
+fn wr_desc_prompt(genre, story, lyrics) {
+    bind seed = wr_pick(["night drive", "first love", "summer festival", "rainy city", "space travel", "heartbreak", "homecoming", "rebellion", "dreams", "the ocean", "neon lights", "a lost friend", "sunrise", "winter", "freedom", "a secret", "dancing alone", "memories"])
+    bind r = "Invent a description of a new song for an AI music generator, in one paragraph of 25 to 50 words: genre and sub-genre, mood and emotional journey, tempo in bpm, key, the main instruments and sounds, the singer (female vocal, male vocal, choir or instrumental) and anything special about the arrangement (intro, build-ups, drops, breakdown, ending)."
+    if genre != "" { bind r = r + " The genre is " + genre + "." }
+    if str_trim(story) != "" { bind r = r + " It tells this story: " + story + "." }
+    if str_trim(lyrics) != "" { bind r = r + " Its lyrics begin: " + str_slice(lyrics, 0.0, min(300.0, str_len(lyrics))) }
+    return r + " Inspiration: " + seed + ". Answer with only the description."
+}
+
+fn wr_story_prompt(desc, lyrics) {
+    bind r = "Write the emotional story of a song in 3 to 5 short sentences, one per part of the song (intro, verses, chorus, breakdown, final chorus, ending): what happens and how it feels, with a clear rise and fall in energy and a strong moment before the last chorus."
+    if str_trim(desc) != "" { bind r = r + " The song: " + desc + "." }
+    if str_trim(lyrics) != "" { bind r = r + " Its lyrics begin: " + str_slice(lyrics, 0.0, min(300.0, str_len(lyrics))) }
+    return r + " Answer with only the story."
+}
+
+# Make Medley's story (medley.ling): what the medley is made of, how it should move, where the vocal is chopped or sung
+fn wr_medley_story_prompt() {
+    bind ps = st_get("md_acaps", [])
+    bind names = ""
+    bind i = 0.0
+    while i < len(ps) {
+        bind names = names + sel(names == "", "", ", ") + fs_basename(list_get(ps, i))
+        bind i = i + 1.0
+    }
+    bind r = "Write the emotional story of a DJ mashup / medley in 4 to 6 short sentences, one per part: intro, verse, build-up, drop, breakdown, last build and final drop. Say what each part feels like, where the energy rises and falls, and where the vocal is chopped up versus sung in full and which moment carries the biggest emotional peak."
+    bind r = r + " Genre: " + list_get(md_genres(), st_get("md_genre", 1.0)) + "."
+    if st_get("md_info", "") != "" { bind r = r + " The music: " + st_get("md_info", "") + "." }
+    if names != "" { bind r = r + " The vocals: " + names + "." }
+    if st_get("md_arc", 0.0) > 0.5 { bind r = r + " The feel: " + list_get(md_arcs(), st_get("md_arc", 0.0)) + "." }
+    return r + " Answer with only the story."
+}
+
+# lyrics to sing on a clip: as many lines as the clip has phrases and about one syllable per note group
+fn wr_clip_lyrics_prompt(t, c, topic, lang) {
+    bind fi = daw_lyrf_info(t, c, "", "fit:strict:0:0:all:1.0:auto")
+    bind r = "Write original song lyrics"
+    if str_trim(topic) != "" { bind r = r + " about: " + topic }
+    bind r = r + "."
+    if len(fi) > 4.5 {
+        bind groups = list_get(fi, 3)
+        bind phrases = max(1.0, list_get(fi, 4))
+        bind r = r + " They are sung on a melody of " + num_str(groups) + " notes in " + num_str(phrases) + " phrases, one syllable per note: write exactly " + num_str(phrases) + " lines with about " + num_str(round(groups / phrases)) + " syllables each (" + num_str(groups) + " syllables in all)."
+    }
+    bind r = r + " Natural to sing, concrete images, open vowels on long notes, rhymes at line ends; no section labels, no notes, only the lines."
+    if lang == "ja" { return r + " Write in Japanese using only hiragana and katakana (no kanji)." }
+    return r + " Write in English."
+}
+
+# ── without a model ──
+
+fn wr_made_desc() {
+    bind g = st_get("as_genre", 0.0)
+    bind genre = sel(g > 0.5, "", wr_pick(daw_song_genres()) + " ")
+    bind mood = wr_pick(["euphoric", "melancholic", "dreamy", "dark", "hopeful", "bittersweet", "triumphant", "nostalgic", "tense", "playful", "tender", "restless"])
+    bind inst = wr_pick(["supersaw chords", "a plucky arp", "warm Rhodes", "a growling bass", "lush strings", "a vocal chop hook", "a glassy bell lead", "a deep sub bass", "tape-warm pads", "a punchy breakbeat", "a rolling reese bass", "a soft piano"])
+    bind inst2 = wr_pick(["a big build-up into the drop", "a quiet breakdown before the last chorus", "a long atmospheric intro", "a half-time bridge", "a key change in the last chorus", "an emotional piano outro", "call-and-response hooks", "a stripped-back second verse"])
+    bind voice = wr_pick(["female vocal", "male vocal", "choir", "female vocal", "instrumental"])
+    bind key = wr_pick(["A minor", "F# minor", "C major", "E minor", "D major", "G minor", "Bb major", "C# minor"])
+    return mood + " " + genre + "with " + inst + " and " + voice + ", in " + key + ", " + inst2
+}
+
+fn wr_made_story() {
+    return wr_pick([
+        "Alone in a quiet city at night. A stranger's song drifts from a window and pulls them outside. They find each other in the crowd and the night opens up. The storm splits them apart. At dawn they meet again and everything is louder.",
+        "A small boat leaves the harbour at sunrise. The sea grows wide and calm, then the wind rises and the waves fight back. In the eye of the storm there is silence. The boat breaks through to a shining coast.",
+        "Old photographs in a box. Each one brings back a summer, brighter and faster. Then the one picture that still hurts. Letting it go, the last memory turns warm.",
+        "A dreamer climbs a tower made of light. Every floor is stranger and more beautiful. Near the top the stairs vanish. They leap, and the sky catches them.",
+        "Two rivals face each other at midnight. The tension builds beat by beat. A breath of doubt in the middle. The final clash, then peace.",
+        "Waking up in a world without colour. One note brings back blue, then gold, then every colour at once. The world fades for a moment. It returns brighter than before.",
+        "A long drive home through the rain. Old songs on the radio, memories flashing past. The tunnel goes dark and quiet. Out on the other side, the city lights are home.",
+    ])
+}

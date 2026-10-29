@@ -1,0 +1,13 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# a sung 'ah' sample for chip-tune vocals
+name = "Voice Ah"
+type = chip
+chip=0.7500
+wave=1.0000
+amp_a=0.2500
+amp_s=0.9000
+amp_r=0.4000
+vib=0.2500
+vib_delay=0.3000
+sample=1.0000
+sloop=1.0000

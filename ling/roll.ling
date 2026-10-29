@@ -47,6 +47,14 @@ fn roll_view(x, y, w, h, show_params) {
             prism_panel(x, y, w, h)
             return 0.0
         }
+        if st0 < daw_track_count() && daw_track_kind(st0) == "chip" {
+            chip_panel(x, y, w, h)
+            return 0.0
+        }
+        if st0 < daw_track_count() && daw_track_kind(st0) == "cinema" {
+            cinema_panel(x, y, w, h)
+            return 0.0
+        }
         if st0 < daw_track_count() && daw_track_kind(st0) == "sampler" {
             sampler_panel(x, y, w, h)
             return 0.0
@@ -114,7 +122,7 @@ fn roll_tools(x, y, w, h) {
         bind sc2 = u_combo("rt_snap", x + 100.0, ty + 61.0, 84.0, 22.0, lens, sn_i)
         if sc2 >= 0.0 { st_set("rsnap", sc2) }
         g_text(x + 10.0, ty + 96.0, 12.0, C_TEXT_DIM, "Lane")
-        bind lane_names = ["Velocity", "Pan", "Cutoff", "Resonance"]
+        bind lane_names = ["Velocity", "Pan", "Cutoff", "Resonance", "Pitch", "Pressure", "Timbre"]
         bind ln = st_get("rlane", 0.0)
         bind lc2 = u_combo("rt_lane", x + 100.0, ty + 91.0, 100.0, 22.0, lane_names, ln)
         if lc2 >= 0.0 { st_set("rlane", lc2) }
@@ -552,7 +560,12 @@ fn roll_canvas(x, y, w, h) {
         sm_set("rbot", rbot)
     }
     bind hover = u_hot(x, y, w, h)
-    if hover && u_scroll() != 0.0 {
+    # the wheel over the velocity lane while the Line is on (or being drawn) sets its influence
+    bind lane_y = gy + gh + 4.0 + lyr_h
+    bind on_line = u_my() >= lane_y && u_my() < lane_y + lane_h && st_get("rlane", 0.0) == 0.0 && (st_get("rline", 0.0) > 0.5 || u_active() == "lane_line" || u_shift())
+    if hover && u_scroll() != 0.0 && on_line {
+        st_set("rinf", clampf(round((st_get("rinf", 1.0) + sel(u_scroll() > 0.0, 0.05, 0.0 - 0.05)) * 20.0) / 20.0, 0.0, 1.0))
+    } else if hover && u_scroll() != 0.0 {
         if u_ctrl() {
             # the beat under the mouse stays under it while the zoom glides
             st_set("rz_ab", rx + (u_mx() - gx) / bw)
@@ -672,6 +685,19 @@ fn roll_canvas(x, y, w, h) {
     bind notes = daw_clip_notes(t, c)
     roll_mark_sel(nn)
     bind lyrs = sel(is_voice, daw_note_lyrics(t, c), [])
+    # per-note expression: 1 pitch gesture, 2 pressure, 4 timbre
+    bind nxf = daw_nx_flags(t, c)
+    bind any_bend = false
+    bind q = 0.0
+    while q < len(nxf) {
+        if list_get(nxf, q) % 2.0 >= 1.0 { bind any_bend = true }
+        bind q = q + 1.0
+    }
+    bind bends = []
+    if any_bend {
+        bind bends = daw_nx_get(t, c, "bend")
+        roll_curve_offsets(bends, nn, "rboff")
+    }
     bind hit = 0.0 - 1.0
     bind hit_edge = false
     bind i = 0.0
@@ -701,6 +727,9 @@ fn roll_canvas(x, y, w, h) {
             if issel && nw > 9.0 && kh > 7.0 { ds_brackets(nx - 1.0, ny, nw + 2.0, kh + 1.0, 4.0, 15132415.0) }
             if role > 2.5 { g_frame(nx - 1.0, ny, nw + 2.0, kh + 1.0, th_role_color(role)) }
             if is_voice && i < len(lyrs) { lyr_note_label(nx, ny + 1.0, nw, kh - 1.0, list_get(lyrs, i), issel) }
+            bind xf = 0.0
+            if i < len(nxf) { bind xf = list_get(nxf, i) }
+            if xf > 0.5 { roll_note_expr(nx, ny, nw, kh, xf, bends, i) }
             if u_hot(nx, ny + 1.0, nw, kh - 1.0) {
                 bind hit = i
                 bind hit_edge = u_mx() > nx + nw - 5.0
@@ -760,6 +789,29 @@ fn roll_canvas(x, y, w, h) {
         daw_live(t, st_get("aud_key", 0.0), 0.85, 0.0)
         st_set("aud_key", 0.0 - 1.0)
     }
+}
+
+# a note's expression on the grid: its pitch path as a line (a semitone = a row), a dot for pressure / timbre
+fn roll_note_expr(nx, ny, nw, kh, xf, bends, i) {
+    if xf % 2.0 >= 1.0 && nw > 6.0 {
+        bind off = st_lget("rboff", i)
+        bind cy = ny + 1.0 + (kh - 1.0) * 0.5
+        bind px = nx
+        bind py = cy - roll_curve_at(bends, off, 0.0) * kh
+        bind k = 1.0
+        bind steps = clampf(floor(nw / 4.0), 2.0, 24.0)
+        while k <= steps {
+            bind f = k / steps
+            bind qx = nx + f * nw
+            bind qy = cy - roll_curve_at(bends, off, f) * kh
+            g_line(px, py, qx, qy, 16246015.0)
+            bind px = qx
+            bind py = qy
+            bind k = k + 1.0
+        }
+    }
+    if floor(xf / 2.0) % 2.0 >= 1.0 && nw > 8.0 && kh > 5.0 { g_rect(nx + 2.0, ny + 3.0, 3.0, 3.0, C_ORANGE) }
+    if xf >= 4.0 && nw > 12.0 && kh > 5.0 { g_rect(nx + 7.0, ny + 3.0, 3.0, 3.0, c_rgb(80.0, 200.0, 210.0)) }
 }
 
 fn daw_track_kind_drums(t) { return daw_track_kind(t) == "drums" }
@@ -1080,77 +1132,381 @@ fn roll_apply_resize(t, c, dl) {
     daw_notes_apply(t, c, "resize", roll_sel_list(), st_get("rorig", []), st_get("rorig_len", []), dl, roll_snap_val())
 }
 
-# ── lane editor: velocity / pan / cutoff / resonance bars ───────────────────
+# ── lane editor: velocity / pitch gesture / pressure / timbre / pan / cutoff / resonance ─────────────────
+# rlane: 0 velocity, 1 pan, 2 cutoff, 3 resonance (bars, one per note), 4 pitch gesture, 5 pressure, 6 timbre (a curve over each
+# note: engine Note::bend / press / timbre, builtins daw_nx_*). Velocity: drag draws (each note under the stroke takes its height;
+# only selected notes when there is a selection); the Line (chip, or Shift+drag) draws a ramp whose influence the wheel sets:
+# new = old + influence x (line - mean of the old ones), so a crescendo keeps the accents (Alt: new = old + influence x (line - old),
+# exact at 100 %). One undo step per stroke.
+fn roll_lane_ids() { return [0.0, 4.0, 5.0, 6.0, 1.0, 2.0, 3.0] }
+fn roll_lane_names() { return ["Velocity", "Pitch", "Pressure", "Timbre", "Pan", "Cutoff", "Reso"] }
+fn roll_lane_short() { return ["Vel", "Pitch", "Press", "Timbre", "Pan", "Cut", "Res"] }
+fn roll_lane_which(lane) {
+    if lane == 4.0 { return "bend" }
+    if lane == 5.0 { return "press" }
+    return "timbre"
+}
+fn roll_lane_col(lane) {
+    if lane == 4.0 { return C_VIOLET }
+    if lane == 5.0 { return C_ORANGE }
+    if lane == 6.0 { return c_rgb(80.0, 200.0, 210.0) }
+    return 13783120.0
+}
+# a curve value <-> 0..1 up the lane (pitch: -12..+12 semitones, half-semitone steps)
+fn roll_cv_y(lane, v) {
+    if lane == 4.0 { return clampf(0.5 + v / 24.0, 0.0, 1.0) }
+    return v
+}
+fn roll_cv_val(lane, y01) {
+    if lane == 4.0 { return round((y01 - 0.5) * 48.0) / 2.0 }
+    return clampf(y01, 0.0, 1.0)
+}
+fn roll_alt() { return key_down("lalt") || key_down("ralt") }
+
+# the value of a curve from daw_nx_get (count, then pos / value pairs, starting at `off`) at f (0..1 of the note)
+fn roll_curve_at(cv, off, f) {
+    bind cnt = list_get(cv, off)
+    if cnt < 0.5 { return 0.0 }
+    bind p0 = list_get(cv, off + 1.0)
+    bind v0 = list_get(cv, off + 2.0)
+    if f <= p0 { return v0 }
+    bind i = 1.0
+    while i < cnt {
+        bind p1 = list_get(cv, off + 1.0 + i * 2.0)
+        bind v1 = list_get(cv, off + 2.0 + i * 2.0)
+        if f <= p1 {
+            if p1 - p0 <= 0.000001 { return v1 }
+            return v0 + (v1 - v0) * (f - p0) / (p1 - p0)
+        }
+        bind p0 = p1
+        bind v0 = v1
+        bind i = i + 1.0
+    }
+    return v0
+}
+# where each note's curve starts in a daw_nx_get list (into st list `key`)
+fn roll_curve_offsets(cv, nn, key) {
+    st_lclear(key)
+    bind p = 0.0
+    bind i = 0.0
+    while i < nn {
+        st_lpush(key, p)
+        bind p = p + 1.0 + list_get(cv, p) * 2.0
+        bind i = i + 1.0
+    }
+}
+
 fn roll_lane(t, c, gx, y, gw, h, rx, bw, nn, notes) {
     g_rect(gx, y, gw, h, C_ARR_BG)
     g_rect(gx, y, gw, 1.0, C_HDR_LINE)
+    roll_lane_header(t, c, gx, y + 3.0, gw, st_get("rlane", 0.0))
     bind lane = st_get("rlane", 0.0)
-    bind names = ["Velocity", "Pan", "Cutoff", "Resonance"]
-    g_text(gx + 6.0, y + 4.0, 10.0, C_TEXT_DIM, list_get(names, lane))
-    u_clip(gx, y, gw, h)
-    bind mid = y + h * 0.5
-    if lane == 1.0 { g_rect(gx, mid, gw, 1.0, 3947580.0) }
+    bind ly = y + 26.0
+    bind lh = h - 32.0
+    u_clip(gx, ly - 3.0, gw, lh + 8.0)
     bind b = floor(rx)
     bind lim = rx + gw / bw + 1.0
     while b < lim {
-        g_rect_a(gx + (b - rx) * bw, y + 2.0, 1.0, h - 4.0, sel(b % 4.0 < 0.001, 1974300.0, 1579550.0), 0.9)
+        g_rect_a(gx + (b - rx) * bw, ly - 2.0, 1.0, lh + 4.0, sel(b % 4.0 < 0.001, 1974300.0, 1579550.0), 0.9)
         bind b = b + 1.0
     }
+    if lane >= 4.0 { roll_curve_lane(t, c, gx, ly, gw, lh, rx, bw, nn, notes, lane) } else { roll_bar_lane(t, c, gx, ly, gw, lh, rx, bw, nn, notes, lane) }
+    u_unclip()
+}
+
+# the tabs and the lane's own tools
+fn roll_lane_header(t, c, x, y, w, lane) {
+    bind ids = roll_lane_ids()
+    bind names = roll_lane_names()
+    # a narrow roll: short tab names, so the lane's own tools still fit
+    if w < 860.0 { bind names = roll_lane_short() }
+    bind bx = x + 4.0
+    bind i = 0.0
+    while i < 7.0 {
+        bind id = list_get(ids, i)
+        bind nm = list_get(names, i)
+        bind lw = g_text_w(11.0, nm) + 14.0
+        if u_chip("rlt" + num_str(i), bx, y, lw, 18.0, nm, lane == id, roll_lane_col(id)) { st_set("rlane", id) }
+        bind bx = bx + lw + 3.0
+        bind i = i + 1.0
+    }
+    bind bx = bx + 10.0
+    bind room = x + w - bx - 24.0
+    if lane == 0.0 {
+        bind on = st_get("rline", 0.0) > 0.5
+        if room > 50.0 && u_chip("rl_line", bx, y, 44.0, 18.0, "Line", on, C_BLUE) { st_set("rline", sel(on, 0.0, 1.0)) }
+        if room > 50.0 && u_hot(bx, y, 44.0, 18.0) { u_tip("Draw a straight line (or Shift+drag): a crescendo / fade over the notes that keeps their accents. The wheel over the lane sets its influence; Alt = put the notes on the line") }
+        bind msg = "Influence " + num_str(round(st_get("rinf", 1.0) * 100.0)) + "% (wheel)"
+        if room > 60.0 + g_text_w(11.0, msg) { g_text(bx + 52.0, y + 3.0, 11.0, sel(on, C_TEXT, C_TEXT_DIM), msg) }
+    }
+    if lane == 4.0 {
+        bind shapes = ["Scoop", "Fall", "Slide", "Dive", "Riser", "Clear"]
+        bind tips = ["Up into the note from 3 semitones below (future bass chords)", "Falls 3 semitones at the end of the note", "Slides into the next note (808 glide, acid slide)", "Dives an octave over the end of the note (screech dive)", "Climbs an octave over the whole note (a riser into a drop)", "Removes the pitch gesture"]
+        bind need = 0.0
+        bind k = 0.0
+        while k < 6.0 {
+            bind need = need + g_text_w(11.0, list_get(shapes, k)) + 15.0
+            bind k = k + 1.0
+        }
+        if room > need {
+            bind sx = bx
+            bind k = 0.0
+            while k < 6.0 {
+                bind cw = g_text_w(11.0, list_get(shapes, k)) + 12.0
+                if u_chip("rl_sh" + num_str(k), sx, y, cw, 18.0, list_get(shapes, k), false, C_VIOLET) { roll_pitch_shape(t, c, str_lower(list_get(shapes, k))) }
+                if u_hot(sx, y, cw, 18.0) { u_tip(list_get(tips, k) + " - on the selected notes. Drag in the lane to draw a gesture, Alt+drag to change its depth, right-click to clear it") }
+                bind sx = sx + cw + 3.0
+                bind k = k + 1.0
+            }
+        } else if room > 120.0 { g_text(bx, y + 3.0, 11.0, C_TEXT_DIM, "Drag over a note: draw") }
+    }
+    if lane == 5.0 || lane == 6.0 {
+        bind hint = sel(lane == 5.0, "Drag over a note to draw its pressure (aftertouch); right-click clears", "Drag over a note to draw its timbre (MPE slide, middle = neutral); right-click clears")
+        if room > g_text_w(11.0, hint) { g_text(bx, y + 3.0, 11.0, C_TEXT_DIM, hint) }
+    }
+}
+
+# the pitch shapes on the selected notes
+fn roll_pitch_shape(t, c, shape) {
+    if st_llen("rsel") < 0.5 {
+        st_set("status", "Select the notes first (a pitch gesture is written on purpose, note by note)")
+        return 0.0
+    }
+    daw_undo_push()
+    if shape == "clear" {
+        daw_nx_clear(t, c, roll_sel_list(), "bend")
+        st_set("status", "Cleared the pitch gesture of " + num_str(st_llen("rsel")) + " note(s)")
+        return 0.0
+    }
+    bind n = daw_nx_shape(t, c, roll_sel_list(), shape, 0.0)
+    st_set("status", "A " + shape + " on " + num_str(n) + " note(s): Alt+drag in the Pitch lane changes its depth")
+}
+
+# velocity / pan / cutoff / resonance: a bar per note
+fn roll_bar_lane(t, c, gx, ly, gw, lh, rx, bw, nn, notes, lane) {
+    bind mid = ly + lh * 0.5
+    if lane == 1.0 { g_rect(gx, mid, gw, 1.0, 3947580.0) }
+    bind fo = 3.0 + lane
+    if lane == 1.0 { bind fo = 4.0 }
     bind i = 0.0
     while i < nn {
         bind ns = list_get(notes, i * 7.0)
         bind nx = gx + (ns - rx) * bw
         if nx > gx - 6.0 && nx < gx + gw {
-            bind v = 0.0
+            bind v = list_get(notes, i * 7.0 + fo)
+            if lane == 1.0 { bind v = (v + 1.0) * 0.5 }
             bind col = 13783120.0
-            if lane == 0.0 { bind v = list_get(notes, i * 7.0 + 3.0) }
-            if lane == 1.0 { bind v = (list_get(notes, i * 7.0 + 4.0) + 1.0) * 0.5 }
-            if lane == 2.0 { bind v = list_get(notes, i * 7.0 + 5.0) }
-            if lane == 3.0 { bind v = list_get(notes, i * 7.0 + 6.0) }
-            if lane == 0.0 { bind col = 13783120.0 }
             if lane == 1.0 { bind col = sel(v >= 0.5, 13783120.0, 5273302.0) }
             if lane == 2.0 { bind col = 5949560.0 }
             if lane == 3.0 { bind col = 13809744.0 }
-            bind bar_top = y + h - 6.0 - v * (h - 22.0)
+            bind bar_top = ly + lh - v * lh
             if lane == 1.0 {
                 if v >= 0.5 { g_rect(nx, bar_top, 5.0, mid - bar_top, col) } else { g_rect(nx, mid, 5.0, bar_top - mid, col) }
-            } else { g_rect(nx, bar_top, 5.0, y + h - 6.0 - bar_top, col) }
+            } else { g_rect(nx, bar_top, 5.0, ly + lh - bar_top, col) }
             g_rect(nx - 2.0, bar_top - 2.0, 9.0, 4.0, sel(roll_sel_flag(i), 16777215.0, c_tint(col, 1.3)))
         }
         bind i = i + 1.0
     }
-    u_unclip()
-    # edit: press near a bar and drag vertically
     bind mx = u_mx()
     bind my = u_my()
-    if u_hot(gx, y, gw, h) && u_pressed() && st_get("r_drag", "") == "" {
-        bind best = 0.0 - 1.0
-        bind bd = 8.0
+    bind hover = u_hot(gx, ly - 3.0, gw, lh + 6.0)
+    bind line_mode = lane == 0.0 && (u_shift() || st_get("rline", 0.0) > 0.5)
+    if hover && u_pressed() && st_get("r_drag", "") == "" && u_active() == "" {
+        daw_undo_push()
+        st_set("rl_x0", mx)
+        st_set("rl_y0", my)
+        st_set("rl_px", mx)
+        st_set("rl_py", my)
+        if line_mode {
+            # the velocities as the stroke began: the line is applied to them afresh every frame
+            st_lclear("rvorig")
+            bind j = 0.0
+            while j < nn {
+                st_lpush("rvorig", list_get(notes, j * 7.0 + 3.0))
+                bind j = j + 1.0
+            }
+            u_set_active("lane_line")
+        } else { u_set_active("lane_draw") }
+    }
+    bind only_sel = st_llen("rsel") > 0.5
+    if u_active() == "lane_draw" && u_down() {
+        bind x0 = st_get("rl_px", mx)
+        bind y0 = st_get("rl_py", my)
+        bind xa = min(x0, mx) - 3.0
+        bind xb = max(x0, mx) + 3.0
+        bind idx = []
+        bind vals = []
         bind j = 0.0
         while j < nn {
-            bind dx = abs(gx + (list_get(notes, j * 7.0) - rx) * bw + 2.5 - mx)
-            if roll_sel_flag(j) { bind dx = dx - 0.5 }
-            if dx < bd {
-                bind bd = dx
-                bind best = j
+            bind bx = gx + (list_get(notes, j * 7.0) - rx) * bw + 2.5
+            if bx >= xa && bx <= xb && (!only_sel || roll_sel_flag(j)) {
+                bind k = 1.0
+                if abs(mx - x0) > 0.5 { bind k = clampf((bx - x0) / (mx - x0), 0.0, 1.0) }
+                bind v = clampf((ly + lh - (y0 + (my - y0) * k)) / lh, 0.0, 1.0)
+                bind idx = list_push(idx, j)
+                bind vals = list_push(vals, v)
+            }
+            bind j = j + 1.0
+        }
+        if len(idx) > 0.5 {
+            if lane == 0.0 { daw_nx_vel_set(t, c, idx, vals) } else {
+                bind field = list_get(["vel", "pan", "cutoff", "reso"], lane)
+                bind q = 0.0
+                while q < len(idx) {
+                    bind v = list_get(vals, q)
+                    if lane == 1.0 { bind v = v * 2.0 - 1.0 }
+                    daw_note_set(t, c, list_get(idx, q), field, v)
+                    bind q = q + 1.0
+                }
+            }
+        }
+        st_set("rl_px", mx)
+        st_set("rl_py", my)
+    }
+    if u_active() == "lane_line" && u_down() {
+        bind x0 = st_get("rl_x0", mx)
+        bind y0 = st_get("rl_y0", my)
+        bind xa = min(x0, mx)
+        bind xb = max(x0, mx)
+        bind idx = []
+        bind olds = []
+        bind lines = []
+        bind back = []
+        bind backv = []
+        bind j = 0.0
+        while j < nn {
+            bind bx = gx + (list_get(notes, j * 7.0) - rx) * bw + 2.5
+            if !only_sel || roll_sel_flag(j) {
+                if bx >= xa && bx <= xb && xb - xa > 2.0 {
+                    bind k = clampf((bx - x0) / (mx - x0), 0.0, 1.0)
+                    bind idx = list_push(idx, j)
+                    bind olds = list_push(olds, st_lget("rvorig", j))
+                    bind lines = list_push(lines, clampf((ly + lh - (y0 + (my - y0) * k)) / lh, 0.0, 1.0))
+                } else {
+                    # outside the line (it got shorter): back to how it was
+                    bind back = list_push(back, j)
+                    bind backv = list_push(backv, st_lget("rvorig", j))
+                }
+            }
+            bind j = j + 1.0
+        }
+        if len(back) > 0.5 { daw_nx_vel_set(t, c, back, backv) }
+        if len(idx) > 0.5 { daw_nx_vel_line(t, c, idx, olds, lines, st_get("rinf", 1.0), sel(roll_alt(), 1.0, 0.0)) }
+        g_line(x0, y0, mx, my, 16777215.0)
+        g_rect(x0 - 2.0, y0 - 2.0, 5.0, 5.0, 16777215.0)
+    }
+    # the line's influence next to the cursor
+    if lane == 0.0 && (line_mode || u_active() == "lane_line") && (hover || u_active() == "lane_line") {
+        bind lbl = sel(roll_alt(), "Exact ", "Line ") + num_str(round(st_get("rinf", 1.0) * 100.0)) + "%"
+        bind tx = min(mx + 14.0, gx + gw - g_text_w(11.0, lbl) - 8.0)
+        g_rect_a(tx - 3.0, my - 18.0, g_text_w(11.0, lbl) + 6.0, 15.0, 0, 0.6)
+        g_text(tx, my - 17.0, 11.0, C_TEXT_STRONG, lbl)
+    }
+}
+
+# pitch gesture / pressure / timbre: a curve over each note; draw on the note under the cursor (a selected one first)
+fn roll_curve_lane(t, c, gx, ly, gw, lh, rx, bw, nn, notes, lane) {
+    bind which = roll_lane_which(lane)
+    bind col = roll_lane_col(lane)
+    bind cv = daw_nx_get(t, c, which)
+    bind rest = sel(lane == 6.0, 0.5, 0.0)
+    # guides: the note's own pitch (0) and +-12 semitones; the neutral timbre; no pressure
+    bind ry = ly + lh - roll_cv_y(lane, rest) * lh
+    g_rect_a(gx, ry, gw, 1.0, col, 0.45)
+    if lane == 4.0 {
+        g_rect_a(gx, ly + lh * 0.5 - lh * 7.0 / 24.0, gw, 1.0, 3947580.0, 0.6)
+        g_rect_a(gx, ly + lh * 0.5 + lh * 7.0 / 24.0, gw, 1.0, 3947580.0, 0.6)
+        g_text(gx + 4.0, ly - 1.0, 9.0, C_TEXT_DIM, "+12")
+        g_text(gx + 4.0, ly + lh - 10.0, 9.0, C_TEXT_DIM, "-12")
+    }
+    bind p = 0.0
+    bind i = 0.0
+    while i < nn {
+        bind cnt = list_get(cv, p)
+        bind ns = list_get(notes, i * 7.0)
+        bind nl = list_get(notes, i * 7.0 + 1.0)
+        bind x0 = gx + (ns - rx) * bw
+        bind x1 = x0 + max(2.0, nl * bw)
+        if x1 > gx && x0 < gx + gw {
+            bind issel = roll_sel_flag(i)
+            g_rect_a(x0, ly, x1 - x0, lh, col, sel(issel, 0.10, 0.035))
+            g_rect_a(x0, ly, 1.0, lh, col, sel(issel, 0.5, 0.18))
+            if cnt > 0.5 {
+                bind lc = sel(issel, c_tint(col, 1.35), col)
+                bind px = x0
+                bind py = ly + lh - roll_cv_y(lane, list_get(cv, p + 2.0)) * lh
+                bind k = 0.0
+                while k < cnt {
+                    bind qx = x0 + list_get(cv, p + 1.0 + k * 2.0) * (x1 - x0)
+                    bind qy = ly + lh - roll_cv_y(lane, list_get(cv, p + 2.0 + k * 2.0)) * lh
+                    g_line(px, py, qx, qy, lc)
+                    if issel { g_rect(qx - 1.5, qy - 1.5, 4.0, 4.0, lc) }
+                    bind px = qx
+                    bind py = qy
+                    bind k = k + 1.0
+                }
+                g_line(px, py, x1, py, lc)
+            }
+        }
+        bind p = p + 1.0 + cnt * 2.0
+        bind i = i + 1.0
+    }
+    bind mx = u_mx()
+    bind my = u_my()
+    bind hover = u_hot(gx, ly - 3.0, gw, lh + 6.0)
+    bind mb = rx + (mx - gx) / bw
+    bind val = roll_cv_val(lane, (ly + lh - my) / lh)
+    if hover && (u_pressed() || u_rpressed()) && st_get("r_drag", "") == "" && u_active() == "" {
+        # the note under the cursor: a selected one first, else the latest that sounds there
+        bind best = 0.0 - 1.0
+        bind bsel = false
+        bind j = 0.0
+        while j < nn {
+            bind s0 = list_get(notes, j * 7.0)
+            if mb >= s0 && mb <= s0 + list_get(notes, j * 7.0 + 1.0) {
+                bind js = roll_sel_flag(j)
+                if best < 0.0 || (js && !bsel) || (js == bsel && s0 >= list_get(notes, best * 7.0)) {
+                    bind best = j
+                    bind bsel = js
+                }
             }
             bind j = j + 1.0
         }
         if best >= 0.0 {
             daw_undo_push()
-            u_set_active("lane")
-            st_set("lane_note", best)
+            if u_rpressed() {
+                daw_nx_clear(t, c, [best], which)
+            } else {
+                bind s0 = list_get(notes, best * 7.0)
+                bind pos = clampf((mb - s0) / max(0.001, list_get(notes, best * 7.0 + 1.0)), 0.0, 1.0)
+                st_set("rc_note", best)
+                st_set("rc_lp", pos)
+                st_set("rc_lv", val)
+                if lane == 4.0 && roll_alt() { u_set_active("lane_depth") } else {
+                    daw_nx_draw(t, c, best, which, pos, val, pos, val)
+                    u_set_active("lane_curve")
+                }
+            }
         }
     }
-    if u_active() == "lane" && u_down() {
-        bind v = clampf((y + h - 6.0 - my) / (h - 22.0), 0.0, 1.0)
-        bind ln = st_get("lane_note", 0.0)
-        # editing a selected note edits every selected note
-        bind targets = roll_is_sel(ln)
-        if lane == 0.0 { roll_lane_set(t, c, ln, "vel", max(0.02, v), targets) }
-        if lane == 1.0 { roll_lane_set(t, c, ln, "pan", v * 2.0 - 1.0, targets) }
-        if lane == 2.0 { roll_lane_set(t, c, ln, "cutoff", v, targets) }
-        if lane == 3.0 { roll_lane_set(t, c, ln, "reso", v, targets) }
+    if u_active() == "lane_curve" && u_down() {
+        bind ni = st_get("rc_note", 0.0)
+        bind s0 = list_get(notes, ni * 7.0)
+        bind pos = clampf((mb - s0) / max(0.001, list_get(notes, ni * 7.0 + 1.0)), 0.0, 1.0)
+        if abs(pos - st_get("rc_lp", pos)) > 0.0001 || val != st_get("rc_lv", val) {
+            daw_nx_draw(t, c, ni, which, st_get("rc_lp", pos), st_get("rc_lv", val), pos, val)
+            st_set("rc_lp", pos)
+            st_set("rc_lv", val)
+        }
+    }
+    if u_active() == "lane_depth" && u_down() {
+        daw_nx_depth(t, c, [st_get("rc_note", 0.0)], max(0.5, abs(val)))
+        g_text(min(mx + 14.0, gx + gw - 60.0), my - 17.0, 11.0, C_TEXT_STRONG, num_str(max(0.5, abs(val))) + " st")
+    }
+    if (u_active() == "lane_curve" || u_active() == "lane_depth") && u_released() { daw_nx_tidy(t, c, st_get("rc_note", 0.0)) }
+    if hover && u_active() == "" {
+        bind tip = sel(lane == 4.0, fmt1(val) + " st", num_str(round(val * 100.0)) + "%")
+        g_text(min(mx + 14.0, gx + gw - 50.0), my - 17.0, 10.0, C_TEXT_DIM, tip)
     }
 }
 fn roll_lane_set(t, c, ln, field, v, all_sel) {
@@ -1204,6 +1560,7 @@ fn roll_copy() {
     if c < 0.0 || st_llen("rsel") < 0.5 { return 0.0 }
     bind notes = daw_clip_notes(t, c)
     st_lclear("nclip")
+    st_lclear("nclipx")
     bind first = 9999.0
     bind i = 0.0
     while i < st_llen("rsel") {
@@ -1219,6 +1576,7 @@ fn roll_copy() {
             st_lpush("nclip", list_get(notes, ni * 7.0 + f) - sel(f < 0.5, first, 0.0))
             bind f = f + 1.0
         }
+        st_lpush("nclipx", daw_nx_text(t, c, ni))
         bind i = i + 1.0
     }
     st_set("status", "Copied " + num_str(st_llen("rsel")) + " note(s)")
@@ -1242,6 +1600,10 @@ fn roll_paste() {
         daw_note_set(t, c, idx, "pan", st_lget("nclip", i * 7.0 + 4.0))
         daw_note_set(t, c, idx, "cutoff", st_lget("nclip", i * 7.0 + 5.0))
         daw_note_set(t, c, idx, "reso", st_lget("nclip", i * 7.0 + 6.0))
+        if i < st_llen("nclipx") {
+            bind xt = st_lget("nclipx", i)
+            if xt != "" { daw_nx_set_text(t, c, idx, xt) }
+        }
         st_lpush("rsel", idx)
         if ns + nl > last_end { bind last_end = ns + nl }
         bind i = i + 1.0
@@ -1361,6 +1723,8 @@ fn roll_dup_selection(t, c, hit) {
         daw_note_set(t, c, idx, "pan", list_get(notes, ni * 7.0 + 4.0))
         daw_note_set(t, c, idx, "cutoff", list_get(notes, ni * 7.0 + 5.0))
         daw_note_set(t, c, idx, "reso", list_get(notes, ni * 7.0 + 6.0))
+        bind xt = daw_nx_text(t, c, ni)
+        if xt != "" { daw_nx_set_text(t, c, idx, xt) }
         st_lpush("rnew", idx)
         if ni == hit { bind newhit = idx }
         bind i = i + 1.0

@@ -1,0 +1,9 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# a tiny high square tick for cursors and menus
+name = "Menu Blip"
+type = chip
+duty=0.3300
+amp_d=0.1500
+amp_s=0.0000
+amp_r=0.0300
+poly=0.0000

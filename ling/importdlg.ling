@@ -244,7 +244,7 @@ fn modal_midi_import() {
     bind parts = st_get("imp_parts", [])
     bind n = len(parts) / 8.0
     bind names = st_get("imp_names", [])
-    win_begin(sel(ext_of(st_get("imp_path", "")) == "flp", "Import FL Studio project", sel(list_index(["mod", "xm", "s3m", "it", "mptm"], ext_of(st_get("imp_path", ""))) > -0.5, "Import tracker module", "Import MIDI")) + " - choose an instrument for each part", 720.0, 480.0)
+    win_begin(sel(ext_of(st_get("imp_path", "")) == "flp", "Import FL Studio project", sel(list_has(["mod", "xm", "s3m", "it", "mptm"], ext_of(st_get("imp_path", ""))), "Import tracker module", "Import MIDI")) + " - choose an instrument for each part", 720.0, 480.0)
     bind x = st_get("wx", 0.0)
     bind y = st_get("wy", 0.0)
     g_text(x + 16.0, y + 8.0, 12.0, C_TEXT_DIM, path_base(st_get("imp_path", "")) + "  -  " + num_str(n) + " parts")
@@ -329,7 +329,12 @@ fn modal_midi_import() {
     u_hsep(x, y + 404.0, 720.0)
     if u_button("imp_ok", x + 500.0, y + 412.0, 100.0, 28.0, "Import", C_SEL) { imp_go() }
     if u_button("imp_cancel", x + 608.0, y + 412.0, 100.0, 28.0, "Cancel", 0.0) { modal_close() }
-    g_text_fit(x + 16.0, y + 420.0, 470.0, 11.0, sel(st_get("ai_state", 0.0) > 0.5, C_YELLOW, C_TEXT_DIM), sel(st_get("ai_msg", "") != "", st_get("ai_msg", ""), "Mix and match: FM pad here, strings there, a Growl bass on the bassline."))
+    # the feel the imported parts are played with: off, read from the music, or an arc
+    bind feelnames = ["Feel: off", "Feel: from the music", "Feel: release", "Feel: slow burn", "Feel: bittersweet", "Feel: triumph", "Feel: melancholy", "Feel: storm", "Feel: lullaby"]
+    bind fc = u_combo("imp_feel_c", x + 16.0, y + 414.0, 190.0, 24.0, feelnames, st_get("imp_feel", 1.0))
+    if fc >= 0.0 { st_set("imp_feel", fc) }
+    if u_hot(x + 16.0, y + 414.0, 190.0, 24.0) { u_tip("The imported parts played with an emotional arc, section by section: dynamics, articulation, room for the lead, a level and a filter ride. From the music reads the arc from how the energy travels and the mode") }
+    g_text_fit(x + 216.0, y + 420.0, 274.0, 11.0, sel(st_get("ai_state", 0.0) > 0.5, C_YELLOW, C_TEXT_DIM), sel(st_get("ai_msg", "") != "", st_get("ai_msg", ""), "Mix and match: FM pad here, strings there, a Growl bass on the bassline."))
 }
 
 # FL Studio automation clips: for each, the part it moves (guessed from the clip's name, "SubSynth - Filter Cutoff") and what to do:

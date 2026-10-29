@@ -1,0 +1,12 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# long noise falling in pitch with a low rumble - boom
+name = "Explosion"
+type = chip
+wave=0.6000
+amp_d=0.7500
+amp_s=0.0000
+amp_r=0.4000
+sweep=0.1800
+sweep_time=0.7000
+rate=0.2000
+poly=0.0000

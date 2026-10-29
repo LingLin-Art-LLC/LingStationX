@@ -1,0 +1,9 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# wide seven-voice saw chords with a keytracked comb an octave up and an enveloped filter: melodic dubstep chords
+name = "color bass"
+type = growl
+table=0.000 uni=0.667 detn=0.350 cut=0.500 res=0.250 comb=0.300 c_tune=0.750 c_fb=0.850
+env_a=0.000 env_d=0.400 env_s=0.250 amp_r=0.300 drv=0.300 wide=0.600 verb=0.200 sub=0.450
+m_envc=0.875 m_velc=0.625
+fx OTT depth=0.600
+fx Imager width=0.700 mono_below=0.350

@@ -1,0 +1,12 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# a cymbal played backwards: metal and noise swelling to a sudden stop on the downbeat
+name = "Reverse Cymbal"
+type = cinema
+engine=0.6000
+length=0.5710
+sync=0.0000
+curve=0.3000
+bright=0.7000
+noise=1.0000
+space=0.2500
+metal=0.6000

@@ -1,0 +1,10 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# a reversed pad: the note swelling up out of nothing into the next section
+name = "Reverse Swell"
+type = cinema
+engine=0.6000
+curve=0.2000
+bright=0.5000
+noise=0.2500
+space=0.5000
+metal=0.2000

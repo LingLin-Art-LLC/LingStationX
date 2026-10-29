@@ -1,0 +1,1086 @@
+{
+ "family": "Growls",
+ "recipes": [
+  {
+   "id": "vr_bandpass_ott_growl",
+   "name": "Band-pass OTT Growl",
+   "role": "bass",
+   "genres": [
+    "dubstep"
+   ],
+   "styles": [
+    "brostep",
+    "colour bass"
+   ],
+   "tags": [
+    "growl",
+    "bandpass",
+    "ott"
+   ],
+   "mood": {
+    "valence": -0.5,
+    "energy": 0.9
+   },
+   "priority": 0.5,
+   "description": "A saw through a band-pass around 1 kHz, squashed by stacked OTT and nudged by a small frequency shift: the classic hyper-designed growl.",
+   "inspired_by": "Virtual Riot masterclass chain: saw -> tight band-pass ~1 kHz -> OTT x3 -> frequency shifter/resonator grit -> noise",
+   "techniques": [
+    "Saw -> band-pass about 1 kHz -> OTT, OTT again -> a small frequency shift (the documented chain of this style)",
+    "Lane 1 sweeps the cutoff and the detune per note, restarting on every hit",
+    "Call (2 bars) and response (2 bars): every other pair of bars goes to a hollow comb growl"
+   ],
+   "instrument": "growl",
+   "params": {
+    "table": 0.0,
+    "pos": 0.0,
+    "ftype": 0.25,
+    "cut": 0.5,
+    "res": 0.3,
+    "drv": 0.4,
+    "shaper": 0.0,
+    "nois": 0.1,
+    "sub": 0.7,
+    "amp a": 0.02,
+    "amp d": 0.5,
+    "amp s": 0.9,
+    "amp r": 0.1,
+    "fshift": 0.5,
+    "ott": 0.7,
+    "mono lo": 0.48,
+    "sub sat": 0.3,
+    "l1 len": 0.4,
+    "l1 int": 1.0,
+    "l1 loop": 1.0,
+    "l1 trig": 1.0,
+    "l1 p0": 0.0,
+    "l1 p1": 0.0381,
+    "l1 p2": 0.1464,
+    "l1 p3": 0.3087,
+    "l1 p4": 0.5,
+    "l1 p5": 0.6913,
+    "l1 p6": 0.8536,
+    "l1 p7": 0.9619,
+    "l1 p8": 1.0,
+    "l1 p9": 0.9619,
+    "l1 p10": 0.8536,
+    "l1 p11": 0.6913,
+    "l1 p12": 0.5,
+    "l1 p13": 0.3087,
+    "l1 p14": 0.1464,
+    "l1 p15": 0.0381,
+    "m l1c": 0.625,
+    "m l1d": 0.5,
+    "out": 0.85
+   },
+   "fx_chain": [
+    {
+     "effect": "OTT",
+     "params": {
+      "depth": 0.6,
+      "upward": 0.6,
+      "downward": 0.8
+     },
+     "why": "OTT #2"
+    },
+    {
+     "effect": "OTT",
+     "params": {
+      "depth": 0.4,
+      "upward": 0.5,
+      "downward": 0.7
+     },
+     "why": "OTT #3 - 'three is the sweet spot'"
+    },
+    {
+     "effect": "Freq Shifter",
+     "params": {
+      "shift": 0.52,
+      "fine": 0.5,
+      "mix": 0.3
+     },
+     "why": "aliasing-style inharmonic grit (Corpus / freq shift step)"
+    },
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.45,
+      "attack": 0.05,
+      "hold": 0.1,
+      "release": 0.18
+     },
+     "why": "kick ducking"
+    }
+   ],
+   "automation": [
+    {
+     "target": "cut",
+     "sections": [
+      "drop"
+     ],
+     "shape": "sine",
+     "range": [
+      0.45,
+      0.55
+     ],
+     "period": 8,
+     "why": "the band moves around 700 Hz - 1 kHz over two bars"
+    }
+   ],
+   "composition": {
+    "mode": "pattern",
+    "register": [
+     33,
+     48
+    ],
+    "gate": 0.9,
+    "voicing": "single",
+    "patterns": [
+     {
+      "steps": "x---.o-.x-..o-o-",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     },
+     {
+      "steps": "x-------o-.o..x-",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     },
+     {
+      "steps": "x.x.o-o-x-x-^-^-",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ],
+      "fill": true
+     }
+    ],
+    "switching": {
+     "set": [
+      "vr_bandpass_ott_growl",
+      "hollow_comb_growl"
+     ],
+     "order": "AB",
+     "unit": "bar",
+     "bars": 2
+    },
+    "pitch": {
+     "vibrato": false
+    },
+    "rhythm": "half-time; 1/8 and 1/4 hits with gaps, call (2 bars) and response (2 bars)",
+    "note_lengths": "1/8-1/2",
+    "voicing_notes": "single notes on the chord roots"
+   },
+   "mix": {
+    "level_db": -6,
+    "mono_below_hz": 120,
+    "sidechain": {},
+    "pan": 0
+   },
+   "sources": [
+    "https://slamacademy.com/blog/virtual-riot-masterclass",
+    "https://www.arturia.com/stories/virtual-riot"
+   ],
+   "notes": "fshift 0.53 is a small shift (mapping is shift_hz(); guess). Freq Shifter is pitch-altering: the auto chain refuses it, a recipe must add it explicitly. Check the output peak after the three OTTs."
+  },
+  {
+   "id": "one_curve_growl",
+   "name": "One-Curve Growl",
+   "role": "bass",
+   "genres": [
+    "dubstep",
+    "future bass"
+   ],
+   "styles": [
+    "melodic dubstep"
+   ],
+   "tags": [
+    "growl",
+    "yawn"
+   ],
+   "mood": {
+    "valence": -0.2,
+    "energy": 0.8
+   },
+   "description": "One curve drives wave position, cutoff, resonance and its own speed, so a held note 'yawns' and speeds up.",
+   "inspired_by": "Virtual Riot (Pigments): one downward function curve drives wavetable position, filter, resonance and LFO speed together; formant-ready table",
+   "techniques": [
+    "One modulation curve on many targets, retriggered per note",
+    "Use 1/4 and 1/2 notes so the curve has time to talk"
+   ],
+   "instrument": "growl",
+   "params": {
+    "table": 0.3333,
+    "pos": 0.2,
+    "ftype": 0.25,
+    "cut": 0.5,
+    "res": 0.35,
+    "drv": 0.45,
+    "sub": 0.7,
+    "amp a": 0.02,
+    "amp d": 0.6,
+    "amp s": 0.9,
+    "amp r": 0.1,
+    "formant": 0.55,
+    "ott": 0.5,
+    "mb drv": 0.5,
+    "mb xo": 0.4,
+    "mono lo": 0.48,
+    "l1 len": 0.4,
+    "l1 int": 1.0,
+    "l1 loop": 0.0,
+    "l1 trig": 1.0,
+    "l1 p0": 1.0,
+    "l1 p1": 0.9333,
+    "l1 p2": 0.8667,
+    "l1 p3": 0.8,
+    "l1 p4": 0.7333,
+    "l1 p5": 0.6667,
+    "l1 p6": 0.6,
+    "l1 p7": 0.5333,
+    "l1 p8": 0.4667,
+    "l1 p9": 0.4,
+    "l1 p10": 0.3333,
+    "l1 p11": 0.2667,
+    "l1 p12": 0.2,
+    "l1 p13": 0.1333,
+    "l1 p14": 0.0667,
+    "l1 p15": 0.0,
+    "l2 len": 0.0,
+    "l2 int": 1.0,
+    "l2 loop": 1.0,
+    "l2 trig": 1.0,
+    "l2 p0": 0.0,
+    "l2 p1": 0.0381,
+    "l2 p2": 0.1464,
+    "l2 p3": 0.3087,
+    "l2 p4": 0.5,
+    "l2 p5": 0.6913,
+    "l2 p6": 0.8536,
+    "l2 p7": 0.9619,
+    "l2 p8": 1.0,
+    "l2 p9": 0.9619,
+    "l2 p10": 0.8536,
+    "l2 p11": 0.6913,
+    "l2 p12": 0.5,
+    "l2 p13": 0.3087,
+    "l2 p14": 0.1464,
+    "l2 p15": 0.0381,
+    "m l1w": 0.875,
+    "m l1c": 0.75,
+    "m l1q": 0.625,
+    "m l1r": 0.75,
+    "m l2d": 0.625,
+    "out": 0.85
+   },
+   "fx_chain": [
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.4,
+      "attack": 0.05,
+      "hold": 0.1,
+      "release": 0.2
+     },
+     "why": "kick ducking"
+    }
+   ],
+   "automation": [
+    {
+     "target": "l1 len",
+     "sections": [
+      "drop"
+     ],
+     "shape": "steps",
+     "period": 8,
+     "steps": [
+      0.4,
+      0.2
+     ],
+     "why": "a slower curve, then a faster one, every two bars"
+    }
+   ],
+   "composition": {
+    "mode": "pattern",
+    "register": [
+     33,
+     48
+    ],
+    "gate": 0.95,
+    "voicing": "single",
+    "patterns": [
+     {
+      "steps": "x---o-------x-o-",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     },
+     {
+      "steps": "x-------o---o---",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     }
+    ],
+    "pitch": {
+     "vibrato": false
+    },
+    "rhythm": "each note restarts the curve: 1/4 and 1/2 notes",
+    "note_lengths": "1/4-1/2",
+    "voicing_notes": "single notes"
+   },
+   "mix": {
+    "level_db": -6,
+    "mono_below_hz": 120,
+    "sidechain": {},
+    "pan": 0
+   },
+   "sources": [
+    "https://www.arturia.com/stories/virtual-riot"
+   ],
+   "notes": "Matrix destination r modulates lane-1 rate only, so the curve (lane 1) also speeds itself up - an approximation of 'one curve drives the LFO speed'; lane 2 (drive wobble) is not sped up. Values are guesses."
+  },
+  {
+   "id": "fm_talk_growl",
+   "name": "FM Talking Growl",
+   "role": "bass",
+   "genres": [
+    "dubstep"
+   ],
+   "styles": [
+    "brostep"
+   ],
+   "tags": [
+    "growl",
+    "fm",
+    "talking"
+   ],
+   "mood": {
+    "valence": -0.6,
+    "energy": 0.9
+   },
+   "description": "A four-operator FM growl (operator 4 with feedback into a 4 > 3 > 2 > 1 stack) with the talk sequencer stepping through vowels: the 'talking' brostep bass.",
+   "inspired_by": "Skrillex-era FM growl (FM8-style operator stack with feedback) with vowel modulation",
+   "techniques": [
+    "FM (ratio 2) for the harmonics, the talk step sequence for the vowels",
+    "Gallops of 1/8 notes and a held half note so the vowels can speak",
+    "Glide only between the notes written legato",
+    "Ling Growl's FM block as the source (fm 1): ratios 1 : 1 : 2 : 1, feedback on operator 4 for a saw-like grit, index 0.42",
+    "Lane 1 (a sine over a beat, retriggered) wobbles the FM index through matrix i; the mod envelope adds a bite at each note (env > i)"
+   ],
+   "instrument": "growl",
+   "params": {
+    "table": 0.0,
+    "b lvl": 0.0,
+    "ftype": 0.0,
+    "cut": 0.6,
+    "res": 0.3,
+    "drv": 0.55,
+    "shaper": 0.0,
+    "sub": 0.7,
+    "amp a": 0.02,
+    "amp d": 0.5,
+    "amp s": 0.9,
+    "amp r": 0.1,
+    "talk": 0.7,
+    "t rate": 0.5,
+    "t glid": 0.6,
+    "t len": 0.5,
+    "t res": 0.6,
+    "t s0": 0.0,
+    "t s1": 0.25,
+    "t s2": 0.5,
+    "t s3": 1.0,
+    "t s4": 0.75,
+    "t s5": 0.5,
+    "t s6": 0.25,
+    "t s7": 0.0,
+    "t s8": 0.0,
+    "t s9": 0.25,
+    "t s10": 0.5,
+    "t s11": 1.0,
+    "t s12": 0.75,
+    "t s13": 0.5,
+    "t s14": 0.25,
+    "t s15": 0.0,
+    "ott": 0.4,
+    "mb drv": 0.5,
+    "mb xo": 0.4,
+    "mono lo": 0.48,
+    "l1 len": 0.2,
+    "l1 int": 1.0,
+    "l1 loop": 1.0,
+    "l1 trig": 1.0,
+    "l1 p0": 0.0,
+    "l1 p1": 0.0381,
+    "l1 p2": 0.1464,
+    "l1 p3": 0.3087,
+    "l1 p4": 0.5,
+    "l1 p5": 0.6913,
+    "l1 p6": 0.8536,
+    "l1 p7": 0.9619,
+    "l1 p8": 1.0,
+    "l1 p9": 0.9619,
+    "l1 p10": 0.8536,
+    "l1 p11": 0.6913,
+    "l1 p12": 0.5,
+    "l1 p13": 0.3087,
+    "l1 p14": 0.1464,
+    "l1 p15": 0.0381,
+    "out": 0.85,
+    "fm": 1.0,
+    "fm alg": 0.0,
+    "fm r1": 0.0667,
+    "fm r2": 0.0667,
+    "fm r3": 0.2,
+    "fm r4": 0.0667,
+    "fm 2": 0.8,
+    "fm 3": 0.5,
+    "fm 4": 0.45,
+    "fm idx": 0.42,
+    "fm fb": 0.35,
+    "m l1i": 0.75,
+    "m envi": 0.625
+   },
+   "fx_chain": [
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.45,
+      "attack": 0.05,
+      "hold": 0.1,
+      "release": 0.18
+     },
+     "why": "kick ducking"
+    }
+   ],
+   "automation": [
+    {
+     "target": "fm idx",
+     "sections": [
+      "drop"
+     ],
+     "shape": "saw",
+     "range": [
+      0.35,
+      0.6
+     ],
+     "period": 32,
+     "why": "the FM index opens over 8 bars: the growl gets brighter and nastier"
+    }
+   ],
+   "composition": {
+    "mode": "pattern",
+    "register": [
+     31,
+     46
+    ],
+    "gate": 0.9,
+    "voicing": "single",
+    "patterns": [
+     {
+      "steps": "x-o-o-x-------..",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     },
+     {
+      "steps": "x-o-x-o-o-------",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     }
+    ],
+    "pitch": {
+     "slides": 0.2,
+     "slide_max": 7,
+     "glide_ms": 50,
+     "vibrato": false
+    },
+    "rhythm": "1/8 gallops and held 1/2 notes",
+    "note_lengths": "1/8-1/2",
+    "voicing_notes": "single notes"
+   },
+   "mix": {
+    "level_db": -6,
+    "mono_below_hz": 120,
+    "sidechain": {},
+    "pan": 0
+   },
+   "sources": [
+    "https://www.musicradar.com/news/classic-interview-skrillex",
+    "https://blog.dubspot.com/sound-design-tutorial-native-instruments-komplete-fm8",
+    "https://forum.image-line.com/viewtopic.php?p=586340",
+    "https://attackmagazine.com/?p=99684"
+   ],
+   "notes": "fm r* index = position in Growl's FM_RATIOS / 15 (1.0 = 1/15, 2.0 = 3/15). 't s' vowels A=0..U=1 per growl.rs; t len value is a guess."
+  },
+  {
+   "id": "metal_comb_growl",
+   "name": "Metal Comb Growl",
+   "role": "bass",
+   "genres": [
+    "dubstep"
+   ],
+   "styles": [
+    "tearout",
+    "riddim"
+   ],
+   "tags": [
+    "growl",
+    "comb",
+    "metallic"
+   ],
+   "mood": {
+    "valence": -0.8,
+    "energy": 0.95
+   },
+   "description": "A comb filter an octave above the note with strong feedback and a light flanger: metallic, ringing tearout bass.",
+   "inspired_by": "comb-filter growls (positive feedback rings on the harmonics) swept by a lane",
+   "techniques": [
+    "Comb tuned +12 semitones with feedback 0.9 rings on the note's own harmonics",
+    "Lane 2 moves the comb tune per hit (+1 in the matrix)",
+    "1/8 and 1/16 pairs"
+   ],
+   "instrument": "growl",
+   "params": {
+    "table": 0.0,
+    "ftype": 0.0,
+    "cut": 0.62,
+    "res": 0.2,
+    "drv": 0.5,
+    "sub": 0.7,
+    "amp a": 0.02,
+    "amp d": 0.5,
+    "amp s": 0.85,
+    "amp r": 0.1,
+    "comb": 0.55,
+    "c tune": 0.75,
+    "c fb": 0.9,
+    "c damp": 0.3,
+    "ott": 0.5,
+    "mb drv": 0.5,
+    "mb xo": 0.4,
+    "mono lo": 0.48,
+    "l2 len": 0.2,
+    "l2 int": 1.0,
+    "l2 loop": 1.0,
+    "l2 trig": 1.0,
+    "l2 p0": 0.0,
+    "l2 p1": 0.0381,
+    "l2 p2": 0.1464,
+    "l2 p3": 0.3087,
+    "l2 p4": 0.5,
+    "l2 p5": 0.6913,
+    "l2 p6": 0.8536,
+    "l2 p7": 0.9619,
+    "l2 p8": 1.0,
+    "l2 p9": 0.9619,
+    "l2 p10": 0.8536,
+    "l2 p11": 0.6913,
+    "l2 p12": 0.5,
+    "l2 p13": 0.3087,
+    "l2 p14": 0.1464,
+    "l2 p15": 0.0381,
+    "m l2k": 0.75,
+    "out": 0.85
+   },
+   "fx_chain": [
+    {
+     "effect": "Flanger",
+     "params": {
+      "delay": 0.3,
+      "depth": 0.5,
+      "rate": 0.2,
+      "feedback": 0.6,
+      "stereo": 0.5,
+      "mix": 0.25
+     },
+     "why": "metallic jet on top (explicit; auto chains refuse flangers)"
+    },
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.45,
+      "attack": 0.05,
+      "hold": 0.1,
+      "release": 0.18
+     },
+     "why": "kick ducking"
+    }
+   ],
+   "automation": [
+    {
+     "target": "c fb",
+     "sections": [
+      "drop"
+     ],
+     "shape": "tail",
+     "range": [
+      0.85,
+      0.95
+     ],
+     "period": 4,
+     "why": "the comb rings harder into the last bar"
+    }
+   ],
+   "composition": {
+    "mode": "pattern",
+    "register": [
+     33,
+     48
+    ],
+    "gate": 0.8,
+    "voicing": "single",
+    "patterns": [
+     {
+      "steps": "x-oo.x-o.oo.x-o.",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     },
+     {
+      "steps": "x-.oo.x-oo..x-..",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     }
+    ],
+    "pitch": {
+     "vibrato": false
+    },
+    "rhythm": "1/8 and 1/16 pairs",
+    "note_lengths": "1/16-1/4",
+    "voicing_notes": "single notes"
+   },
+   "mix": {
+    "level_db": -7,
+    "mono_below_hz": 120,
+    "sidechain": {},
+    "pan": 0
+   },
+   "sources": [
+    "https://soundbridge.io/en/dark-dubstep-synths"
+   ],
+   "notes": "c tune 0.75 = +12 st (comb an octave above the note). c fb 0.9 = strong positive feedback."
+  },
+  {
+   "id": "hollow_comb_growl",
+   "name": "Hollow Comb Growl",
+   "role": "bass",
+   "genres": [
+    "dubstep"
+   ],
+   "styles": [
+    "colour bass"
+   ],
+   "tags": [
+    "growl",
+    "comb",
+    "hollow",
+    "triplet"
+   ],
+   "mood": {
+    "valence": -0.3,
+    "energy": 0.8
+   },
+   "description": "A hollow, lightly combed growl that bumps in triplets: the response sound of a call-and-response drop.",
+   "inspired_by": "negative comb feedback for a hollow, odd-harmonic growl",
+   "techniques": [
+    "A gentle comb (low feedback) hollows the tone without ringing",
+    "Lane 1 runs at a true 1/8 triplet (l1 div) and moves the wavetable position: the growl bumps three times a beat"
+   ],
+   "instrument": "growl",
+   "params": {
+    "table": 0.3333,
+    "pos": 0.5,
+    "ftype": 0.25,
+    "cut": 0.55,
+    "res": 0.3,
+    "drv": 0.45,
+    "sub": 0.7,
+    "amp a": 0.02,
+    "amp d": 0.5,
+    "amp s": 0.85,
+    "amp r": 0.1,
+    "comb": 0.5,
+    "c tune": 0.5,
+    "c fb": 0.1,
+    "c damp": 0.4,
+    "ott": 0.5,
+    "mono lo": 0.48,
+    "l1 len": 0.2,
+    "l1 int": 1.0,
+    "l1 loop": 1.0,
+    "l1 trig": 1.0,
+    "l1 p0": 0.0,
+    "l1 p1": 0.0381,
+    "l1 p2": 0.1464,
+    "l1 p3": 0.3087,
+    "l1 p4": 0.5,
+    "l1 p5": 0.6913,
+    "l1 p6": 0.8536,
+    "l1 p7": 0.9619,
+    "l1 p8": 1.0,
+    "l1 p9": 0.9619,
+    "l1 p10": 0.8536,
+    "l1 p11": 0.6913,
+    "l1 p12": 0.5,
+    "l1 p13": 0.3087,
+    "l1 p14": 0.1464,
+    "l1 p15": 0.0381,
+    "m l1w": 0.75,
+    "out": 0.85,
+    "l1 div": 0.3125
+   },
+   "fx_chain": [
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.45,
+      "attack": 0.05,
+      "hold": 0.1,
+      "release": 0.18
+     },
+     "why": "kick ducking"
+    }
+   ],
+   "automation": [],
+   "composition": {
+    "mode": "pattern",
+    "register": [
+     33,
+     48
+    ],
+    "gate": 0.9,
+    "voicing": "single",
+    "patterns": [
+     {
+      "steps": "x--o--x--o--",
+      "grid": "1/8T",
+      "phases": [
+       "drop"
+      ]
+     },
+     {
+      "steps": "x-----o--x--",
+      "grid": "1/8T",
+      "phases": [
+       "drop"
+      ]
+     }
+    ],
+    "pitch": {
+     "vibrato": false
+    },
+    "rhythm": "quarter-note hits on a triplet grid",
+    "note_lengths": "1/4",
+    "voicing_notes": "single notes"
+   },
+   "mix": {
+    "level_db": -7,
+    "mono_below_hz": 120,
+    "sidechain": {},
+    "pan": 0
+   },
+   "sources": [
+    "https://soundbridge.io/en/dark-dubstep-synths"
+   ],
+   "notes": "l1 div = 1/8T (Growl note-value lanes); the lane is one smooth bump per cycle."
+  },
+  {
+   "id": "stack_chord_growl",
+   "name": "Stack Chord Growl",
+   "role": "bass",
+   "genres": [
+    "dubstep",
+    "future bass"
+   ],
+   "styles": [
+    "colour bass",
+    "melodic dubstep"
+   ],
+   "tags": [
+    "growl",
+    "chord",
+    "stack"
+   ],
+   "mood": {
+    "valence": 0.2,
+    "energy": 0.85
+   },
+   "priority": -0.3,
+   "description": "A polyphonic growl (three voices) playing the chord itself: every note its own growl, the sub only under the lowest, so a colour-bass chord moves with the harmony.",
+   "inspired_by": "colour bass: a growl patch played as chords (polyphonic resampled growls)",
+   "techniques": [
+    "The stack parameter makes each note a triad; it follows the chord's quality (minor or major)",
+    "Written higher than a normal growl so the triad is not mud"
+   ],
+   "instrument": "growl",
+   "params": {
+    "table": 0.3333,
+    "pos": 0.4,
+    "stack": 0.0,
+    "detn": 0.25,
+    "ftype": 0.25,
+    "cut": 0.6,
+    "res": 0.3,
+    "drv": 0.4,
+    "sub": 0.45,
+    "amp a": 0.02,
+    "amp d": 0.5,
+    "amp s": 0.85,
+    "amp r": 0.1,
+    "ott": 0.5,
+    "mb drv": 0.45,
+    "mb xo": 0.45,
+    "mono lo": 0.55,
+    "l1 len": 0.2,
+    "l1 int": 1.0,
+    "l1 loop": 1.0,
+    "l1 trig": 1.0,
+    "l1 p0": 0.0,
+    "l1 p1": 0.0381,
+    "l1 p2": 0.1464,
+    "l1 p3": 0.3087,
+    "l1 p4": 0.5,
+    "l1 p5": 0.6913,
+    "l1 p6": 0.8536,
+    "l1 p7": 0.9619,
+    "l1 p8": 1.0,
+    "l1 p9": 0.9619,
+    "l1 p10": 0.8536,
+    "l1 p11": 0.6913,
+    "l1 p12": 0.5,
+    "l1 p13": 0.3087,
+    "l1 p14": 0.1464,
+    "l1 p15": 0.0381,
+    "m l1w": 0.75,
+    "m l1c": 0.625,
+    "out": 0.85,
+    "poly": 0.4
+   },
+   "fx_chain": [
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.45,
+      "attack": 0.05,
+      "hold": 0.1,
+      "release": 0.18
+     },
+     "why": "kick ducking"
+    }
+   ],
+   "automation": [],
+   "composition": {
+    "mode": "pattern",
+    "register": [
+     40,
+     62
+    ],
+    "gate": 0.85,
+    "voicing": "triad",
+    "patterns": [
+     {
+      "steps": "x-.o-.x-o-..x-o-",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     },
+     {
+      "steps": "x---o-.o..x-o---",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     }
+    ],
+    "pitch": {
+     "vibrato": false
+    },
+    "rhythm": "1/8 and 1/4 hits",
+    "note_lengths": "1/8-1/2",
+    "voicing_notes": "three-note triads, voice-led; the patch plays each note with its own growl"
+   },
+   "mix": {
+    "level_db": -7,
+    "mono_below_hz": 150,
+    "sidechain": {},
+    "pan": 0
+   },
+   "sources": [
+    "https://genreexplorer.futureproofmusicschool.com/genre/colour-bass"
+   ],
+   "notes": "poly 0.4 = 3 voices (POLY [1,2,3,4,6,8]); a full chord is scaled to stay near one mono note's level."
+  },
+  {
+   "id": "neuro_sync_screech_bass",
+   "name": "Neuro Sync Screech",
+   "role": "bass",
+   "genres": [
+    "drum and bass",
+    "dubstep"
+   ],
+   "styles": [
+    "neurofunk"
+   ],
+   "tags": [
+    "growl",
+    "sync",
+    "screech",
+    "neuro"
+   ],
+   "mood": {
+    "valence": -0.7,
+    "energy": 0.95
+   },
+   "description": "A hard-synced growl through a notch with lanes on the filter: the screechy, precise neuro bass.",
+   "inspired_by": "hard-sync swept 'neuro screech' with a notch filter swept by drawn curves",
+   "techniques": [
+    "Oscillator sync with its own modulation (s mod) for the screech",
+    "1/16 rolls with rests, the sync opening up on the fills"
+   ],
+   "instrument": "growl",
+   "params": {
+    "table": 0.0,
+    "ftype": 0.75,
+    "cut": 0.6,
+    "res": 0.5,
+    "drv": 0.5,
+    "sub": 0.7,
+    "amp a": 0.02,
+    "amp d": 0.4,
+    "amp s": 0.8,
+    "amp r": 0.08,
+    "sync": 0.5,
+    "s mod": 0.6,
+    "ott": 0.5,
+    "mb drv": 0.55,
+    "mb xo": 0.42,
+    "mono lo": 0.48,
+    "l2 len": 0.4,
+    "l2 int": 1.0,
+    "l2 loop": 1.0,
+    "l2 trig": 1.0,
+    "l2 p0": 0.0,
+    "l2 p1": 0.0381,
+    "l2 p2": 0.1464,
+    "l2 p3": 0.3087,
+    "l2 p4": 0.5,
+    "l2 p5": 0.6913,
+    "l2 p6": 0.8536,
+    "l2 p7": 0.9619,
+    "l2 p8": 1.0,
+    "l2 p9": 0.9619,
+    "l2 p10": 0.8536,
+    "l2 p11": 0.6913,
+    "l2 p12": 0.5,
+    "l2 p13": 0.3087,
+    "l2 p14": 0.1464,
+    "l2 p15": 0.0381,
+    "l3 len": 0.2,
+    "l3 int": 0.5,
+    "l3 loop": 1.0,
+    "l3 trig": 1.0,
+    "l3 p0": 0.0,
+    "l3 p1": 0.0667,
+    "l3 p2": 0.1333,
+    "l3 p3": 0.2,
+    "l3 p4": 0.2667,
+    "l3 p5": 0.3333,
+    "l3 p6": 0.4,
+    "l3 p7": 0.4667,
+    "l3 p8": 0.5333,
+    "l3 p9": 0.6,
+    "l3 p10": 0.6667,
+    "l3 p11": 0.7333,
+    "l3 p12": 0.8,
+    "l3 p13": 0.8667,
+    "l3 p14": 0.9333,
+    "l3 p15": 1.0,
+    "m l2c": 0.75,
+    "out": 0.85
+   },
+   "fx_chain": [
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.4,
+      "attack": 0.05,
+      "hold": 0.08,
+      "release": 0.15
+     },
+     "why": "kick ducking"
+    }
+   ],
+   "automation": [
+    {
+     "target": "s mod",
+     "sections": [
+      "drop"
+     ],
+     "shape": "tail",
+     "range": [
+      0.4,
+      0.8
+     ],
+     "period": 4,
+     "why": "the sync opens on the fills"
+    }
+   ],
+   "composition": {
+    "mode": "pattern",
+    "register": [
+     33,
+     48
+    ],
+    "gate": 0.75,
+    "voicing": "single",
+    "patterns": [
+     {
+      "steps": "xoo.xo.oxoo..xo.",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     },
+     {
+      "steps": "x-oo.x-o.oxo.x..",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     }
+    ],
+    "pitch": {
+     "vibrato": false
+    },
+    "rhythm": "1/16 rolls with rests",
+    "note_lengths": "1/16-1/8",
+    "voicing_notes": "single notes"
+   },
+   "mix": {
+    "level_db": -7,
+    "mono_below_hz": 120,
+    "sidechain": {},
+    "pan": 0
+   },
+   "sources": [
+    "https://dnbforum.com/threads/neuro-bass-processing-tutorial.178895/",
+    "https://www.izotope.com/en/learn/noisia"
+   ],
+   "notes": "Guess: sync/s mod amounts."
+  }
+ ]
+}

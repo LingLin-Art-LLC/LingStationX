@@ -63,6 +63,7 @@ fn auto_label(t, param) {
         bind parts = str_split(str_slice(param, 2.0, str_len(param)), ".")
         if len(parts) > 1.5 {
             bind fi = to_number(list_get(parts, 0))
+            if list_get(parts, 1) == "wet" { return daw_fx_name(t, fi) + " dry/wet" }
             bind pi = to_number(list_get(parts, 1))
             bind fps = daw_fx_params(t, fi)
             if pi * 2.0 < len(fps) { return daw_fx_name(t, fi) + " " + list_get(fps, pi * 2.0) }
@@ -93,6 +94,7 @@ fn autoparam_items(t) {
     bind f = 0.0
     while f < nfx {
         bind fps = daw_fx_params(t, f)
+        bind items = list_push(items, daw_fx_name(t, f) + " dry/wet|ap:fx" + num_str(f) + ".wet||")
         bind p = 0.0
         while p < len(fps) / 2.0 {
             bind items = list_push(items, daw_fx_name(t, f) + " " + list_get(fps, p * 2.0) + "|ap:fx" + num_str(f) + "." + num_str(p) + "||")

@@ -1,0 +1,10 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# a rising square sweep - a quick upward chirp that dies away
+name = "Jump"
+type = chip
+duty=0.6600
+amp_s=0.0000
+amp_r=0.0800
+sweep=0.8600
+sweep_time=0.2000
+poly=0.0000

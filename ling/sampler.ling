@@ -92,7 +92,7 @@ fn smp_keymap(t, zs, sel_z, x, y, w, h) {
     bind kw = w / 128.0
     bind k = 0.0
     while k < 128.0 {
-        bind black = list_index([1.0, 3.0, 6.0, 8.0, 10.0], k % 12.0) >= 0.0
+        bind black = list_has([1.0, 3.0, 6.0, 8.0, 10.0], k % 12.0)
         px_rect(x + k * kw, y + h - 14.0, max(1.0, kw - 0.6), 14.0, sel(black, c_rgb(30.0, 34.0, 44.0), c_rgb(62.0, 68.0, 82.0)))
         if k % 12.0 < 0.5 { g_text(x + k * kw + 1.0, y + h - 13.0, 8.0, C_TEXT_DIM, "C" + num_str(k / 12.0)) }
         bind k = k + 1.0

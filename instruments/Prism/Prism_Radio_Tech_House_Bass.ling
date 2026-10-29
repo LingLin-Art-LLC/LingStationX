@@ -1,0 +1,10 @@
+# Ling Prism patch - edit freely; load from the Parameters tab
+# tight mono bass: saw and square an octave down, ladder filter with a snappy envelope, saturated and kept in the centre
+name = "Radio Tech House Bass"
+type = prism
+drift=0.0000 glide=0.0000 tempo=0.5700 a_wave=0.2857 a_uni=0.0000 a_lvl=0.8000
+b_wave=0.4286 b_uni=0.0000 b_oct=0.2500 b_lvl=0.4500 sub=0.3500 fmodel=1.0000
+lad_drv=0.3000 cut=0.3200 res=0.3500 drive=0.1000 keytr=0.5500 fenv=0.7800 flt_a=0.0000
+flt_d=0.2200 flt_s=0.1500 amp_a=0.0000 amp_d=0.3500 amp_s=0.6000 amp_r=0.1200
+osc_rst=1.0000 vsat=0.3500 vel=0.6000 mono_lo=1.0000 warm=0.4000 clip=0.3000
+rv_mix=0.0000 out=1.0000

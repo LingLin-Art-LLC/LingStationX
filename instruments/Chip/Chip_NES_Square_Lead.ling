@@ -1,0 +1,9 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# the 2A03 square at 50 % with a delayed vibrato - the classic lead
+name = "NES Square Lead"
+type = chip
+duty=0.6600
+amp_d=0.4000
+amp_s=0.7000
+vib=0.2500
+vib_delay=0.2500

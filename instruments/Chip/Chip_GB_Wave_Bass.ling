@@ -1,0 +1,8 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# the wave channel's coarse saw - a fat little bass
+name = "GB Wave Bass"
+type = chip
+chip=0.5000
+wave=0.4000
+amp_s=0.9000
+poly=0.0000

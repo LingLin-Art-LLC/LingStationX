@@ -1,0 +1,10 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# an endless Shepard tone: it rises and rises and never arrives - tension without a top
+name = "Shepard Riser"
+type = cinema
+amount=0.7500
+curve=0.1500
+noise=0.3000
+space=0.4500
+shepard=1.0000
+motion=0.2000

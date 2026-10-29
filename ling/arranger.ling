@@ -506,27 +506,8 @@ fn clip_notes(t, c, x, y, w, h, bw) {
         bind reps = ceil((cx1 - x) / bw / ll)
         bind rp0 = max(0.0, floor((cx0 - x) / bw / ll))
     }
-    bind rp = rp0
-    while rp < reps {
-        bind i = 0.0
-        while i < nn {
-            bind ns = list_get(notes, i * 7.0)
-            bind nx = x + (ns + rp * ll) * bw
-            if nx < cx1 && (ll < 0.5 || ns < ll) {
-                bind nl = list_get(notes, i * 7.0 + 1.0)
-                bind nw = min(max(1.5, nl * bw), x + w - nx)
-                if nx + nw > cx0 {
-                    bind k = list_get(notes, i * 7.0 + 2.0)
-                    bind v = list_get(notes, i * 7.0 + 3.0)
-                    bind ny = y + (1.0 - (k - lo) / span) * (h - 3.0)
-                    bind a = clampf(v * 200.0 + 30.0, 40.0, 230.0) / 255.0
-                    g_rect_a(nx, ny, nw, 2.0, sel(i % 2.0 < 0.5, C_MIDI_A, C_MIDI_B), a)
-                }
-            }
-            bind i = i + 1.0
-        }
-        bind rp = rp + 1.0
-    }
+    # drawn natively in one call (the per-note loop in script cost ~2 ms a clip every frame)
+    px_notes(notes, nn, x, y, w, h, bw, lo, span, sel(ll > 0.5, ll, 0.0), cx0, cx1, C_MIDI_A, C_MIDI_B)
 }
 
 # the take being recorded: a growing clip with its waveform drawn live from the input
@@ -580,12 +561,8 @@ fn clip_waveform(t, c, x, y, w, h, col, bw) {
     bind f1 = (off + (gx1 - x) / bw * spb) / secs
     bind pk = daw_clip_wave(t, c, f0, f1, bins)
     bind bw2 = (gx1 - gx0) / max(1.0, len(pk))
-    bind i = 0.0
-    while i < len(pk) {
-        bind hgt = list_get(pk, i) * amp * gain
-        if hgt > 0.0 { g_rect_a(gx0 + i * bw2, mid - hgt, max(1.0, bw2), max(1.0, hgt * 2.0), 14474495.0, 0.85) }
-        bind i = i + 1.0
-    }
+    # one native call for every bar (up to 700 a clip)
+    px_bars(gx0, mid, bw2, amp * gain, pk, 14474495.0, 0.85)
 }
 
 # ── arranger input handling ─────────────────────────────────────────────────

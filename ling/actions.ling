@@ -249,11 +249,30 @@ fn midi_import_finish(path, beat, choices) {
         st_set("sel_t", n0)
         st_set("sel_c", 0.0)
         st_set("status", daw_status())
+        # the import dialog's Feel: the new tracks played with an emotional arc (from the music, or chosen)
+        if st_get("imp_feel", 1.0) > 0.5 {
+            bind fr = daw_song_feel(list_get(feel_arcs(), st_get("imp_feel", 1.0) - 1.0), 0.6, floor(time_now() * 100.0) % 100000.0, n0, daw_track_count() - n0, "")
+            st_set("status", daw_status() + " - " + fr)
+        }
     } else { st_set("status", daw_status()) }
 }
 
 fn import_file_at(path, beat) {
     bind e = ext_of(path)
+    # the file is read, parsed and its samples decoded in the background first: a progress window instead of a frozen screen
+    if st_get("ip_ready", "") != path {
+        if is_midi_ext(e) || is_audio_ext(e) {
+            daw_import_prepare(path)
+            st_set("ip_path", path)
+            st_set("ip_beat", beat)
+            st_set("ip_busy", 1.0)
+            st_set("ip_msg", "reading the file")
+            st_set("ip_pct", 0.0)
+            modal_open("importing")
+            return 0.0
+        }
+    }
+    st_set("ip_ready", "")
     daw_undo_push()
     if is_midi_ext(e) {
         # let the user pick an instrument for every part first
@@ -296,13 +315,25 @@ fn ctx_items(kind) {
     if kind == "autoremap" { return autoparam_items(to_number(st_get("ctx_arg", "0"))) }
     if kind == "knob" { return knob_items() }
     if kind == "clip" {
-        return ["Open in Piano Roll|clip.open||edit", "Cut|edit.cut|Ctrl+X|slice", "Copy|edit.copy|Ctrl+C|copy", "Duplicate|clip.dup||layers", "Split at Playhead|clip.split||slice", "Rename...|clip.rename||edit", "-", "Delete|edit.delete|Del|trash"]
+        bind ck = str_split(st_get("ctx_arg", "0:0"), ":")
+        bind is_aud = daw_clip_get(to_number(list_get(ck, 0)), to_number(list_get(ck, 1)), "audio") > 0.5
+        bind base = ["Open in Piano Roll|clip.open||edit", "Cut|edit.cut|Ctrl+X|slice", "Copy|edit.copy|Ctrl+C|copy", "Duplicate|clip.dup||layers", "Split at Playhead|clip.split||slice", "Rename...|clip.rename||edit", "-"]
+        if is_aud { bind base = list_push(list_push(base, "Edit Vocal|vox.tuner||rec"), "Voice Skin (RVC)...|rvc.open||rec") }
+        else { bind base = list_push(list_push(list_push(base, "Add Harmony...|agent.harmony||layers"), "Decorate (theory-safe variation)|edit.decorate||layers"), "Theme and Variations|edit.variations||layers") }
+        bind base = list_push(list_push(base, "Resample to Wavetable|clip.wt||rec"), "Bounce to Sampler Track|clip.bounce_smp||layers")
+        return list_push(list_push(list_push(base, "Ask the Agent About This Clip...|agent.open||rec"), "-"), "Delete|edit.delete|Del|trash")
     }
     if kind == "track" {
         bind tt = to_number(st_get("ctx_arg", "0"))
         bind solo_lbl = sel(daw_track_get(tt, "solo") > 0.5, "Unsolo", "Solo")
         bind mute_lbl = sel(daw_track_get(tt, "mute") > 0.5, "Unmute", "Mute")
-        return ["Clone Track Only|track.clone_only||copy", "Duplicate Track With Clips|track.dup||layers", "Rename...|mixer.rename||edit", "Color >|sub:trackcolor||layers", "-", solo_lbl + "|track.solo||play", mute_lbl + "|track.mute||stop", "-", "Move Up|track.up||arrow_up", "Move Down|track.down||arrow_down", "-", "Delete Track|mixer.remove||trash"]
+        bind items = ["Clone Track Only|track.clone_only||copy", "Duplicate Track With Clips|track.dup||layers", "Rename...|mixer.rename||edit", "Color >|sub:trackcolor||layers", "-", solo_lbl + "|track.solo||play", mute_lbl + "|track.mute||stop", "-"]
+        if daw_track_kind(tt) != "audio" {
+            bind items = list_push(list_push(list_push(items, "Redo Instrument & Sound...|edit.redesign||refresh"), "Sound Recipes...|recipes.open||layers"), "Automate Parameters...|edit.automate||refresh")
+            if daw_track_kind(tt) == "growl" { bind items = list_push(items, "Growl Technique (dubstep skin)...|edit.gskin||rec") }
+        }
+        bind items = list_push(list_push(items, "Ask the Agent About This Track...|agent.open||rec"), "-")
+        return list_push(list_push(list_push(items, "Move Up|track.up||arrow_up"), "Move Down|track.down||arrow_down"), "Delete Track|mixer.remove||trash")
     }
     if kind == "file" {
         bind e = ext_of(st_get("ctx_arg", ""))
@@ -390,6 +421,8 @@ fn do_ctx_action(a) {
             bind t0 = floor(k0 / 10000.0)
             modal_text("Rename Clip", "clip_rename", daw_clip_name(t0, k0 - t0 * 10000.0))
         }
+        else if a == "clip.wt" { wt_resample_ctx() }
+        else if a == "clip.bounce_smp" { wt_bounce_ctx() }
         else { do_action(a) }
         return 0.0
     }
@@ -416,6 +449,12 @@ fn do_ctx_action(a) {
     }
     if kind == "track" {
         bind t = to_number(arg)
+        if a == "edit.redesign" || a == "edit.automate" || a == "edit.gskin" || a == "agent.open" || a == "recipes.open" {
+            st_set("sel_t", t)
+            st_set("sel_c", 0.0 - 1.0)
+            do_action(a)
+            return 0.0
+        }
         if str_starts_with(a, "tc:") {
             daw_undo_push()
             daw_track_set(t, "color", to_number(str_slice(a, 3.0, str_len(a))))
@@ -565,6 +604,38 @@ I will hold you in the morning light (x2)")
         st_set("sel_c", c)
         return 0.0
     }
+    # test hook "demo.gest:<lane>": a synth track with chords and a bass line carrying per-note pitch gestures (scoops on the chords,
+    # a slide, a fall, a dive), pressure on one note, opened in the piano roll on lane <lane> (0 velocity, 4 pitch, 5 pressure, 6 timbre)
+    if str_starts_with(a, "demo.gest:") {
+        daw_undo_push()
+        bind t = daw_track_add("synth", "")
+        st_set("sel_t", t)
+        bind c = daw_clip_add_midi(t, 0.0, 8.0)
+        bind ks = [57.0, 60.0, 64.0, 53.0, 57.0, 60.0]
+        bind q = 0.0
+        while q < 6.0 {
+            daw_note_add(t, c, floor(q / 3.0) * 2.0, 1.5, list_get(ks, q), 0.55 + (q % 3.0) * 0.12)
+            bind q = q + 1.0
+        }
+        daw_note_add(t, c, 4.0, 1.0, 64.0, 0.7)
+        daw_note_add(t, c, 5.0, 1.0, 67.0, 0.9)
+        daw_note_add(t, c, 6.0, 1.75, 69.0, 0.6)
+        daw_nx_shape(t, c, [0.0, 1.0, 2.0, 3.0, 4.0, 5.0], "scoop", 0.0)
+        daw_nx_shape(t, c, [6.0], "slide", 0.0)
+        daw_nx_shape(t, c, [8.0], "dive", 0.0)
+        daw_nx_draw(t, c, 7.0, "press", 0.0, 0.2, 1.0, 0.9)
+        on_tracks_changed()
+        sel_clear()
+        sel_add(t, c)
+        st_set("sel_c", c)
+        st_set("tab", 2.0)
+        roll_focus()
+        st_set("rsel_owner", num_str(t) + ":" + num_str(c))
+        st_lpush("rsel", 6.0)
+        st_lpush("rsel", 7.0)
+        st_set("rlane", to_number(str_slice(a, 10.0, str_len(a))))
+        return 0.0
+    }
     # "lyric:<phrase>" types a phrase into the selected clip's lyrics (the harness uses it for non-Latin text)
     if str_starts_with(a, "lyric:") {
         bind lt = st_get("sel_t", 0.0)
@@ -584,6 +655,16 @@ I will hold you in the morning light (x2)")
     # test hooks: "save.as:<name>", "preset.save:<name>"
     if str_starts_with(a, "save.as:") {
         save_project_as(str_slice(a, 8.0, str_len(a)))
+        return 0.0
+    }
+    if str_starts_with(a, "gpre:") {
+        # test hook: gpre:<preset>  loads a Growl preset and its effect chain on the selected track
+        bind t = st_get("sel_t", 0.0)
+        bind nm = str_slice(a, 5.0, str_len(a))
+        daw_inst_preset(t, nm)
+        daw_inst_preset_fx(t, nm)
+        bind ps = daw_inst_presets(t)
+        st_set("gr_pre" + num_str(t), str_index(ps, nm))
         return 0.0
     }
     if str_starts_with(a, "preset.save:") {
@@ -709,6 +790,150 @@ I will hold you in the morning light (x2)")
         scr_open()
         return 0.0
     }
+    if a == "file.medley" {
+        medley_open()
+        return 0.0
+    }
+    # test hook: medley:<folder>|<mode>|<passphrase>|<message>[|<story>[|<chops off/chops/breakcore>] = build it]
+    if a == "voice.sing" {
+        sing_open()
+        return 0.0
+    }
+    if str_starts_with(a, "sing.go:") {
+        # test hook: sing.go:<engine index>  sings the selected track with that engine (SingTTS = 1)
+        st_set("sg_t", st_get("sel_t", 0.0))
+        st_set("sg_engine", to_number(str_slice(a, 8.0, str_len(a) - 8.0)))
+        sing_go()
+        return 0.0
+    }
+    if a == "voice.singer" {
+        singer_start(st_get("sel_t", 0.0))
+        return 0.0
+    }
+    if a == "feel.open" {
+        feel_open()
+        return 0.0
+    }
+    if str_starts_with(a, "feel:") {
+        # test hook: feel:<arc or words>  plays the whole song with that feel
+        st_set("status", feel_apply(str_slice(a, 5.0, str_len(a) - 5.0), 0.7, 0.0, 0.0, ""))
+        return 0.0
+    }
+    if str_starts_with(a, "medley.acap:") {
+        # test hook: medley.acap:<audio file>  adds an acapella to Make Medley (the first one is a main vocal) and opens it
+        md_acap_add(str_slice(a, 12.0, str_len(a) - 12.0))
+        medley_open()
+        return 0.0
+    }
+    if str_starts_with(a, "medley:") {
+        bind f = str_split(str_slice(a, 7.0, str_len(a) - 7.0), "|")
+        st_set("md_dir", list_get(f, 0))
+        st_set("md_mode", max(0.0, str_index(["smart", "random", "cipher"], list_get(f, 1))))
+        st_set("md_pass", list_get(f, 2))
+        st_set("md_text", list_get(f, 3))
+        medley_open()
+        if len(f) > 4.0 {
+            # medley:<folder>|<mode>|<pass>|<message>|<story>  builds a layered mashup with that story
+            st_set("md_story", list_get(f, 4))
+            if len(f) > 5.0 { st_set("md_chops", max(0.0, str_index(["off", "chops", "breakcore"], list_get(f, 5)))) }
+            bind r = daw_song_medley_build(list_get(f, 0), 0.0, 10.0, list_get(f, 1), list_get(f, 2), list_get(f, 3), 1.0, 0.0, medley_opts())
+            st_set("md_msg", r)
+            on_tracks_changed()
+        }
+        return 0.0
+    }
+    if a == "agent.open" {
+        agent_open()
+        return 0.0
+    }
+    if a == "agent.harmony" {
+        agent_open()
+        agent_send("Add a harmony")
+        return 0.0
+    }
+    if a == "edit.redesign" {
+        redesign_open(st_get("sel_t", 0.0))
+        return 0.0
+    }
+    if a == "edit.automate" {
+        artic_open(st_get("sel_t", 0.0))
+        return 0.0
+    }
+    # test hooks: agent.say:<request> sends a request to the agent; rd.go:<words> redesigns the selected track
+    if str_starts_with(a, "agent.say:") {
+        agent_open()
+        agent_send(str_slice(a, 10.0, str_len(a) - 10.0))
+        return 0.0
+    }
+    if str_starts_with(a, "rd.go:") {
+        redesign_open(st_get("sel_t", 0.0))
+        st_set("rd_words", str_slice(a, 6.0, str_len(a) - 6.0))
+        redesign_go(st_get("sel_t", 0.0))
+        return 0.0
+    }
+    if a == "edit.gskin" {
+        gskin_open(st_get("sel_t", 0.0))
+        return 0.0
+    }
+    if a == "recipes.open" {
+        recipes_open(st_get("sel_t", 0.0 - 1.0))
+        return 0.0
+    }
+    # test hooks: recipe.apply:<track>:<id> puts a recipe's sound on a track; recipe.part:<track>:<clip>:<id> also rewrites the
+    # clip (-1 = every clip); recipe.pick:<id> shows a recipe in the open Sound Recipes window
+    if str_starts_with(a, "recipe.apply:") {
+        bind f = str_split(str_slice(a, 13.0, str_len(a)), ":")
+        st_set("status", recipes_apply(to_number(list_get(f, 0.0)), list_get(f, 1.0), false))
+        return 0.0
+    }
+    if str_starts_with(a, "recipe.part:") {
+        bind f = str_split(str_slice(a, 12.0, str_len(a)), ":")
+        daw_undo_push()
+        st_set("status", daw_recipe_apply_part(to_number(list_get(f, 0.0)), to_number(list_get(f, 1.0)), list_get(f, 2.0), 1.0))
+        on_tracks_changed()
+        return 0.0
+    }
+    if str_starts_with(a, "recipe.pick:") {
+        recipes_pick(str_slice(a, 12.0, str_len(a)))
+        return 0.0
+    }
+    # test hook: skin the selected track straight away with a style
+    if str_starts_with(a, "gs.go:") {
+        gskin_open(st_get("sel_t", 0.0))
+        gskin_run(st_get("gs_t", 0.0), str_slice(a, 6.0, str_len(a) - 6.0))
+        return 0.0
+    }
+    if a == "edit.tunecheck" {
+        # every instrument track measured against 12-tone equal temperament: which ones are out of tune, by how much
+        bind out = []
+        bind n = daw_track_count()
+        bind t = 0.0
+        while t < n {
+            if daw_track_get(t, "audio") < 0.5 && daw_track_kind(t) != "drums" {
+                bind r = daw_tune_check(t)
+                if len(r) > 3.5 && list_get(r, 3) < 0.5 { bind out = list_push(out, daw_track_name(t) + " " + sel(list_get(r, 0) > 0.0, "+", "") + num_str(round(list_get(r, 0))) + " cents") }
+            }
+            bind t = t + 1.0
+        }
+        st_set("status", sel(len(out) < 0.5, "Tune check: every instrument track plays in tune", "Out of tune: " + str_join_list(out)))
+        return 0.0
+    }
+    if a == "edit.decorate" || a == "edit.variations" {
+        # the decorator: the selected MIDI clip dressed up (passing / neighbour tones, turns, suspensions; 7ths, voice leading,
+        # broken chords), or followed by variations of it (decorated, sequence, inversion, augmentation, diminution, finale)
+        bind tc = roll_clip()
+        if list_get(tc, 1) < 0.0 {
+            st_set("status", "Select a MIDI clip first")
+            return 0.0
+        }
+        daw_undo_push()
+        bind seed = floor(time_now() * 1000.0)
+        if a == "edit.decorate" { daw_deco_clip(list_get(tc, 0), list_get(tc, 1), st_get("deco_amt", 0.55), seed) }
+        else { daw_deco_variations(list_get(tc, 0), list_get(tc, 1), 6.0, st_get("deco_amt", 0.55), seed) }
+        on_tracks_changed()
+        st_set("status", daw_status())
+        return 0.0
+    }
     if a == "vocal.gen" {
         vg_open()
         return 0.0
@@ -737,6 +962,40 @@ love grows a little stronger")
     }
     if a == "file.new_ai" {
         as_open()
+        return 0.0
+    }
+    if str_starts_with(a, "as.plan:") {
+        # test hook: as.plan:<description>  opens New AI Track and plans it (no Qwen); as.story:<text> sets the story first
+        as_open()
+        st_set("as_prompt", str_slice(a, 8.0, str_len(a)))
+        st_set("as_qwen", 0.0)
+        as_plan_now("")
+        return 0.0
+    }
+    if str_starts_with(a, "as.story:") {
+        st_set("as_story", str_slice(a, 9.0, str_len(a)))
+        return 0.0
+    }
+    if str_starts_with(a, "as.guide:") {
+        # test hook: as.guide:<midi path>  reads a guide MIDI into the open New AI Track dialog (its structure, story, curve, hook)
+        st_set("as_guide", str_slice(a, 9.0, str_len(a)))
+        st_set("as_state", 22.0)
+        st_set("as_guideinfo", "Reading the MIDI ...")
+        return 0.0
+    }
+    if str_starts_with(a, "as.ref:") {
+        # test hook: as.ref:<audio path>  reads a reference recording (tempo, key, chords, sections, story, mix target, palette)
+        st_set("as_ref", str_slice(a, 7.0, str_len(a)))
+        st_set("as_state", 20.0)
+        st_set("as_refinfo", "Reading the reference ...")
+        return 0.0
+    }
+    if str_starts_with(a, "as.acapella:") {
+        # test hook: as.acapella:<audio path>  reads an acapella (melody, fitted chords, tempo, key, layout); Generate places it
+        st_set("as_aca", str_slice(a, 12.0, str_len(a)))
+        st_set("as_aca_ok", 0.0)
+        st_set("as_state", 24.0)
+        st_set("as_acainfo", "Listening to the acapella ...")
         return 0.0
     }
     if str_starts_with(a, "as.go:") {
@@ -902,6 +1161,27 @@ love grows a little stronger")
         daw_lyrf_apply(0.0, 0.0, "Hello wonderful world tonight
 We are singing together now
 La la la la", "fit:fit:1:0.3:all:1.0:auto")
+        return 0.0
+    }
+    if str_starts_with(a, "wr.") {
+        # test hooks: wr.desc / wr.story (AI Song's Write buttons; wr.made.* uses the built-in lists without Qwen)
+        as_open()
+        bind k = str_slice(a, 3.0, str_len(a) - 3.0)
+        if k == "made.desc" { st_set("as_prompt", wr_made_desc()) }
+        else if k == "made.story" { st_set("as_story", wr_made_story()) }
+        else if k == "desc" { wr_start("desc", "as_prompt", "as_prompt_box", "as_msg", wr_desc_prompt("", st_get("as_story", ""), as_lyrics())) }
+        else { wr_start("story", "as_story", "as_story_box", "as_msg", wr_story_prompt(as_desc(), as_lyrics())) }
+        return 0.0
+    }
+    if a == "chops.open" {
+        chops_open()
+        return 0.0
+    }
+    if str_starts_with(a, "chops.run:") {
+        # test hook: chops.run:<vocal track>  chops the track with the default options
+        cx_defaults()
+        st_set("cx_t", to_number(str_slice(a, 10.0, str_len(a) - 10.0)))
+        chops_go()
         return 0.0
     }
     if a == "duck.open" {
@@ -1080,6 +1360,17 @@ La la la la", "fit:fit:1:0.3:all:1.0:auto")
         return 0.0
     }
     # test hook: "set:key=number" sets a numeric state key (e.g. set:recmode0=1 ticks the Audio record box)
+    if str_starts_with(a, "stfile:") {
+        # test hook: stfile:<key>=<path>  puts a file's text in a state key (long lyrics for profiling)
+        bind kv = str_split(str_slice(a, 7.0, str_len(a)), "=")
+        st_set(list_get(kv, 0), read_file(list_get(kv, 1)))
+        return 0.0
+    }
+    if a == "modal.close" {
+        # test hook: close whatever dialog is open
+        modal_close()
+        return 0.0
+    }
     if str_starts_with(a, "set:") {
         bind kv = str_split(str_slice(a, 4.0, str_len(a)), "=")
         st_set(list_get(kv, 0), to_number(list_get(kv, 1)))
@@ -1408,4 +1699,72 @@ fn on_tracks_changed() {
         st_set("auto_open:" + num_str(i), 0.0)
         bind i = i + 1.0
     }
+}
+
+fn str_join_list(items) {
+    bind out = ""
+    bind i = 0.0
+    while i < len(items) {
+        bind out = out + sel(i > 0.0, ", ", "") + list_get(items, i)
+        bind i = i + 1.0
+    }
+    return out
+}
+
+# every frame: follow a background import prepare; when it is ready, the import goes on where it left off
+fn import_prep_tick() {
+    if st_get("ip_busy", 0.0) < 0.5 { return 0.0 }
+    bind r = daw_import_poll()
+    bind state = list_get(r, 0)
+    if state > 0.5 && state < 1.5 {
+        st_set("ip_pct", list_get(r, 1))
+        st_set("ip_msg", list_get(r, 2))
+        return 0.0
+    }
+    st_set("ip_busy", 0.0)
+    if st_get("modal", "") == "importing" { modal_close() }
+    if state > 1.5 {
+        st_set("ip_ready", st_get("ip_path", ""))
+        import_file_at(st_get("ip_path", ""), st_get("ip_beat", 0.0))
+    } else if state < 0.0 {
+        st_set("status", "Import failed: " + list_get(r, 2))
+    }
+}
+
+fn modal_importing() {
+    win_begin("Importing", 520.0, 170.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    g_text_fit(x + 16.0, y + 6.0, 488.0, 12.0, C_TEXT, path_base(st_get("ip_path", "")))
+    job_bar(x + 16.0, y + 34.0, 488.0, st_get("ip_pct", 0.0), st_get("ip_msg", ""))
+    if u_button("ip_cancel", x + 210.0, y + 92.0, 100.0, 26.0, "Cancel", 0.0) {
+        st_set("ip_busy", 0.0)
+        st_set("status", "Import cancelled")
+        modal_close()
+    }
+}
+
+# a progress bar with what is happening under it
+fn job_bar(x, y, w, pct, msg) {
+    g_rrect(x, y, w, 14.0, 5.0, C_BG_DEEP)
+    g_rrect(x, y, max(6.0, w * clampf(pct, 0.0, 1.0)), 14.0, 5.0, C_GREEN)
+    g_text_fit(x, y + 22.0, w, 11.0, C_TEXT_DIM, num_str(round(clampf(pct, 0.0, 1.0) * 100.0)) + "%   " + msg)
+}
+
+# what runs in the background, for the menu bar: "Rendering 45%  |  Voice skin 30%"
+fn jobs_line() {
+    bind out = []
+    if daw_render_state() > 0.5 && daw_render_state() < 1.5 { bind out = list_push(out, "Rendering " + num_str(round(daw_render_progress() * 100.0)) + "%") }
+    if st_get("rvc_busy", 0.0) > 0.5 { bind out = list_push(out, "Voice skin " + num_str(round(st_get("rvc_pct", 0.0))) + "%") }
+    if st_get("ip_busy", 0.0) > 0.5 { bind out = list_push(out, "Importing " + num_str(round(st_get("ip_pct", 0.0) * 100.0)) + "%") }
+    if st_get("as_state", 0.0) > 0.5 { bind out = list_push(out, "AI song: " + st_get("as_msg", "working")) }
+    if st_get("cl_job", "") != "" { bind out = list_push(out, "Uploading " + num_str(round(st_get("cl_pct", 0.0))) + "%") }
+    if st_get("ag_state", 0.0) > 0.5 { bind out = list_push(out, "Agent: thinking") }
+    bind s = ""
+    bind i = 0.0
+    while i < len(out) {
+        bind s = s + sel(i > 0.0, "  |  ", "") + list_get(out, i)
+        bind i = i + 1.0
+    }
+    return s
 }

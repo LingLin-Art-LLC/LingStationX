@@ -1,0 +1,7 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# the same stab on a minor triad
+name = "minor chord stab"
+type = growl
+table=0.000 stack=0.750 uni=0.333 detn=0.200 cut=0.420 res=0.250 env_a=0.000 env_d=0.400
+env_s=0.100 amp_d=0.450 amp_s=0.200 amp_r=0.250 dely=0.250 verb=0.250 sub=0.150 m_envc=1.000
+fx Imager width=0.650

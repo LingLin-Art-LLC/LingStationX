@@ -13,10 +13,11 @@ fn menu_color(i) {
 
 fn menu_def(m) {
     if m == 0.0 {
-        return ["New Project|file.new|Ctrl+N|file", "New From Template >|sub:templates||layers", "New AI Track...|file.new_ai||layers", "Open Project...|file.open|Ctrl+O|folder", "Open Recent >|sub:recent||refresh", "Rename Project...|file.rename||edit", "Save Project|file.save|Ctrl+S|save", "Save Project As...|file.save_as|Ctrl+Shift+S|save", "Save New Version|file.save_version||save", "Save to Cloud...|file.cloud||save", "-", "Import Audio...|file.import_audio|Ctrl+I|folder", "Import MIDI / FL Studio / Tracker...|file.import_midi||folder", "Export MIDI...|file.export_midi||save", "-", "Render Audio...|file.render|Ctrl+E|rec", "Transcribe Vocals (SRT)...|file.transcribe||rec", "Export Karaoke...|file.export_karaoke||rec", "Export Sheet Music...|file.export_sheet||save", "Export For MuseScore (.mxl)...|file.export_musescore||save", "Export Tracker (MOD / S3M / XM / IT / MPTM / PDF)...|file.export_tracker||save", "-", "Settings...|file.settings|Ctrl+P|gear", "Quit|file.quit||x"]
+        return ["New Project|file.new|Ctrl+N|file", "New From Template >|sub:templates||layers", "New AI Track...|file.new_ai||layers", "Open Project...|file.open|Ctrl+O|folder", "Open Recent >|sub:recent||refresh", "Rename Project...|file.rename||edit", "Save Project|file.save|Ctrl+S|save", "Save Project As...|file.save_as|Ctrl+Shift+S|save", "Save New Version|file.save_version||save", "Save to Cloud...|file.cloud||save", "-", "Import Audio...|file.import_audio|Ctrl+I|folder", "Import MIDI / FL Studio / Tracker...|file.import_midi||folder", "Export MIDI...|file.export_midi||save", "Make Medley from MIDI Files...|file.medley||layers", "-", "Render Audio...|file.render|Ctrl+E|rec", "Transcribe Vocals (SRT)...|file.transcribe||rec", "Export Karaoke...|file.export_karaoke||rec", "Export Sheet Music...|file.export_sheet||save", "Export For MuseScore (.mxl)...|file.export_musescore||save", "Export Tracker (MOD / S3M / XM / IT / MPTM / PDF)...|file.export_tracker||save", "-", "Settings...|file.settings|Ctrl+P|gear", "Quit|file.quit||x"]
     }
     if m == 1.0 {
-        return ["Undo|edit.undo|Ctrl+Z|undo", "Redo|edit.redo|Ctrl+Y|redo", "-", "Cut|edit.cut|Ctrl+X|slice", "Copy|edit.copy|Ctrl+C|copy", "Paste|edit.paste|Ctrl+V|layers", "Delete|edit.delete|Del|trash", "Select All|edit.select_all|Ctrl+A|select", "-", "Auto Slice To Performance >|sub:autoslice||slice", "Match Tracks To Song Key...|key.open||refresh", "Sidechain Duck...|duck.open||refresh", "Glue Clips Into Phrases...|arr.glue||layers", "Edit Vocal (selected audio clip)|vox.tuner||rec", "Generate Vocal Track...|vocal.gen||rec", "Voice Skin (RVC)...|rvc.open||rec", "Scripts...|scripts.open||edit", "AI Mix & Master...|mix.open||rec", "-", "Duplicate Track|track.dup|Ctrl+D|copy"]
+        # the basics, the agent, then everything else grouped by what it works on (the same items are on the right-click menus)
+        return ["Undo|edit.undo|Ctrl+Z|undo", "Redo|edit.redo|Ctrl+Y|redo", "-", "Cut|edit.cut|Ctrl+X|slice", "Copy|edit.copy|Ctrl+C|copy", "Paste|edit.paste|Ctrl+V|layers", "Delete|edit.delete|Del|trash", "Select All|edit.select_all|Ctrl+A|select", "-", "Ask the Project Agent...|agent.open|Ctrl+K|rec", "-", "Selected Clip >|sub:clipedit||layers", "Selected Track >|sub:trackedit||layers", "Song >|sub:songedit||refresh", "-", "Scripts...|scripts.open||edit", "Duplicate Track|track.dup|Ctrl+D|copy"]
     }
     if m == 2.0 {
         return ["Sidebar|view.sidebar||folder", "Mixer|view.mixer||layers", "Transport|view.transport||play", "Project Info|view.info||info", "Metadata...|view.metadata||edit"]
@@ -37,6 +38,15 @@ fn menu_sub_def(name) {
     }
     if name == "autoslice" {
         return ["Smart|perf.auto_0||slice", "Bar|perf.auto_1||slice", "Phrase (4 bars)|perf.auto_2||slice", "By sections|perf.auto_3||slice"]
+    }
+    if name == "clipedit" {
+        return ["Decorate Clip (theory-safe variation)|edit.decorate||layers", "Theme and Variations|edit.variations||layers", "Edit Vocal (audio clip)|vox.tuner||rec", "Voice Skin (RVC)...|rvc.open||rec", "Auto Slice To Performance: Smart|perf.auto_0||slice", "Auto Slice: by Bars|perf.auto_1||slice", "Auto Slice: by Phrases|perf.auto_2||slice"]
+    }
+    if name == "trackedit" {
+        return ["Redo Instrument & Sound...|edit.redesign||refresh", "Sound Recipes...|recipes.open||layers", "Growl Technique (dubstep skin)...|edit.gskin||rec", "Automate Parameters...|edit.automate||refresh", "Generate Vocal Track...|vocal.gen||rec", "Vocal Chops...|chops.open||rec", "Duplicate Track|track.dup||copy"]
+    }
+    if name == "songedit" {
+        return ["Match Tracks To Song Key...|key.open||refresh", "Tune Check Tracks|edit.tunecheck||refresh", "Perform With Feel...|feel.open||layers", "Sing Track...|voice.sing||rec", "Sidechain Duck...|duck.open||refresh", "Glue Clips Into Phrases...|arr.glue||layers", "AI Mix & Master...|mix.open||rec"]
     }
     if name == "recent" {
         bind r = st_get("recent_menu", ["(empty)|none||"])
@@ -103,7 +113,16 @@ fn menu_bar() {
     # status text (the original shows it in the toolbar row; a slim right-aligned readout here)
     bind p = daw_project_name()
     if daw_dirty() > 0.5 { bind p = p + " *" }
-    g_text_r(W - 10.0, 5.0, 12.0, C_TEXT_DIM, "LingStation  -  " + p + "   |   " + reg_label())
+    bind ttl = "LingStation  -  " + p + "   |   " + reg_label()
+    g_text_r(W - 10.0, 5.0, 12.0, C_TEXT_DIM, ttl)
+    bind jl = jobs_line()
+    if jl != "" {
+        bind jw = g_text_w(11.0, jl) + 16.0
+        bind jx = W - 26.0 - g_text_w(12.0, ttl) - jw
+        g_rrect(jx, 3.0, jw, 18.0, 3.0, c_mix(C_BG_DEEP, C_GREEN, 0.25))
+        g_text(jx + 8.0, 6.0, 11.0, C_TEXT_STRONG, jl)
+        if u_hot(jx, 3.0, jw, 18.0) { u_tip("Working in the background - you can keep editing") }
+    }
     if st_get("piano_kbd", 0.0) > 0.5 {
         g_rrect(W - 380.0, 3.0, 96.0, 18.0, 3.0, C_GREEN)
         g_text_c(W - 332.0, 6.0, 11.0, C_BG_DEEP, "KEYS = PIANO")

@@ -1,0 +1,14 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# a square whose duty steps 12.5 -> 25 -> 50 % on every note: a bright, moving attack
+name = "NES Duty Lead"
+type = chip
+amp_s=0.7000
+vib=0.2000
+vib_delay=0.3000
+m_rate=0.2900
+d_len=0.2500
+d_loop=0.2000
+d_s0=0.0000
+d_s1=0.3300
+d_s2=0.6600
+d_s3=0.6600

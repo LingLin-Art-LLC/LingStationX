@@ -1,0 +1,11 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# a pulse with ring modulation and a fast decay - a little bell
+name = "Chip Bell"
+type = chip
+chip=1.0000
+duty=0.2000
+amp_d=0.5000
+amp_s=0.0000
+amp_r=0.3500
+ring=0.5500
+echo=0.3000

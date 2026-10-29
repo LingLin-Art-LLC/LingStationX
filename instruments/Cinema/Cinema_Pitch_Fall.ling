@@ -1,0 +1,9 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# detuned saws dropping two octaves and dying away
+name = "Pitch Fall"
+type = cinema
+engine=0.1000
+length=0.5710
+sync=0.0000
+noise=0.2000
+motion=0.3000

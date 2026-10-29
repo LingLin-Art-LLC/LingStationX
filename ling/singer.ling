@@ -1,0 +1,117 @@
+# Sing Track: the selected track's notes and lyrics sung by an AI singer onto a new audio track (the Voice Skin job runs it and shows
+# the progress). Engines: Ling Voice (the formant singer already on the track - it sings live), SingTTS (ling-daw daw_singer_singtts:
+# models/singtts/sing_onnx.py, onnxruntime, in the voice of 1-3 clips), Ling Singer (tools/singer: the singing model + an RVC voice).
+# Lyrics: the clips' fitted lyrics (Piano Roll / AI Song); the window can fit new ones, one syllable per note.
+
+fn singer_engines() { return ["ling voice", "singtts", "ling singer"] }
+
+# the SingTTS voice: up to three clips of one voice, pooled ("a.wav|b.wav|c.wav")
+fn singtts_refs() {
+    bind out = ""
+    bind i = 0.0
+    while i < 3.0 {
+        bind p = st_get("stts_ref" + num_str(i), "")
+        if p != "" { bind out = out + sel(out == "", "", "|") + p }
+        bind i = i + 1.0
+    }
+    return out
+}
+
+fn singtts_start(t) {
+    bind ok = daw_singer_singtts(t, singtts_refs(), st_get("stts_pkg", "models/singtts"), st_get("stts_python", ""), st_get("stts_seed", 1.0), st_get("stts_lang", "en"))
+    if ok {
+        st_set("rvc_busy", 1.0)
+        st_set("rvc_pct", 0.0)
+    }
+    st_set("status", daw_status())
+    return ok
+}
+
+fn sing_open() {
+    st_set("sg_t", st_get("sel_t", 0.0))
+    st_set("sg_msg", "")
+    modal_open("sing")
+}
+
+fn sing_go() {
+    bind t = st_get("sg_t", 0.0)
+    bind eng = list_get(singer_engines(), st_get("sg_engine", 1.0))
+    if eng == "ling voice" {
+        st_set("sg_msg", "Ling Voice sings on the track itself: press play. Choose SingTTS for a natural voice")
+        return 0.0
+    }
+    if eng == "singtts" { bind ok = singtts_start(t) }
+    else {
+        singer_start(t)
+        bind ok = st_get("rvc_busy", 0.0) > 0.5
+    }
+    st_set("sg_msg", daw_status())
+}
+
+fn modal_sing() {
+    win_begin("Sing Track", 640.0, 470.0)
+    bind x = st_get("wx", 0.0) + 16.0
+    bind y = st_get("wy", 0.0)
+    bind w = 608.0
+    bind t = st_get("sg_t", 0.0)
+    ds_word(x, y + 2.0, 12.0, "SING", ds_col("lit"), true)
+    g_text_fit(x + 70.0, y + 4.0, w - 70.0, 11.0, C_TEXT, sel(t < daw_track_count(), "'" + daw_track_name(t) + "': its notes and lyrics sung onto a new audio track", "Select a track with notes first"))
+    g_text(x, y + 38.0, 12.0, C_TEXT_DIM, "Singer")
+    bind e = ds_selector("sg_engine_s", x + 90.0, y + 34.0, 12.0, ["ling voice", "singtts", "ling singer"], st_get("sg_engine", 1.0), ds_col("lit"), "Ling Voice: the built-in formant singer (instant, robotic). SingTTS: a neural singer in the voice of your clips (natural, clear words; renders in the background). Ling Singer: a singing model + an RVC voice trained on your vocals")
+    if e >= 0.0 { st_set("sg_engine", e) }
+    bind eng = list_get(singer_engines(), st_get("sg_engine", 1.0))
+    bind ly = y + 72.0
+    if eng == "singtts" {
+        g_text(x, ly + 4.0, 12.0, C_TEXT_DIM, "Voice")
+        bind i = 0.0
+        while i < 3.0 {
+            bind ky = "stts_ref" + num_str(i)
+            bind yy = ly + i * 28.0
+            bind cur = st_get(ky, "")
+            g_text_fit(x + 90.0, yy + 4.0, 380.0, 11.0, sel(cur == "", C_TEXT_DIM, C_TEXT), sel(cur == "", sel(i < 0.5, "a clip of the voice (3-10 s, clean, alone)", "another clip of the same voice (optional, pooled)"), path_base(cur)))
+            if u_button("sg_ref_b" + num_str(i), x + 480.0, yy, 70.0, 22.0, "Clip...", 0.0) {
+                bind p = dlg_open("A clip of the voice to sing with", "wav,flac,ogg,mp3")
+                if p != "" { st_set(ky, p) }
+            }
+            if cur != "" && u_button("sg_ref_x" + num_str(i), x + 556.0, yy, 52.0, 22.0, "Clear", 0.0) { st_set(ky, "") }
+            bind i = i + 1.0
+        }
+        g_text(x, ly + 92.0, 12.0, C_TEXT_DIM, "Seed")
+        bind sv = u_dragval("sg_seed_d", x + 90.0, ly + 88.0, 70.0, 22.0, st_get("stts_seed", 1.0), 1.0, 9999.0, 0.3, num_str(round(st_get("stts_seed", 1.0))))
+        if u_has(sv) { st_set("stts_seed", round(sv)) }
+        g_text(x + 180.0, ly + 92.0, 12.0, C_TEXT_DIM, "Language")
+        bind lg = ds_selector("sg_lang_s", x + 260.0, ly + 90.0, 10.0, ["en", "ja"], sel(st_get("stts_lang", "en") == "ja", 1.0, 0.0), ds_col("mod"), "The lyrics' language")
+        if lg >= 0.0 { st_set("stts_lang", list_get(["en", "ja"], lg)) }
+    }
+    if eng == "ling singer" { th_wrap(x, ly, w, 11.0, C_TEXT_DIM, "The Ling Singer uses the singing model in models/singer and the RVC voice LingSinger (still in training).", 3.0) }
+    if eng == "ling voice" { th_wrap(x, ly, w, 11.0, C_TEXT_DIM, "Ling Voice sings the track live (a formant singer: instant, but robotic). Use SingTTS for natural, clear singing.", 3.0) }
+    # lyrics for the selected clip, fitted one syllable per note
+    bind fy = y + 210.0
+    ds_word(x, fy, 10.0, "LYRICS", ds_col("ink"), false)
+    th_wrap(x + 90.0, fy + 2.0, w - 90.0, 10.0, C_TEXT_DIM, "The clips' lyrics are used as fitted. To fit new ones to the clip selected in the Arranger, type them here (one syllable per note, in order).", 2.0)
+    bind lv = u_textarea("sg_lyr_t", x, fy + 30.0, w, 80.0, st_get("sg_lyrics", ""))
+    if st_get("focus", "") == "sg_lyr_t" { st_set("sg_lyrics", lv) }
+    if u_button("sg_fit", x, fy + 116.0, 160.0, 26.0, "Fit to the clip", 0.0) {
+        if st_get("sg_lyrics", "") == "" { st_set("sg_msg", "Type the lyrics first") }
+        else {
+            daw_undo_push()
+            bind r = daw_lyrf_apply(st_get("sel_t", 0.0), st_get("sel_c", 0.0), st_get("sg_lyrics", ""), "fit:strict:0:0:all:1.0:auto")
+            st_set("sg_msg", "Fitted: " + num_str(list_get(r, 0)) + " notes got a syllable (" + num_str(list_get(r, 1)) + " syllables)")
+            on_tracks_changed()
+        }
+    }
+    if u_button("sg_write", x + 170.0, fy + 116.0, 150.0, 26.0, sel(wr_busy() && st_get("wr_key", "") == "sg_lyrics", "Writing...", "Write lyrics"), 0.0) {
+        bind wt = st_get("sel_t", 0.0)
+        bind topic = sel(str_len(st_get("sg_lyrics", "")) < 80.0, st_get("sg_lyrics", ""), "")
+        if topic == "" { bind topic = st_get("as_prompt", "") }
+        wr_start("lyrics", "sg_lyrics", "sg_lyr_t", "sg_msg", wr_clip_lyrics_prompt(wt, st_get("sel_c", 0.0), topic, st_get("stts_lang", "en")))
+    }
+    if u_hot(x + 170.0, fy + 116.0, 150.0, 26.0) { u_tip("Qwen writes lyrics that fit the selected clip: a line per phrase, a syllable per note. A short text in the box is used as the topic. Then press Fit to the clip") }
+    bind busy = st_get("rvc_busy", 0.0) > 0.5
+    if u_button("sg_go", x, y + 372.0, 170.0, 30.0, sel(busy, "Singing...", "Sing"), C_SEL) {
+        if !busy { sing_go() }
+    }
+    if busy { g_text_fit(x + 184.0, y + 380.0, 330.0, 11.0, C_YELLOW, num_str(round(st_get("rvc_pct", 0.0))) + " %  " + st_get("rvc_msg", "")) }
+    if u_button("sg_close", x + 528.0, y + 372.0, 80.0, 30.0, "Close", 0.0) { modal_close() }
+    if st_get("sg_msg", "") != "" { th_wrap(x, y + 412.0, w, 11.0, C_TEXT, st_get("sg_msg", ""), 3.0) }
+}

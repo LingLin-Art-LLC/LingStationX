@@ -1,10 +1,11 @@
 # ━━━ kindicons.ling — colour-coded icons for every plugin (instrument) and every effect ━━━
 # ki_icon(name, cx, cy, size) draws a tinted tile with the glyph; name is a plugin kind (synth, drums, growl, voice, prism, sf2) or an
-# effect name as daw_fx_types() gives it (EQ, Compressor, Drive, Delay, Reverb, Chorus, Vox Filter, Vox Reverb, Vocal Halo, Rainbow Hypergrowl).
+# effect name as daw_fx_types() gives it (EQ, Compressor, Drive, Delay, Reverb, Chorus, Vox Filter, Vox Reverb, Vocal Halo, Rainbow Hypergrowl,
+# Ducker, Vocoder, Ringstorm, OTT, Split Drive, Comb, Phaser, Flanger, Freq Shifter, Imager, Transient).
 
 fn ki_known(name) {
-    bind all = ["synth", "drums", "growl", "voice", "prism", "sf2", "sampler", "EQ", "Compressor", "Drive", "Delay", "Reverb", "Chorus", "Vox Filter", "Vox Reverb", "Vocal Halo", "Rainbow Hypergrowl", "Ducker", "pluck", "script", "Vocoder", "Ringstorm"]
-    return list_index(all, name) >= 0.0
+    bind all = ["synth", "drums", "growl", "voice", "prism", "sf2", "sampler", "EQ", "Compressor", "Drive", "Delay", "Reverb", "Chorus", "Vox Filter", "Vox Reverb", "Vocal Halo", "Rainbow Hypergrowl", "Ducker", "pluck", "script", "Vocoder", "Ringstorm", "chip", "OTT", "Split Drive", "Comb", "Phaser", "Flanger", "Freq Shifter", "Imager", "Transient", "Articulator", "Colour Bass", "Param EQ", "Volume Shaper", "Hyper Chorus", "Stutter", "Limiter", "cinema", "Digitize", "Tape Stop", "Shimmer Verb", "Granular Cloud"]
+    return list_has(all, name)
 }
 
 # the colour of each thing: instruments warm and saturated, effects cooler by family (tone, dynamics, space, voice)
@@ -31,6 +32,29 @@ fn ki_col(name) {
     if name == "script" { return c_rgb(120.0, 220.0, 170.0) }
     if name == "Vocoder" { return c_rgb(120.0, 200.0, 255.0) }
     if name == "Ringstorm" { return c_rgb(255.0, 140.0, 60.0) }
+    # the bass-music family: dynamics gold, distortion red, comb / shifter metallic, motion teal, stereo blue
+    if name == "chip" { return c_rgb(120.0, 230.0, 90.0) }
+    if name == "OTT" { return c_rgb(255.0, 206.0, 70.0) }
+    if name == "Split Drive" { return c_rgb(255.0, 90.0, 110.0) }
+    if name == "Comb" { return c_rgb(200.0, 216.0, 236.0) }
+    if name == "Phaser" { return c_rgb(90.0, 226.0, 180.0) }
+    if name == "Flanger" { return c_rgb(110.0, 196.0, 255.0) }
+    if name == "Freq Shifter" { return c_rgb(230.0, 160.0, 255.0) }
+    if name == "Imager" { return c_rgb(100.0, 150.0, 255.0) }
+    if name == "Transient" { return c_rgb(255.0, 170.0, 60.0) }
+    if name == "Articulator" { return c_rgb(120.0, 235.0, 150.0) }
+    if name == "Colour Bass" { return c_rgb(255.0, 120.0, 220.0) }
+    if name == "Param EQ" { return c_rgb(90.0, 220.0, 150.0) }
+    if name == "Volume Shaper" { return c_rgb(255.0, 150.0, 90.0) }
+    if name == "Hyper Chorus" { return c_rgb(80.0, 230.0, 230.0) }
+    if name == "Stutter" { return c_rgb(255.0, 230.0, 90.0) }
+    if name == "Limiter" { return c_rgb(255.0, 80.0, 80.0) }
+    # the film / sound-design family: screen amber, digital green, tape brown, shimmer lilac, cloud sky
+    if name == "cinema" { return c_rgb(255.0, 186.0, 70.0) }
+    if name == "Digitize" { return c_rgb(90.0, 255.0, 140.0) }
+    if name == "Tape Stop" { return c_rgb(220.0, 150.0, 100.0) }
+    if name == "Shimmer Verb" { return c_rgb(200.0, 170.0, 255.0) }
+    if name == "Granular Cloud" { return c_rgb(130.0, 200.0, 255.0) }
     return c_rgb(120.0, 134.0, 156.0)
 }
 
@@ -48,6 +72,25 @@ fn ki_blurb(name) {
     if name == "Ducker" { return "Sidechain: a kick dips this track" }
     if name == "Vocoder" { return "Make this track talk: another track or a built-in voice" }
     if name == "Ringstorm" { return "Modular pedals, amps and racks you wire up" }
+    if name == "OTT" { return "Three-band up and down compression: every detail loud" }
+    if name == "Split Drive" { return "Distort the mids and highs, keep the sub clean" }
+    if name == "Comb" { return "A ringing comb tuned to a note: metal and hollow" }
+    if name == "Phaser" { return "Sweeping notches: swirl and movement" }
+    if name == "Flanger" { return "Jet sweeps and metallic swirls" }
+    if name == "Freq Shifter" { return "Shift every partial by Hz: shimmer to robot" }
+    if name == "Imager" { return "Stereo width, with the lows kept mono" }
+    if name == "Transient" { return "More or less attack and sustain: punch" }
+    if name == "Articulator" { return "Filter + 16-step gate + punch: trance gates, plucks, staccato" }
+    if name == "Colour Bass" { return "Resonators tuned to the song's chord: any growl sings the chords" }
+    if name == "Param EQ" { return "Six bands, bells, shelves and cuts, each on stereo, mid or side" }
+    if name == "Volume Shaper" { return "Tempo-synced volume curves: pumps, gates, trance patterns" }
+    if name == "Hyper Chorus" { return "Up to eight detuned voices: a dense, wide unison" }
+    if name == "Stutter" { return "Tempo-synced repeats, reverses, gates and tape stops" }
+    if name == "Limiter" { return "True-peak limiter with a loudness meter for the master" }
+    if name == "Digitize" { return "A voice turning digital: phone, radio, codec, robot, glitch" }
+    if name == "Tape Stop" { return "The tape stops and starts again: a knob or automation" }
+    if name == "Shimmer Verb" { return "A huge reverb whose tail climbs an octave; freeze it" }
+    if name == "Granular Cloud" { return "Any sound into a cloud of grains: a soundscape" }
     return ""
 }
 
@@ -261,6 +304,297 @@ fn ki_glyph(name, cx, cy, s, c) {
         g_disc(cx + h * 0.3, cy - h * 0.45, h * 0.2, 0.0)
         g_disc(cx, cy + h * 0.45, h * 0.28, lite)
         g_disc(cx + h * 0.45, cy - h * 0.8, h * 0.1, 16777215.0)
+        return 0.0
+    }
+    if name == "cinema" {
+        # a clapperboard: the striped clapper over the slate
+        g_rect(cx - h, cy - h * 0.25, h * 2.0, h * 1.15, c_mix(c, C_BG_DEEP, 0.55))
+        g_rect(cx - h, cy - h * 0.75, h * 2.0, h * 0.38, c)
+        bind k = 0.0
+        while k < 4.0 {
+            g_tri(cx - h + k * h * 0.5, cy - h * 0.37, cx - h + k * h * 0.5 + h * 0.25, cy - h * 0.37, cx - h + k * h * 0.5 + h * 0.4, cy - h * 0.75, C_BG_DEEP)
+            bind k = k + 1.0
+        }
+        g_line(cx - h * 0.7, cy + h * 0.2, cx + h * 0.7, cy + h * 0.2, lite)
+        g_line(cx - h * 0.7, cy + h * 0.5, cx + h * 0.3, cy + h * 0.5, lite)
+        return 0.0
+    }
+    if name == "Digitize" {
+        # a smooth wave turning into stairs
+        ki_wave(cx - h, cx, cy, h * 0.6, 0.75, 0.0, lite)
+        bind k = 0.0
+        while k < 5.0 {
+            bind y = cy - h * 0.6 * list_get([0.7, 0.2, -0.5, -0.9, -0.3], k)
+            g_rect(cx + k * h * 0.2, y, h * 0.2, h * 0.1, c)
+            bind k = k + 1.0
+        }
+        return 0.0
+    }
+    if name == "Tape Stop" {
+        # a reel and the wave slowing down
+        px_ring(cx - h * 0.45, cy, h * 0.55, lite)
+        g_disc(cx - h * 0.45, cy, h * 0.15, c)
+        ki_wave(cx + h * 0.15, cx + h, cy, h * 0.5, 0.6, 0.0, c)
+        return 0.0
+    }
+    if name == "Shimmer Verb" {
+        # rising sparkles over a reverb tail
+        g_tri(cx - h, cy + h * 0.8, cx + h, cy + h * 0.8, cx - h, cy + h * 0.1, c)
+        g_disc(cx - h * 0.1, cy - h * 0.3, h * 0.12, lite)
+        g_disc(cx + h * 0.35, cy - h * 0.65, h * 0.1, lite)
+        g_disc(cx + h * 0.75, cy - h * 0.95, h * 0.08, 16777215.0)
+        return 0.0
+    }
+    if name == "Granular Cloud" {
+        # a cloud of grains
+        bind k = 0.0
+        while k < 9.0 {
+            bind a = k * 2.4
+            bind rr = h * (0.25 + 0.08 * (k % 3.0))
+            g_disc(cx + cos(a) * h * 0.6, cy + sin(a) * h * 0.45, rr, sel(k % 2.0 == 0.0, c, lite))
+            bind k = k + 1.0
+        }
+        return 0.0
+    }
+    if name == "chip" {
+        # a little game sprite: a pixel pulse wave on a chip with pins
+        g_rect(cx - h * 0.8, cy - h * 0.7, h * 1.6, h * 1.4, c_mix(c, C_BG_DEEP, 0.55))
+        bind k = 0.0
+        while k < 4.0 {
+            g_rect(cx - h * 0.7 + k * h * 0.42, cy - h * 1.0, h * 0.14, h * 0.25, c)
+            g_rect(cx - h * 0.7 + k * h * 0.42, cy + h * 0.75, h * 0.14, h * 0.25, c)
+            bind k = k + 1.0
+        }
+        bind a = h * 0.35
+        g_rect(cx - h * 0.55, cy - a, h * 0.35, h * 0.12, lite)
+        g_rect(cx - h * 0.25, cy - a, h * 0.12, a * 2.0, lite)
+        g_rect(cx - h * 0.25, cy + a - h * 0.12, h * 0.4, h * 0.12, lite)
+        g_rect(cx + h * 0.15, cy - a, h * 0.12, a * 2.0, lite)
+        g_rect(cx + h * 0.15, cy - a, h * 0.4, h * 0.12, lite)
+        return 0.0
+    }
+    if name == "OTT" {
+        # three bands, each squeezed from above and lifted from below
+        bind k = 0.0
+        while k < 3.0 {
+            bind x = cx + (k - 1.0) * h * 0.75
+            bind bh = h * list_get([0.55, 0.9, 0.7], k)
+            g_rect(x - h * 0.2, cy - bh * 0.5, h * 0.4, bh, sel(k == 1.0, lite, c))
+            g_tri(x - h * 0.22, cy - h * 1.05, x + h * 0.22, cy - h * 1.05, x, cy - h * 0.72, c)
+            g_tri(x - h * 0.22, cy + h * 1.05, x + h * 0.22, cy + h * 1.05, x, cy + h * 0.72, c)
+            bind k = k + 1.0
+        }
+        return 0.0
+    }
+    if name == "Split Drive" {
+        # a clean sine on the left, a clipped one on the right, the split between them
+        ki_wave(cx - h, cx - h * 0.1, cy, h * 0.5, 1.0, 0.0, lite)
+        bind a = h * 0.5
+        g_line(cx + h * 0.1, cy, cx + h * 0.25, cy - a, c)
+        g_line(cx + h * 0.25, cy - a, cx + h * 0.5, cy - a, c)
+        g_line(cx + h * 0.5, cy - a, cx + h * 0.7, cy + a, c)
+        g_line(cx + h * 0.7, cy + a, cx + h * 0.9, cy + a, c)
+        g_line(cx + h * 0.9, cy + a, cx + h, cy, c)
+        g_line(cx, cy - h * 0.95, cx, cy + h * 0.95, c_mix(c, C_BG_DEEP, 0.4))
+        return 0.0
+    }
+    if name == "Comb" {
+        # a comb: the spine and teeth, the harmonics a tuned comb rings on
+        g_rect(cx - h, cy + h * 0.7, h * 2.0, 1.5, c)
+        bind k = 0.0
+        while k < 6.0 {
+            bind x = cx - h * 0.9 + k * h * 0.36
+            bind th = h * (1.5 - k * 0.17)
+            g_line(x, cy + h * 0.7, x, cy + h * 0.7 - th, sel(k % 2.0 < 0.5, c, lite))
+            bind k = k + 1.0
+        }
+        return 0.0
+    }
+    if name == "Phaser" {
+        # a wave with notches cut into it as they sweep
+        ki_wave(cx - h, cx + h, cy, h * 0.6, 2.0, 0.0, c)
+        g_disc(cx - h * 0.5, cy, h * 0.16, C_BG_DEEP)
+        g_disc(cx + h * 0.5, cy, h * 0.16, C_BG_DEEP)
+        px_ring(cx - h * 0.5, cy, h * 0.2, lite)
+        px_ring(cx + h * 0.5, cy, h * 0.2, lite)
+        return 0.0
+    }
+    if name == "Flanger" {
+        # a jet: a wave whose cycles get shorter
+        bind px = cx - h
+        bind py = cy
+        bind i = 1.0
+        while i <= 20.0 {
+            bind f = i / 20.0
+            bind nx = cx - h + 2.0 * h * f
+            bind ny = cy - h * 0.6 * sin(f * f * 6.2832 * 3.0)
+            g_line(px, py, nx, ny, sel(f < 0.5, c, lite))
+            bind px = nx
+            bind py = ny
+            bind i = i + 1.0
+        }
+        return 0.0
+    }
+    if name == "Freq Shifter" {
+        # three partials moving right together
+        bind k = 0.0
+        while k < 3.0 {
+            bind x = cx - h * 0.85 + k * h * 0.55
+            g_line(x, cy + h * 0.8, x, cy + h * 0.8 - h * (1.4 - k * 0.35), c_mix(c, C_BG_DEEP, 0.45))
+            g_line(x + h * 0.3, cy + h * 0.8, x + h * 0.3, cy + h * 0.8 - h * (1.4 - k * 0.35), c)
+            bind k = k + 1.0
+        }
+        g_line(cx - h * 0.6, cy - h * 0.95, cx + h * 0.7, cy - h * 0.95, lite)
+        g_tri(cx + h * 0.7, cy - h * 1.15, cx + h * 0.7, cy - h * 0.75, cx + h, cy - h * 0.95, lite)
+        return 0.0
+    }
+    if name == "Imager" {
+        # the stereo field as a fan from a mono point at the bottom
+        g_line(cx, cy + h * 0.9, cx - h, cy - h * 0.8, c)
+        g_line(cx, cy + h * 0.9, cx + h, cy - h * 0.8, c)
+        g_line(cx, cy + h * 0.9, cx - h * 0.45, cy - h * 0.8, c_mix(c, C_BG_DEEP, 0.4))
+        g_line(cx, cy + h * 0.9, cx + h * 0.45, cy - h * 0.8, c_mix(c, C_BG_DEEP, 0.4))
+        g_line(cx - h, cy - h * 0.8, cx + h, cy - h * 0.8, lite)
+        g_disc(cx, cy + h * 0.9, h * 0.18, lite)
+        return 0.0
+    }
+    if name == "Transient" {
+        # the envelope of a hit: a sharp spike and a falling tail
+        g_line(cx - h, cy + h * 0.8, cx - h * 0.7, cy + h * 0.8, c)
+        g_line(cx - h * 0.7, cy + h * 0.8, cx - h * 0.55, cy - h * 0.95, lite)
+        bind px = cx - h * 0.55
+        bind py = cy - h * 0.95
+        bind i = 1.0
+        while i <= 10.0 {
+            bind f = i / 10.0
+            bind nx = cx - h * 0.55 + h * 1.55 * f
+            bind ny = cy + h * 0.8 - h * 1.75 * exp(0.0 - 3.5 * f)
+            g_line(px, py, nx, ny, c)
+            bind px = nx
+            bind py = ny
+            bind i = i + 1.0
+        }
+        return 0.0
+    }
+    if name == "Articulator" {
+        # gate steps along the bottom, a filter sweep curve over them
+        bind k = 0.0
+        while k < 5.0 {
+            bind on = k % 2.0 < 0.5
+            bind bh = sel(on, h * 1.1, h * 0.35)
+            g_rect(cx - h + k * h * 0.5, cy + h * 0.9 - bh, h * 0.36, bh, sel(on, c, c_mix(c, C_BG_DEEP, 0.5)))
+            bind k = k + 1.0
+        }
+        bind px = cx - h
+        bind py = cy + h * 0.1
+        bind i = 1.0
+        while i <= 12.0 {
+            bind fr = i / 12.0
+            bind nx = cx - h + fr * h * 2.0
+            bind ny = cy + h * 0.3 - h * 1.1 * sin(fr * 3.14159) * sel(fr < 0.75, 1.0, 0.45)
+            g_line(px, py, nx, ny, lite)
+            bind px = nx
+            bind py = ny
+            bind i = i + 1.0
+        }
+        return 0.0
+    }
+    if name == "Colour Bass" {
+        # three resonance peaks (a chord) over a jagged growl line
+        bind px = cx - h
+        bind py = cy + h * 0.5
+        bind i = 1.0
+        while i <= 12.0 {
+            bind nx = cx - h + i / 12.0 * h * 2.0
+            bind ny = cy + h * 0.5 - sel(i % 2.0 < 0.5, h * 0.25, 0.0)
+            g_line(px, py, nx, ny, c_mix(c, C_BG_DEEP, 0.4))
+            bind px = nx
+            bind py = ny
+            bind i = i + 1.0
+        }
+        bind k = 0.0
+        while k < 3.0 {
+            bind x = cx - h * 0.6 + k * h * 0.6
+            g_line(x, cy + h * 0.8, x, cy - h * (0.5 + k * 0.2), sel(k == 1.0, lite, c))
+            g_disc(x, cy - h * (0.5 + k * 0.2), h * 0.12, sel(k == 1.0, lite, c))
+            bind k = k + 1.0
+        }
+        return 0.0
+    }
+    if name == "Param EQ" {
+        # a curve with a bell and a shelf, and its band handles
+        bind px = cx - h
+        bind py = cy + h * 0.2
+        bind i = 1.0
+        while i <= 20.0 {
+            bind fr = i / 20.0
+            bind nx = cx - h + fr * h * 2.0
+            bind ny = cy + h * 0.2 - h * 0.7 * exp(0.0 - (fr - 0.35) * (fr - 0.35) * 40.0) + sel(fr > 0.7, h * 0.4 * (fr - 0.7) / 0.3, 0.0)
+            g_line(px, py, nx, ny, c)
+            bind px = nx
+            bind py = ny
+            bind i = i + 1.0
+        }
+        g_disc(cx - h * 0.3, cy - h * 0.5, h * 0.14, lite)
+        g_disc(cx + h * 0.7, cy + h * 0.45, h * 0.14, lite)
+        return 0.0
+    }
+    if name == "Volume Shaper" {
+        # three pump curves: down on the beat, swelling back
+        bind k = 0.0
+        while k < 3.0 {
+            bind x0 = cx - h + k * h * 0.67
+            bind px = x0
+            bind py = cy + h * 0.8
+            bind i = 1.0
+            while i <= 6.0 {
+                bind fr = i / 6.0
+                bind nx = x0 + fr * h * 0.62
+                bind ny = cy + h * 0.8 - h * 1.5 * sin(fr * 1.5708)
+                g_line(px, py, nx, ny, sel(k == 1.0, lite, c))
+                bind px = nx
+                bind py = ny
+                bind i = i + 1.0
+            }
+            g_line(x0 + h * 0.62, cy - h * 0.7, x0 + h * 0.66, cy + h * 0.8, c_mix(c, C_BG_DEEP, 0.4))
+            bind k = k + 1.0
+        }
+        return 0.0
+    }
+    if name == "Hyper Chorus" {
+        # many waves stacked, slightly apart
+        bind k = 0.0
+        while k < 4.0 {
+            ki_wave(cx - h, cx + h, cy + (k - 1.5) * h * 0.35, h * 0.25, 1.5, k * 0.12, sel(k % 2.0 < 0.5, c, lite))
+            bind k = k + 1.0
+        }
+        return 0.0
+    }
+    if name == "Stutter" {
+        # one slice, then its repeats getting shorter
+        g_rect(cx - h, cy - h * 0.5, h * 0.7, h, c)
+        g_rect(cx - h * 0.2, cy - h * 0.5, h * 0.35, h, lite)
+        g_rect(cx + h * 0.25, cy - h * 0.5, h * 0.35, h, lite)
+        g_rect(cx + h * 0.7, cy - h * 0.5, h * 0.12, h, c)
+        g_rect(cx + h * 0.88, cy - h * 0.5, h * 0.12, h, c)
+        return 0.0
+    }
+    if name == "Limiter" {
+        # a wave flattened against a ceiling line
+        g_line(cx - h, cy - h * 0.6, cx + h, cy - h * 0.6, lite)
+        g_line(cx - h, cy + h * 0.6, cx + h, cy + h * 0.6, lite)
+        bind px = cx - h
+        bind py = cy
+        bind i = 1.0
+        while i <= 20.0 {
+            bind fr = i / 20.0
+            bind nx = cx - h + fr * h * 2.0
+            bind ny = cy - clampf(h * 1.1 * sin(fr * 6.2832 * 2.0), 0.0 - h * 0.6, h * 0.6)
+            g_line(px, py, nx, ny, c)
+            bind px = nx
+            bind py = ny
+            bind i = i + 1.0
+        }
         return 0.0
     }
     if name == "Rainbow Hypergrowl" {

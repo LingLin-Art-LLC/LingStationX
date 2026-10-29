@@ -1,0 +1,10 @@
+# Ling Prism patch - edit freely; load from the Parameters tab
+# sparkling short saw pluck for arpeggios with a dotted echo
+name = "Radio Pluck Arp"
+type = prism
+drift=0.0000 glide=0.0000 tempo=0.5700 a_wave=0.2857 a_uni=0.1700 a_det=0.1500
+a_sprd=0.8000 a_lvl=0.8000 b_wave=0.4286 b_uni=0.0000 b_semi=0.7500 b_lvl=0.2500
+fmodel=1.0000 cut=0.4000 res=0.2500 fenv=0.8000 flt_a=0.0000 flt_d=0.2000 flt_s=0.0000
+amp_a=0.0000 amp_d=0.2200 amp_s=0.0000 amp_r=0.2000 osc_rst=1.0000 vel=0.7000
+vel_cut=0.6000 width=0.5500 air=0.4000 warm=0.1500 dl_mix=0.3500 dl_time=0.4286
+dl_fb=0.4000 rv_mix=0.2500 rv_size=0.6500 out=1.0000

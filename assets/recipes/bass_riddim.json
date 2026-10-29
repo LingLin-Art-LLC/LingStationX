@@ -1,0 +1,513 @@
+{
+ "family": "Riddim switching set",
+ "recipes": [
+  {
+   "id": "riddim_gate_a",
+   "name": "Riddim Gate A (square fold)",
+   "role": "bass",
+   "genres": [
+    "dubstep"
+   ],
+   "styles": [
+    "riddim"
+   ],
+   "tags": [
+    "growl",
+    "riddim",
+    "gated",
+    "percussive"
+   ],
+   "mood": {
+    "valence": -0.6,
+    "energy": 0.95
+   },
+   "priority": 0.3,
+   "description": "A short, gated, folded mid bass that is as much percussion as pitch: sound A of a three-patch riddim switching set (A gate, B vowel, C crunch).",
+   "inspired_by": "Subtronics-style riddim: a short, gated, folded mid bass that is percussion as much as pitch; sound A of a switching set",
+   "techniques": [
+    "Hits sit on a tresillo-like 3+3+2 grid; the snare of the half-time bar is left clear",
+    "The growl's own lane 1 gates it and lane 2 plucks the filter on every hit, so the rhythm is in the patch too",
+    "Bars alternate between three related patches (A A B A | A C B C) - the riddim 'replace one hit with a different preset' move",
+    "The sub stays the same across the set (the same sub level on A, B and C), so the low end never jumps"
+   ],
+   "instrument": "growl",
+   "params": {
+    "table": 0.0,
+    "pos": 1.0,
+    "fold": 0.3,
+    "asym": 0.2,
+    "ftype": 0.0,
+    "cut": 0.55,
+    "res": 0.25,
+    "drv": 0.5,
+    "shaper": 1.0,
+    "sub": 0.35,
+    "glid": 0.0,
+    "amp a": 0.02,
+    "amp d": 0.3,
+    "amp s": 0.8,
+    "amp r": 0.08,
+    "wide": 0.15,
+    "verb": 0.0,
+    "dely": 0.0,
+    "sub sat": 0.5,
+    "mb drv": 0.6,
+    "mb xo": 0.4,
+    "ott": 0.5,
+    "s width": 0.6,
+    "mono lo": 0.48,
+    "air": 0.25,
+    "tilt": 0.55,
+    "l1 len": 0.4,
+    "l1 int": 0.0,
+    "l1 loop": 1.0,
+    "l1 trig": 1.0,
+    "l1 p0": 1,
+    "l1 p1": 1,
+    "l1 p2": 1,
+    "l1 p3": 0,
+    "l1 p4": 0,
+    "l1 p5": 0,
+    "l1 p6": 1,
+    "l1 p7": 1,
+    "l1 p8": 0,
+    "l1 p9": 0,
+    "l1 p10": 0,
+    "l1 p11": 0,
+    "l1 p12": 1,
+    "l1 p13": 0,
+    "l1 p14": 1,
+    "l1 p15": 1,
+    "l2 len": 0.2,
+    "l2 int": 1.0,
+    "l2 loop": 1.0,
+    "l2 trig": 1.0,
+    "l2 p0": 0.0,
+    "l2 p1": 0.0381,
+    "l2 p2": 0.1464,
+    "l2 p3": 0.3087,
+    "l2 p4": 0.5,
+    "l2 p5": 0.6913,
+    "l2 p6": 0.8536,
+    "l2 p7": 0.9619,
+    "l2 p8": 1.0,
+    "l2 p9": 0.9619,
+    "l2 p10": 0.8536,
+    "l2 p11": 0.6913,
+    "l2 p12": 0.5,
+    "l2 p13": 0.3087,
+    "l2 p14": 0.1464,
+    "l2 p15": 0.0381,
+    "m l1a": 1.0,
+    "m l2c": 0.625,
+    "out": 0.9
+   },
+   "fx_chain": [
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.45,
+      "attack": 0.05,
+      "hold": 0.1,
+      "release": 0.18,
+      "curve": 0.35,
+      "mix": 1.0
+     },
+     "why": "sub and mid duck under the kick (keyed by the drum track's notes)"
+    }
+   ],
+   "automation": [
+    {
+     "target": "cut",
+     "sections": [
+      "drop"
+     ],
+     "shape": "saw",
+     "range": [
+      0.45,
+      0.6
+     ],
+     "period": 32,
+     "why": "the filter creeps open over every 8 bars"
+    },
+    {
+     "target": "fold",
+     "sections": [
+      "drop"
+     ],
+     "shape": "tail",
+     "range": [
+      0.3,
+      0.45
+     ],
+     "period": 16,
+     "why": "more fold for the last 4 bars of the drop"
+    }
+   ],
+   "composition": {
+    "mode": "pattern",
+    "register": [
+     31,
+     43
+    ],
+    "gate": 0.85,
+    "voicing": "single",
+    "patterns": [
+     {
+      "steps": "x-.o-.o.....x-o.",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     },
+     {
+      "steps": "x--.o-.o....b-o-",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     },
+     {
+      "steps": "x-------....o-o.",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     },
+     {
+      "steps": "x.o.x.o.oooo^.^.",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ],
+      "fill": true
+     }
+    ],
+    "switching": {
+     "set": [
+      "riddim_gate_a",
+      "riddim_wonk_b",
+      "riddim_crunch_c"
+     ],
+     "order": "AABA ACBC",
+     "unit": "bar",
+     "bars": 1
+    },
+    "pitch": {
+     "slides": 0.0,
+     "designed": "",
+     "vibrato": false
+    },
+    "rhythm": "half-time: hits on a 3+3+2 feel, the snare (beat 3) left clear, a fill on every fourth bar",
+    "note_lengths": "1/16 to 1/4, mostly 1/8; one held half-bar per pattern cycle",
+    "voicing_notes": "single notes: the chord root, the scale step above it and the octave"
+   },
+   "mix": {
+    "level_db": -6,
+    "pan": 0,
+    "mono_below_hz": 120,
+    "sidechain": {},
+    "reverb": 0,
+    "delay": 0
+   },
+   "sources": [
+    "https://www.edmprod.com/how-to-make-riddim/",
+    "https://www.izotope.com/en/learn/noisia",
+    "https://www.armadamusic.com/university/music-production-articles/how-to-mix-your-kick-and-bass-5-must-know-methods",
+    "https://blog.dubspot.com/electronic-music-theory-analyzing-dubstep-basslines-datsiks-3-fist-style"
+   ],
+   "notes": "Values follow Growl_Radio_Riddim_Growl.ling; switching set is an implementation of EDMProd's 'replace one hit with a different preset'. Guess: Ducker values."
+  },
+  {
+   "id": "riddim_wonk_b",
+   "name": "Riddim Wonk B (vowel)",
+   "role": "bass",
+   "genres": [
+    "dubstep"
+   ],
+   "styles": [
+    "riddim"
+   ],
+   "tags": [
+    "growl",
+    "riddim",
+    "vowel",
+    "wonky"
+   ],
+   "mood": {
+    "valence": -0.5,
+    "energy": 0.9
+   },
+   "priority": -2.5,
+   "description": "The 'B' answer of the riddim switching set: the same sub, a vowel formant and a slow phaser for a wonky, talking bar.",
+   "inspired_by": "riddim 'wonk': a vowel/formant moving bass used as the second sound of a switching pattern",
+   "techniques": [
+    "Plays the answering bars of an A-B-A-C call and response",
+    "A slow phaser moves the notches, so the repeated note never sounds the same twice"
+   ],
+   "instrument": "growl",
+   "params": {
+    "table": 0.6667,
+    "pos": 0.4,
+    "ftype": 1.0,
+    "vow": 0.3,
+    "cut": 0.55,
+    "res": 0.45,
+    "drv": 0.45,
+    "shaper": 0.0,
+    "sub": 0.5,
+    "amp a": 0.02,
+    "amp d": 0.35,
+    "amp s": 0.7,
+    "amp r": 0.08,
+    "formant": 0.6,
+    "ott": 0.5,
+    "mb drv": 0.5,
+    "mb xo": 0.4,
+    "mono lo": 0.48,
+    "sub sat": 0.4,
+    "l1 len": 0.2,
+    "l1 int": 0.5,
+    "l1 loop": 1.0,
+    "l1 trig": 1.0,
+    "l1 p0": 0.0,
+    "l1 p1": 0.0667,
+    "l1 p2": 0.1333,
+    "l1 p3": 0.2,
+    "l1 p4": 0.2667,
+    "l1 p5": 0.3333,
+    "l1 p6": 0.4,
+    "l1 p7": 0.4667,
+    "l1 p8": 0.5333,
+    "l1 p9": 0.6,
+    "l1 p10": 0.6667,
+    "l1 p11": 0.7333,
+    "l1 p12": 0.8,
+    "l1 p13": 0.8667,
+    "l1 p14": 0.9333,
+    "l1 p15": 1.0,
+    "m l1v": 0.875,
+    "m l1w": 0.75,
+    "out": 0.9
+   },
+   "fx_chain": [
+    {
+     "effect": "Phaser",
+     "params": {
+      "stages": 0.5,
+      "rate": 0.25,
+      "depth": 0.6,
+      "center": 0.45,
+      "feedback": 0.6,
+      "stereo": 0.3,
+      "mix": 0.35
+     },
+     "why": "riddim phaser motion on the resampled-style bass"
+    },
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.45,
+      "attack": 0.05,
+      "hold": 0.1,
+      "release": 0.18
+     },
+     "why": "kick ducking"
+    }
+   ],
+   "automation": [
+    {
+     "target": "formant",
+     "sections": [
+      "drop"
+     ],
+     "shape": "steps",
+     "period": 4,
+     "steps": [
+      0.45,
+      0.6,
+      0.7
+     ],
+     "why": "the vowel steps per bar"
+    }
+   ],
+   "composition": {
+    "mode": "pattern",
+    "register": [
+     31,
+     43
+    ],
+    "gate": 0.85,
+    "voicing": "single",
+    "patterns": [
+     {
+      "steps": "x-.o-..o-.x-o-..",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     },
+     {
+      "steps": "x--.x--.o-.o-...",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     }
+    ],
+    "pitch": {
+     "vibrato": false
+    },
+    "rhythm": "answers sound A: 1/8 and dotted 1/8 hits",
+    "note_lengths": "1/8 and dotted 1/8",
+    "voicing_notes": "single notes"
+   },
+   "mix": {
+    "level_db": -6,
+    "mono_below_hz": 120,
+    "sidechain": {},
+    "pan": 0
+   },
+   "sources": [
+    "https://www.edmprod.com/how-to-make-riddim/",
+    "https://slamacademy.com/blog/virtual-riot-masterclass",
+    "https://edmprod.teachable.com/courses/1135170"
+   ],
+   "notes": "Guess: the phaser amount; A-B-A-C phrasing from the Virtual Riot masterclass recap."
+  },
+  {
+   "id": "riddim_crunch_c",
+   "name": "Riddim Crunch C (crushed noise)",
+   "role": "bass",
+   "genres": [
+    "dubstep"
+   ],
+   "styles": [
+    "riddim",
+    "tearout"
+   ],
+   "tags": [
+    "growl",
+    "riddim",
+    "crushed",
+    "noise"
+   ],
+   "mood": {
+    "valence": -0.8,
+    "energy": 1.0
+   },
+   "priority": -2.5,
+   "description": "The 'C' twist of the riddim switching set: bit-crushed and noisier, for the last bar of a phrase.",
+   "inspired_by": "the third, dirtiest sound in a riddim switch: noise-shaper distortion + OTT (EDMProd's Roar + OTT chain)",
+   "techniques": [
+    "The twist bar of A-B-A-C: 1/16 stabs that run into a rest",
+    "OTT after the crush brings the noise floor up into the grit"
+   ],
+   "instrument": "growl",
+   "params": {
+    "table": 1.0,
+    "pos": 0.6,
+    "ftype": 0.25,
+    "cut": 0.55,
+    "res": 0.35,
+    "drv": 0.7,
+    "shaper": 0.5,
+    "fold": 0.45,
+    "crush": 0.25,
+    "asym": 0.35,
+    "nois": 0.15,
+    "sub": 0.7,
+    "amp a": 0.02,
+    "amp d": 0.25,
+    "amp s": 0.5,
+    "amp r": 0.06,
+    "ott": 0.7,
+    "mb drv": 0.7,
+    "mb xo": 0.42,
+    "mono lo": 0.48,
+    "sub sat": 0.5,
+    "out": 0.85
+   },
+   "fx_chain": [
+    {
+     "effect": "OTT",
+     "params": {
+      "depth": 0.5,
+      "time": 0.3,
+      "upward": 0.6,
+      "downward": 0.8
+     },
+     "why": "second OTT pass for crunch (VR uses up to three in series)"
+    },
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.45,
+      "attack": 0.05,
+      "hold": 0.1,
+      "release": 0.18
+     },
+     "why": "kick ducking"
+    }
+   ],
+   "automation": [
+    {
+     "target": "crush",
+     "sections": [
+      "drop"
+     ],
+     "shape": "tail",
+     "range": [
+      0.25,
+      0.5
+     ],
+     "period": 8,
+     "why": "the crush ramps up in the last 2 bars of the drop"
+    }
+   ],
+   "composition": {
+    "mode": "pattern",
+    "register": [
+     31,
+     43
+    ],
+    "gate": 0.7,
+    "voicing": "single",
+    "patterns": [
+     {
+      "steps": "x.x.o.x.oo.o....",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     },
+     {
+      "steps": "xoxo.x.x^.^.....",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     }
+    ],
+    "pitch": {
+     "vibrato": false,
+     "designed": "a falling pitch-envelope zap on the last hit is part of the patch"
+    },
+    "rhythm": "1/16 stabs into a rest",
+    "note_lengths": "1/16-1/8",
+    "voicing_notes": "single notes"
+   },
+   "mix": {
+    "level_db": -7,
+    "mono_below_hz": 120,
+    "sidechain": {},
+    "pan": 0
+   },
+   "sources": [
+    "https://www.edmprod.com/how-to-make-riddim/",
+    "https://slamacademy.com/blog/virtual-riot-masterclass"
+   ],
+   "notes": "Guess: all numeric values; check peak after two OTTs."
+  }
+ ]
+}

@@ -1,0 +1,16 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# a sparkling arpeggio up a major seventh chord with echo
+name = "Pickup Gem"
+type = chip
+chip=0.5000
+duty=0.3300
+amp_d=0.5000
+amp_s=0.0000
+amp_r=0.2000
+arp=0.2000
+arp_shape=0.6250
+arp_speed=0.0000
+arp_oct=0.5000
+echo=0.3000
+echo_time=0.2000
+poly=0.0000

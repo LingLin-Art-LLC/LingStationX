@@ -88,6 +88,6 @@ $icoArgs = @()
 $ico = Join-Path $root "dist\icon.ico"
 python -c "from PIL import Image; im=Image.open(r'assets/icon.png').convert('RGBA'); im.save(r'dist/icon.ico', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])" 2>$null
 if (Test-Path $ico) { $icoArgs = @("/DIcon=$ico") }
-& $iscc "/DStage=$stage" "/DVersion=$ver" "/DOut=$out" @icoArgs "tools\LingStation.iss"
+& $iscc "/DStage=$stage" "/DVersion=$ver" "/DOut=$out" "/DWithModels" @icoArgs "tools\LingStation.iss"
 if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
 Get-ChildItem $out | ForEach-Object { Write-Host ("{0}  {1} MB" -f $_.Name, [math]::Round($_.Length / 1MB)) }

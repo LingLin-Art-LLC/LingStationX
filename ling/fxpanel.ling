@@ -7,6 +7,12 @@
 
 fn fxp_tables() { return ["Vowel", "Comb", "Harmonic", "Hollow", "Rainbow", "Digital", "Tilt", "Bell", "Yoi", "Ripple", "Notches", "Stairs"] }
 
+# the Articulator's 16-step gate patterns, in the order of its "pattern" knob
+fn fxp_patterns() { return ["Chop 16ths", "Eighths", "Offbeat pump", "Trance 3-3-2", "Gallop", "Stutter", "Syncopated", "Accents", "Triplet feel", "Build", "Sparse", "Half time"] }
+
+# the Volume Shaper's curves, in the order of its "shape" choice
+fn fxp_shapes() { return ["pump", "hard pump", "soft pump", "sine", "ramp up", "ramp down", "gate", "trance", "offbeat", "chop", "stutter", "drawn"] }
+
 fn fxp_join(items, sep) {
     bind s = ""
     bind i = 0.0
@@ -31,6 +37,39 @@ fn fxp_spec(name) {
     if name == "Vocoder" {
         return ["source|mod|6|@source:auto/aux/vowel/robot/noise/gate,modgain,cargain,hiss,flatten,freeze", "bands|func|6|bands,lo,hi,q,formant,width", "envelope|ctl|4|attack,release,out,mix", "talker|lit|7|pitch,rate,vowel,shape,cons,gate,grate"]
     }
+    if name == "OTT" { return ["dynamics|ctl|4|@stages:x1/x2/x3,depth,time,upward,downward", "bands|func|3|low,mid,high", "gain|ink|2|in,out"] }
+    if name == "Split Drive" { return ["drive|asm|4|drive,@mode:tube/fold/clip/crush,tone,mix", "lows|func|3|split,low,@mono low:stereo/mono", "out|ink|1|out"] }
+    if name == "Comb" { return ["tune|lit|4|note,fine,feedback,damp", "motion|ctl|4|rate,sweep,stereo,mix", "key|call|2|@keytrack:off/own/song/track,track,kt oct"] }
+    if name == "Phaser" { return ["phaser|ctl|4|@stages:4/6/8/10/12,rate,depth,center", "tone|func|3|feedback,stereo,mix"] }
+    if name == "Flanger" { return ["flanger|ctl|3|delay,depth,rate", "tone|func|3|feedback,stereo,mix"] }
+    if name == "Freq Shifter" { return ["shift|lit|3|shift,fine,stereo", "motion|ctl|3|rate,sweep,mix"] }
+    if name == "Imager" { return ["stereo|call|3|width,mono below,out"] }
+    if name == "Transient" { return ["shape|asm|3|attack,sustain,speed", "out|ink|2|out,mix"] }
+    if name == "Colour Bass" { return ["chord|lit|2|~chord,@follow:song/own/track,track,glide", "bank|func|4|@mode:reso/comb,q,low,span,tilt", "tone|asm|3|keep lo,spread,drive,out,mix"] }
+    if name == "Param EQ" {
+        bind ty = "off/bell/low shelf/high shelf/low cut/high cut/low cut 24/high cut 24"
+        bind secs = ["response|func|1|~eq,out"]
+        bind b = 1.0
+        while b <= 6.0 {
+            bind k = "b" + num_str(b)
+            bind secs = list_push(secs, "band " + num_str(b) + "|" + list_get(["asm", "lit", "ctl", "call", "mod", "bind"], b - 1.0) + "|3|@" + k + " type:" + ty + ",@" + k + " ch:st/mid/side," + k + " freq," + k + " gain," + k + " q" + sel(b == 1.0 || b == 4.0, "|n", ""))
+            bind b = b + 1.0
+        }
+        return secs
+    }
+    if name == "Volume Shaper" { return ["shape|ctl|4|~shape,@shape:" + fxp_join(fxp_shapes(), "/") + ",@rate:4 bars/2 bars/1 bar/half/quarter/8th/16th/32nd/half T/qtr T/8th T/16th T/qtr D/8th D/16th D,depth,phase,smooth,mix"] }
+    if name == "Hyper Chorus" { return ["voices|call|4|voices,detune,rate,spread", "tone|func|3|delay,lo cut,mix"] }
+    if name == "Stutter" { return ["when|ctl|3|~grid16,@grid:8th/beat/half/bar/2 bar,@pattern:any/bar/2+4/half/phrase,@trigger:off/on,chance,seed", "what|asm|3|@mode:repeat/rev/gate/tape/mix,@rate:half/quarter/8th/16th/32nd/64th/qtr T/8th T/16th T/8th D/16th D,decay,gate,mix"] }
+    if name == "Limiter" { return ["limit|asm|4|gain,ceiling,release,lookahead", "meter|call|1|~loud"] }
+    if name == "Digitize" {
+        return ["transform|mod|1|transform", "band|func|3|@character:off/phone/walkie/am radio/megaphone,band,noise", "codec|lit|3|codec,robot,seed", "crush|asm|2|bits,rate", "ring / comb|call|4|ring,ring hz,comb,comb hz", "glitch|ctl|2|glitch,glitch len", "out|ink|2|mix,out"]
+    }
+    if name == "Tape Stop" { return ["tape|ctl|4|@stop:running/stopped,time,start,curve", "tone|func|2|filter,mix"] }
+    if name == "Shimmer Verb" { return ["space|call|4|mix,size,decay,predelay", "shimmer|lit|3|shimmer,@interval:+12/+7/+19/+24/-12,mod", "tone|func|3|damp,low cut,width", "hold|ctl|1|@freeze:live/frozen"] }
+    if name == "Granular Cloud" { return ["grains|call|3|size,density,jitter,position", "pitch|lit|3|pitch,spread,@quantize:free/oct+5th", "play|ctl|3|reverse,@freeze:live/frozen,feedback", "out|ink|2|width,mix"] }
+    if name == "Articulator" {
+        return ["filter|func|4|@mode:LP/HP/BP/notch/LP24,cutoff,res,drive", "motion|ctl|5|env,follow,lfo,@rate:4 bars/2 bars/1 bar/half/quarter/8th/16th/32nd,@shape:sine/tri/saw/square/s&h", "gate|call|5|~steps,@pattern:" + fxp_join(fxp_patterns(), "/") + ",@steps:quarter/8th/8th trip/16th/32nd,gate,length,smooth,swing,accent", "articulation|asm|2|punch,pluck"]
+    }
     if name == "Rainbow Hypergrowl" {
         return ["drive|asm|8|drive,fold,bias,crush,ring,ringhz,warm,sub", "comb|lit|3|comb,ctune,cmod", "out|ink|3|width,level,mix", "table|func|5|@table:" + fxp_join(fxp_tables(), "/") + ",@tableb:" + fxp_join(fxp_tables(), "/") + ",~bands,blend,pos,res,shift,spread,tilt,body|n", "motion|ctl|4|@shape:sin/tri/saw/sqr/s&h,rate,motion,steps,follow,drift,wobble", "grain|call|5|gmix,gtime,gsize,gdens,gspray,gpitch,grand,grev,gfb,gwidth", "spectral|mod|3|squash,focus,sshift,sgate,blur,stilt", "sample|lit|3|^file,smix,spos,sscan,xsyn,freeze,gsrc"]
     }
@@ -47,6 +86,32 @@ fn fxp_label(nm) {
     if nm == "predelay" { return "predly" }
     if nm == "presence" { return "presnc" }
     if nm == "highcut" { return "hicut" }
+    if nm == "downward" { return "down" }
+    if nm == "upward" { return "up" }
+    if nm == "mono below" { return "mono<" }
+    if nm == "modgain" { return "modgn" }
+    if nm == "cargain" { return "cargn" }
+    if nm == "flatten" { return "flat" }
+    if nm == "formant" { return "formnt" }
+    if nm == "sustain" { return "sustn" }
+    if nm == "keep lo" { return "keeplo" }
+    if nm == "lookahead" { return "look" }
+    if nm == "ceiling" { return "ceil" }
+    if nm == "lo cut" { return "locut" }
+    if nm == "kt oct" { return "oct" }
+    if nm == "trigger" { return "trig" }
+    if nm == "transform" { return "xform" }
+    if nm == "glitch len" { return "g len" }
+    if nm == "ring hz" { return "ringhz" }
+    if nm == "comb hz" { return "combhz" }
+    if nm == "position" { return "pos" }
+    if nm == "shimmer" { return "shim" }
+    if nm == "low cut" { return "locut" }
+    if nm == "density" { return "dens" }
+    if nm == "reverse" { return "rev" }
+    if nm == "keytrack" { return "keytrk" }
+    # Param EQ bands: "b3 freq" is "freq" in the band's own frame
+    if str_len(nm) > 3.0 && str_slice(nm, 0.0, 1.0) == "b" && str_slice(nm, 2.0, 1.0) == " " { return fxp_label(str_slice(nm, 3.0, str_len(nm) - 3.0)) }
     return str_slice(nm, 0.0, min(6.0, str_len(nm)))
 }
 
@@ -75,6 +140,116 @@ fn fxp_read(fx, nm, i, v) {
         if nm == "thresh" { return num_str(round(-50.0 + v * 44.0)) + "db" }
     }
     if fx == "EQ" { return fxp_db((v - 0.5) * 24.0) }
+    if fx == "Colour Bass" || (fx == "Comb" && (nm == "track" || nm == "kt oct")) {
+        if nm == "track" {
+            bind ti = round(v * 31.0)
+            return sel(ti < daw_track_count(), str_slice(daw_track_name(ti), 0.0, min(10.0, str_len(daw_track_name(ti)))), "track " + num_str(ti + 1.0))
+        }
+        if nm == "kt oct" { return sel(v >= 0.5, "+", "") + num_str(round((v - 0.5) * 4.0)) + "oct" }
+        if nm == "q" { return "Q" + num_str(round(8.0 * pow(2.0, v * 5.0))) }
+        if nm == "low" { return fxp_note(24.0 + round(v * 36.0)) }
+        if nm == "span" { return num_str(1.0 + round(v * 4.0)) + "oct" }
+        if nm == "glide" { return num_str(round(2.0 * pow(150.0, v))) + "ms" }
+        if nm == "tilt" { return fxp_db((v - 0.5) * 12.0) + "/oct" }
+        if nm == "keep lo" { return sel(v < 0.02, "off", fxp_hz(40.0 * pow(2.0, v * 3.0))) }
+        if nm == "spread" { return num_str(round(v * 15.0)) + "ct" }
+        if nm == "out" { return fxp_db((v - 0.5) * 24.0) }
+    }
+    if fx == "Param EQ" {
+        if nm == "out" { return fxp_db((v - 0.5) * 24.0) }
+        if str_find(nm, " freq") >= 0.0 { return fxp_hz(20.0 * pow(2.0, v * 10.0)) }
+        if str_find(nm, " gain") >= 0.0 { return fxp_db((v - 0.5) * 36.0) }
+        if str_find(nm, " q") >= 0.0 { return "Q" + fmt2(0.1 * pow(100.0, v)) }
+    }
+    if fx == "Volume Shaper" {
+        if nm == "phase" { return num_str(round(v * 360.0)) + "deg" }
+        if nm == "smooth" { return fmt1(0.2 + v * 12.0) + "ms" }
+    }
+    if fx == "Hyper Chorus" {
+        if nm == "voices" { return num_str(2.0 + round(v * 6.0)) }
+        if nm == "detune" { return num_str(round(v * 25.0)) + "ct" }
+        if nm == "rate" { return fmt2(0.05 * pow(2.0, v * 7.0)) + "hz" }
+        if nm == "delay" { return num_str(round(6.0 + v * 20.0)) + "ms" }
+        if nm == "lo cut" { return fxp_hz(30.0 * pow(2.0, v * 5.0)) }
+    }
+    if fx == "Stutter" {
+        if nm == "decay" { return fxp_pct(v * 0.5) }
+        if nm == "seed" { return num_str(round(v * 1000.0)) }
+    }
+    if fx == "Digitize" {
+        if nm == "ring hz" { return fxp_hz(30.0 * pow(2.0, v * 6.0)) }
+        if nm == "comb hz" { return fxp_hz(60.0 * pow(2.0, v * 5.0)) }
+        if nm == "glitch len" { return num_str(round((0.02 + v * v * 0.28) * 1000.0)) + "ms" }
+        if nm == "bits" { return num_str(round(16.0 - v * 13.0)) + "bit" }
+        if nm == "rate" { return "/" + num_str(round(1.0 + v * v * 30.0)) }
+        if nm == "out" { return fxp_db((v - 0.5) * 24.0) }
+        if nm == "seed" { return num_str(round(v * 1000.0)) }
+    }
+    if fx == "Tape Stop" {
+        if nm == "time" { return fmt2(0.05 + v * v * 3.95) + "s" }
+        if nm == "start" { return fmt2(0.02 + v * v * 2.0) + "s" }
+    }
+    if fx == "Shimmer Verb" {
+        if nm == "decay" { return fmt1(0.5 * pow(2.0, v * 6.0)) + "s" }
+        if nm == "predelay" { return num_str(round(v * 200.0)) + "ms" }
+        if nm == "low cut" { return fxp_hz(20.0 * pow(2.0, v * 5.0)) }
+    }
+    if fx == "Granular Cloud" {
+        if nm == "size" { return num_str(round(10.0 * pow(2.0, v * 5.6))) + "ms" }
+        if nm == "density" { return fmt1(pow(2.0, v * 6.6)) + "/s" }
+        if nm == "pitch" { return sel(v >= 0.5, "+", "") + num_str(round((v - 0.5) * 24.0)) + "st" }
+        if nm == "spread" { return "+-" + num_str(round(v * 12.0)) + "st" }
+        if nm == "jitter" { return fmt2(v) + "s" }
+        if nm == "position" { return fmt2(v * 2.0) + "s" }
+    }
+    if fx == "Limiter" {
+        if nm == "gain" { return fxp_db(v * 24.0) }
+        if nm == "ceiling" { return fmt1(v * 6.0 - 6.0) + "dbtp" }
+        if nm == "release" { return num_str(round(10.0 * pow(100.0, v))) + "ms" }
+        if nm == "lookahead" { return fmt1(0.5 + v * 4.5) + "ms" }
+    }
+    if fx == "OTT" {
+        if nm == "low" || nm == "mid" || nm == "high" || nm == "in" || nm == "out" { return fxp_db((v - 0.5) * 24.0) }
+        if nm == "time" { return fmt2(0.05 + v * 1.95) + "x" }
+    }
+    if fx == "Split Drive" {
+        if nm == "split" { return fxp_hz(40.0 * pow(2.0, v * 4.3)) }
+        if nm == "tone" { return fxp_hz(800.0 * pow(2.0, v * 4.6)) }
+        if nm == "low" || nm == "out" { return fxp_db((v - 0.5) * 24.0) }
+    }
+    if fx == "Comb" {
+        if nm == "note" { return fxp_note(12.0 + v * 96.0) }
+        if nm == "fine" { return sel(v >= 0.5, "+", "") + fmt2((v - 0.5) * 2.0) + "st" }
+        if nm == "feedback" { return sel(v >= 0.5, "+", "") + num_str(round((v * 2.0 - 1.0) * 97.0)) + "%" }
+        if nm == "rate" { return fmt2(0.02 * pow(2.0, v * 9.0)) + "hz" }
+        if nm == "sweep" { return num_str(round(v * 12.0)) + "st" }
+    }
+    if fx == "Phaser" || fx == "Flanger" || fx == "Freq Shifter" {
+        if nm == "rate" { return fmt2(0.02 * pow(2.0, v * 9.0)) + "hz" }
+        if nm == "feedback" { return sel(v >= 0.5, "+", "") + num_str(round((v * 2.0 - 1.0) * 90.0)) + "%" }
+        if nm == "center" { return fxp_hz(100.0 * pow(2.0, v * 6.5)) }
+        if nm == "delay" { return fmt2(0.3 + v * 9.7) + "ms" }
+        if nm == "shift" { return fxp_shift(v) }
+        if nm == "fine" { return sel(v >= 0.5, "+", "") + fmt2((v - 0.5) * 20.0) + "hz" }
+        if nm == "sweep" && fx == "Freq Shifter" { return fxp_hz(v * 400.0) }
+    }
+    if fx == "Imager" {
+        if nm == "width" { return fxp_pct(v * 2.0) }
+        if nm == "mono below" { return sel(v < 0.02, "off", fxp_hz(20.0 * pow(2.0, v * 5.0))) }
+        if nm == "out" { return fxp_db((v - 0.5) * 24.0) }
+    }
+    if fx == "Articulator" {
+        if nm == "cutoff" { return fxp_hz(30.0 * pow(2.0, v * 9.5)) }
+        if nm == "res" || nm == "drive" || nm == "lfo" || nm == "gate" || nm == "accent" || nm == "punch" || nm == "pluck" || nm == "swing" { return fxp_pct(v) }
+        if nm == "env" { return sel(v >= 0.5, "+", "") + num_str(round((v - 0.5) * 200.0)) + "%" }
+        if nm == "follow" { return num_str(round((0.002 + (1.0 - v) * 0.25) * 1000.0)) + "ms" }
+        if nm == "length" { return num_str(round((0.08 + v * 0.92) * 100.0)) + "%" }
+        if nm == "smooth" { return num_str(round((0.0008 + v * 0.03) * 1000.0)) + "-" + num_str(round((0.0015 + v * 0.09) * 1000.0)) + "ms" }
+    }
+    if fx == "Transient" {
+        if nm == "attack" || nm == "sustain" { return sel(v >= 0.5, "+", "") + num_str(round((v - 0.5) * 200.0)) + "%" }
+        if nm == "out" { return fxp_db((v - 0.5) * 24.0) }
+    }
     if fx == "Delay" {
         if nm == "time" { return num_str(round((0.02 + v * 1.5) * 1000.0)) + "ms" }
         if nm == "feedback" { return fxp_pct(v * 0.95) }
@@ -162,6 +337,168 @@ fn fxp_tip(fx, nm) {
         if nm == "level" { return "Output level, +- 12 dB" }
         if nm == "mix" { return "Mix of the effect against the dry sound (the dry is delayed to line up)" }
     }
+    if fx == "Colour Bass" {
+        if nm == "follow" { return "Which notes the bank is tuned to: song = the chord of the other pitched tracks (chord parts, plus the bass's root), own = this track's notes (a lone note gets its fifth), track = the notes of the track picked below" }
+        if nm == "track" { return "The key track when follow = track: its notes (even muted) set the chord" }
+        if nm == "glide" { return "How fast the resonators slide to the next chord (short = a clean change, long = a portamento)" }
+        if nm == "mode" { return "reso: a band-pass on every chord tone over a few octaves (pure chord colour); comb: a feedback comb per chord tone that rings on its harmonics (metallic)" }
+        if nm == "q" { return "Resonance: higher rings more and is more tonal, lower keeps more of the input's texture" }
+        if nm == "low" { return "The lowest note of the bank" }
+        if nm == "span" { return "How many octaves of chord tones the bank covers above the lowest note" }
+        if nm == "tilt" { return "Tilt: the upper resonators louder or quieter, dB per octave (in comb mode: the damping)" }
+        if nm == "keep lo" { return "Below this frequency the input passes untouched (the sub stays clean and in its own key); far left = the whole input goes through the bank" }
+        if nm == "spread" { return "Stereo: the left and right resonators tuned a few cents apart" }
+        if nm == "drive" { return "Drive into the bank: saturation makes harmonics, so even a dull input has something for every chord tone to ring on" }
+        if nm == "out" { return "Output level of the tuned sound, +- 12 dB (a level follower already keeps it as loud as the input)" }
+    }
+    if fx == "Param EQ" {
+        if nm == "out" { return "Output level, +- 12 dB" }
+        if str_find(nm, " type") >= 0.0 { return "Band type: bell, low / high shelf, low / high cut at 12 or 24 dB per octave, or off" }
+        if str_find(nm, " ch") >= 0.0 { return "What the band works on: st = left and right, mid = the centre, side = the stereo difference (a low cut on the side keeps the lows mono)" }
+        if str_find(nm, " freq") >= 0.0 { return "Frequency of the band, 20 Hz to 20 kHz" }
+        if str_find(nm, " gain") >= 0.0 { return "Gain of a bell or shelf, +- 18 dB (cuts ignore it)" }
+        if str_find(nm, " q") >= 0.0 { return "Q: the width of a bell (higher = narrower), the resonance of a cut" }
+    }
+    if fx == "Volume Shaper" {
+        if nm == "shape" { return "The volume curve of one cycle: pumps (sidechain shapes), sine, ramps, gate, 16-step trance / offbeat / chop / stutter patterns, or your drawing" }
+        if nm == "rate" { return "How long one cycle is, in time with the song: 4 bars to a 32nd, triplets (T) and dotted (D)" }
+        if nm == "depth" { return "How far the volume moves: 0 = no change, 100% = all the way down at the curve's lowest" }
+        if nm == "phase" { return "Shifts the curve against the beat" }
+        if nm == "smooth" { return "Smooths the curve's steps against clicks" }
+        if nm == "mix" { return "How much of the shaping is applied" }
+    }
+    if fx == "Hyper Chorus" {
+        if nm == "voices" { return "Delay voices, 2 to 8, alternating left and right" }
+        if nm == "detune" { return "Pitch swing of each voice (up to about 25 cents)" }
+        if nm == "rate" { return "Speed of the voices' movement (each runs at its own rate around this)" }
+        if nm == "spread" { return "How far the voices are spread over the stereo field" }
+        if nm == "delay" { return "The voices' centre delay, 6 to 26 ms: longer is a bigger, looser ensemble" }
+        if nm == "lo cut" { return "The voices are high-passed here, so the lows stay mono and tight" }
+    }
+    if fx == "Stutter" {
+        if nm == "grid" { return "How often it decides: each step of this length may stutter" }
+        if nm == "pattern" { return "Where it may stutter: any step, the last step of a bar, beats 2 and 4, the second half of a bar, or the end of a 4-bar phrase" }
+        if nm == "trigger" { return "On: every step stutters (automate it for builds and fills)" }
+        if nm == "chance" { return "The chance that an allowed step stutters (the same steps every play)" }
+        if nm == "seed" { return "Another seed, another set of steps" }
+        if nm == "mode" { return "repeat the start of the step, play the last slice backwards (rev), gate it, stop it like a tape, or mix them" }
+        if nm == "rate" { return "The length of the repeated slice: half note to a 64th, triplets (T) and dotted (D)" }
+        if nm == "decay" { return "Each repeat a little quieter" }
+        if nm == "gate" { return "In gate mode: how much of each slice is open" }
+    }
+    if fx == "Limiter" {
+        if nm == "gain" { return "Drive into the limiter, 0 to +24 dB: the master gets louder, the peaks stay under the ceiling" }
+        if nm == "ceiling" { return "The highest true peak let out (dBTP, between the samples too): -1 for streaming" }
+        if nm == "release" { return "How fast the gain comes back after a peak: short is louder but can distort, long is cleaner" }
+        if nm == "lookahead" { return "How far ahead it looks for peaks (the delay it adds)" }
+    }
+    if fx == "Digitize" {
+        if nm == "transform" { return "Transform: one knob from clean to fully digital - the band-pass comes in first, then the comb and the codec, the crush, the ring / robot and last the glitches. Automate it from 0 to 1 over a yell for the mirror moment" }
+        if nm == "character" { return "The band-pass: telephone (300 Hz - 3.4 kHz), walkie-talkie (narrow, clipped, hiss), AM radio (wider, crackle) or megaphone (a honking peak, driven)" }
+        if nm == "band" { return "How much of the band-pass character is applied" }
+        if nm == "noise" { return "The line hiss of the character (it opens with the voice, so silence stays silent)" }
+        if nm == "codec" { return "A low-bitrate codec: short FFT frames with coarse magnitudes, bins dropping out, frames held and smeared, the top cut off - the warbling MP3 / GSM sound" }
+        if nm == "robot" { return "Robot: the codec frames' phases set to zero, so the voice buzzes on one pitch" }
+        if nm == "seed" { return "Another seed, other bins and other glitches (the same seed plays the same)" }
+        if nm == "bits" { return "Bit depth: 16 bits down to 3" }
+        if nm == "rate" { return "Sample-rate reduction: the sample held for up to 31 samples (aliasing)" }
+        if nm == "ring" { return "Ring modulation: metallic sidebands" }
+        if nm == "ring hz" { return "Ring modulator frequency" }
+        if nm == "comb" { return "A metallic comb (a short feedback delay)" }
+        if nm == "comb hz" { return "The comb's pitch" }
+        if nm == "glitch" { return "Buffer-repeat glitches: a slice repeats one to three times" }
+        if nm == "glitch len" { return "The length of a repeated slice" }
+        if nm == "out" { return "Output level, +- 12 dB" }
+    }
+    if fx == "Tape Stop" {
+        if nm == "stop" { return "Stop: switch it (or automate it) to stopped and the tape winds down; back to running and it spins up again" }
+        if nm == "time" { return "How long the tape takes to stop" }
+        if nm == "start" { return "How long it takes to spin back up" }
+        if nm == "curve" { return "Low: the speed falls evenly; high: it holds, then drops at the end (a turntable brake)" }
+        if nm == "filter" { return "How much the tone darkens as it slows" }
+    }
+    if fx == "Shimmer Verb" {
+        if nm == "shimmer" { return "Shimmer: the tail, pitched up, fed back into the reverb so every repeat climbs" }
+        if nm == "interval" { return "The pitch of the shimmer: an octave, a fifth, an octave and a fifth, two octaves, or an octave down" }
+        if nm == "mod" { return "Slow modulation of the delays: a chorused, moving tail" }
+        if nm == "low cut" { return "Low cut on what goes into the reverb" }
+        if nm == "freeze" { return "Freeze: the tail holds forever and nothing new goes in" }
+        if nm == "size" { return "Size of the space" }
+    }
+    if fx == "Granular Cloud" {
+        if nm == "size" { return "Grain length, 10 to 480 ms" }
+        if nm == "density" { return "Grains per second" }
+        if nm == "pitch" { return "Pitch of every grain, +- 24 semitones" }
+        if nm == "spread" { return "Random pitch per grain, up to +- 12 semitones" }
+        if nm == "quantize" { return "The random pitches land on octaves and fifths" }
+        if nm == "jitter" { return "Random position: how far back in the buffer a grain may start" }
+        if nm == "position" { return "How far back in the buffer the grains play (0 = just now)" }
+        if nm == "reverse" { return "The share of grains played backwards" }
+        if nm == "freeze" { return "Freeze: stop recording; the cloud keeps playing what it holds" }
+        if nm == "feedback" { return "The cloud back into its own buffer: it smears and evolves" }
+    }
+    if fx == "OTT" && nm == "stages" { return "Stages: one, two or three compressors in series (OTT on OTT): every pass lifts the detail and flattens the peaks more" }
+    if fx == "Comb" {
+        if nm == "keytrack" { return "Key tracking: off = the note knob; own = the lowest note this track plays; song = the root of the song's chord; track = the lowest note of the track picked" }
+        if nm == "track" { return "The key track when key tracking = track" }
+        if nm == "kt oct" { return "Key tracking: the comb sits this many octaves above or below the followed note" }
+    }
+    if fx == "OTT" {
+        if nm == "depth" { return "Depth: how much of the up-and-down compression is applied (the classic setting is 60 %)" }
+        if nm == "time" { return "Time: scales every band's attack and release; low is snappy, high is smooth" }
+        if nm == "upward" { return "Upward: quiet detail below each band's threshold is lifted (up to 36 dB, never the silence)" }
+        if nm == "downward" { return "Downward: anything above each band's threshold is squashed hard (66:1)" }
+        if nm == "low" { return "Low band (below 88 Hz) output, +- 12 dB" }
+        if nm == "mid" { return "Mid band (88 Hz - 2.5 kHz) output, +- 12 dB" }
+        if nm == "high" { return "High band (above 2.5 kHz) output, +- 12 dB" }
+        if nm == "in" { return "Input gain: drive it harder into the compressors" }
+        if nm == "out" { return "Output gain" }
+    }
+    if fx == "Split Drive" {
+        if nm == "split" { return "Split: below this frequency the sound stays clean; above it is distorted" }
+        if nm == "drive" { return "Drive into the distortion (and, in crush mode, fewer bits and a lower rate)" }
+        if nm == "mode" { return "Distortion: tube (warm, even harmonics), fold (sine wavefolder), clip (hard), crush (bits and rate)" }
+        if nm == "tone" { return "Tone: a low-pass on the distorted part, to take the fizz off" }
+        if nm == "low" { return "Level of the clean low band" }
+        if nm == "mono low" { return "Mono low: the band below the split folded to mono, so the sub stays centred" }
+    }
+    if fx == "Comb" {
+        if nm == "note" { return "The note the comb is tuned to: it rings on that note and its harmonics" }
+        if nm == "fine" { return "Fine tuning, +- 1 semitone" }
+        if nm == "feedback" { return "Feedback: + rings on every harmonic (metallic), - on the odd ones an octave up (hollow)" }
+        if nm == "damp" { return "Damping: the ringing loses its highs as it repeats" }
+        if nm == "rate" { return "LFO rate of the sweep" }
+        if nm == "sweep" { return "Sweep: the LFO moves the tuning by up to 12 semitones" }
+        if nm == "stereo" { return "Stereo: left and right tuned slightly apart" }
+    }
+    if fx == "Phaser" {
+        if nm == "stages" { return "All-pass stages: more stages, more notches" }
+        if nm == "center" { return "Centre of the sweep" }
+        if nm == "depth" { return "How far the notches sweep (up to 3 octaves each way)" }
+        if nm == "feedback" { return "Feedback: + sharpens the notches into peaks, - gives a hollower sound" }
+        if nm == "stereo" { return "Stereo: the right channel's sweep runs behind the left" }
+    }
+    if fx == "Flanger" {
+        if nm == "delay" { return "Base delay, 0.3 to 10 ms" }
+        if nm == "depth" { return "How far the delay moves" }
+        if nm == "feedback" { return "Feedback: + metallic jet, - hollow" }
+        if nm == "stereo" { return "Stereo: the right channel's sweep runs behind the left" }
+    }
+    if fx == "Freq Shifter" {
+        if nm == "shift" { return "Shift: every partial moves by the same number of Hz (up to +- 2 kHz), which makes metallic, inharmonic tones; near the centre it is a slow shimmer" }
+        if nm == "fine" { return "Fine shift, +- 10 Hz" }
+        if nm == "stereo" { return "Stereo: the right channel shifts towards the other direction" }
+        if nm == "sweep" { return "Sweep: an LFO moves the shift by up to 400 Hz" }
+    }
+    if fx == "Imager" {
+        if nm == "width" { return "Width: 0 % is mono, 100 % as it is, 200 % twice as wide" }
+        if nm == "mono below" { return "Everything below this frequency is mono (a bass's sub stays centred and phase-safe); far left = off" }
+    }
+    if fx == "Transient" {
+        if nm == "attack" { return "Attack: more (or less) of the start of every hit" }
+        if nm == "sustain" { return "Sustain: more (or less) of the tail after every hit" }
+        if nm == "speed" { return "Speed: how short the transients it reacts to are" }
+    }
     if fx == "Ducker" {
         if nm == "depth" { return "Depth: how far the volume dips on a trigger, 0 to 30 dB (a harder note ducks a little deeper)" }
         if nm == "attack" { return "Attack: how fast the volume drops (a few ms keeps the kick's click clear)" }
@@ -233,7 +570,7 @@ fn fxp_choice(t, f, fx, ps, tok, x, y, col, draw) {
     }
     px_outline(x + 22.0, y, nw, 18.0, col, 0.5)
     ds_hatch(x + 23.0, y + 1.0, nw - 2.0, 16.0, col, 45.0, 4.0, 0.25)
-    bind nmx = list_get(names, cur)
+    bind nmx = px_fit(st_get("font", 0.0), 12.0 * text_k(), nw - 8.0, list_get(names, cur))
     g_text_c(x + 22.0 + nw * 0.5, y + 3.0, 12.0, 16777215.0, nmx)
     ds_tile(x + 26.0 + nw, y, 18.0, ">", col, false)
     if u_hot(x + 26.0 + nw, y, 18.0, 18.0) {
@@ -297,87 +634,294 @@ fn fxp_bands(t, f, x, y, w, col, draw) {
     return 0.0
 }
 
-# lay the sections out (and draw them when `draw`): returns [width, height]
+# the Articulator's display: the 16 gate steps (height = accent) with the current one lit, the gate's opening, the filter's cutoff,
+# the LFO and the input level
+fn fxp_steps(t, f, x, y, w, col) {
+    bind v = daw_fx_view(t, f)
+    if len(v) < 22.0 { return 0.0 }
+    bind cur = round(list_get(v, 5) * 16.0) % 16.0
+    bind gate = clampf(list_get(v, 1), 0.0, 1.0)
+    # four small bars on the right, spaced to their labels
+    bind labs = ["gate", "cutf", "lfo", "in"]
+    bind mp = 19.0
+    bind k = 0.0
+    while k < 4.0 {
+        bind mp = max(mp, g_text_w(8.0, list_get(labs, k)) + 4.0)
+        bind k = k + 1.0
+    }
+    bind mw = mp * 3.0 + 14.0
+    bind sw = (w - mw - 14.0) / 16.0
+    px_outline(x, y, w - mw - 8.0, 52.0, col, 0.5)
+    bind i = 0.0
+    while i < 16.0 {
+        bind lv = clampf(list_get(v, 6.0 + i), 0.0, 1.0)
+        bind bx = x + 2.0 + i * sw
+        bind on = i == cur
+        bind hh = lv * 44.0
+        if lv > 0.0 {
+            g_rect_a(bx + 1.0, y + 48.0 - hh, sw - 3.0, hh, col, sel(on, 0.95, 0.45))
+        } else {
+            g_rect_a(bx + 1.0, y + 46.0, sw - 3.0, 2.0, col, 0.3)
+        }
+        if i % 4.0 < 0.5 { g_rect_a(bx, y + 1.0, 1.0, 50.0, col, 0.18) }
+        if on { px_outline(bx, y + 2.0, sw - 1.0, 48.0, 16777215.0, 0.8) }
+        bind i = i + 1.0
+    }
+    # gate opening, cutoff, LFO, input
+    bind mx = x + w - mw
+    bind vals = [gate, clampf(list_get(v, 0), 0.0, 1.0), clampf(list_get(v, 2), 0.0, 1.0), clampf(list_get(v, 3), 0.0, 1.0)]
+    bind k = 0.0
+    while k < 4.0 {
+        bind kx = mx + k * mp
+        px_outline(kx, y, 14.0, 40.0, col, 0.5)
+        bind kh = list_get(vals, k) * 38.0
+        g_rect_a(kx + 1.0, y + 39.0 - kh, 12.0, kh, col, 0.8)
+        g_text_c(kx + 7.0, y + 43.0, 8.0, C_TEXT_DIM, list_get(labs, k))
+        bind k = k + 1.0
+    }
+    if u_hot(x, y, w, 52.0) { u_tip("The gate's 16 steps (taller = accent), the step playing now, and live: gate opening, filter cutoff, LFO and input level") }
+    return 0.0
+}
+
+# the displays: how wide each wants to be (0 = as wide as its section), and drawing one
+fn fxp_plot_w(tk) {
+    if tk == "~eq" { return 640.0 }
+    if tk == "~chord" { return 216.0 }
+    if tk == "~shape" || tk == "~grid16" || tk == "~loud" { return 300.0 }
+    return 0.0
+}
+fn fxp_plot(t, f, tk, x, y, w, col) {
+    if tk == "~steps" { return fxp_steps(t, f, x, y, w, col) }
+    if tk == "~chord" { return fxp_chord(t, f, x, y, w, col) }
+    if tk == "~eq" { return fxp_eqcurve(t, f, x, y, w, col) }
+    if tk == "~shape" { return fxp_shape(t, f, x, y, w, col) }
+    if tk == "~grid16" { return fxp_grid16(t, f, x, y, w, col) }
+    if tk == "~loud" { return fxp_loud(t, f, x, y, w, col) }
+    return fxp_bands(t, f, x, y, w, col, true)
+}
+
+# the Colour Bass's chord: the twelve pitch classes, the ones it is tuned to lit
+fn fxp_chord(t, f, x, y, w, col) {
+    bind v = daw_fx_view(t, f)
+    if len(v) < 12.0 { return 0.0 }
+    bind names = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
+    bind cw = floor(w / 12.0)
+    bind i = 0.0
+    while i < 12.0 {
+        bind on = list_get(v, i) > 0.5
+        bind cx = x + i * cw
+        px_outline(cx, y, cw - 2.0, 28.0, col, sel(on, 0.9, 0.3))
+        if on { g_rect_a(cx + 1.0, y + 1.0, cw - 4.0, 26.0, col, 0.55) }
+        g_text_c(cx + (cw - 2.0) * 0.5, y + 9.0, 9.0, sel(on, 16777215.0, C_TEXT_DIM), list_get(names, i))
+        bind i = i + 1.0
+    }
+    bind ch = daw_fx_info(t, f, "chord")
+    g_text_fit(x, y + 36.0, w, 10.0, sel(ch == "", C_TEXT_DIM, C_TEXT), sel(ch == "", "no chord yet: it follows the notes while the song plays", "tuned to " + ch))
+    if u_hot(x, y, w, 52.0) { u_tip("The chord the resonators are tuned to now, read from the notes while the song plays") }
+    return 0.0
+}
+
+# the Param EQ's curve, 20 Hz - 20 kHz, +-24 dB, with 100 Hz / 1 kHz / 10 kHz marks
+fn fxp_eqcurve(t, f, x, y, w, col) {
+    bind v = daw_fx_view(t, f)
+    if len(v) < 64.0 { return 0.0 }
+    ds_area(x, y, w, 52.0, v, col, 45.0, 6.0, "The EQ curve from 20 Hz to 20 kHz: the middle line is 0 dB, top and bottom +-24 dB (mid / side bands drawn on the same curve)")
+    g_rect_a(x + 1.0, y + 26.0, w - 2.0, 1.0, col, 0.35)
+    bind mk = [100.0, 1000.0, 10000.0]
+    bind lb = ["100", "1k", "10k"]
+    bind i = 0.0
+    while i < 3.0 {
+        bind mx = x + w * log10(list_get(mk, i) / 20.0) / 3.0
+        g_rect_a(mx, y + 1.0, 1.0, 50.0, col, 0.25)
+        g_text(mx + 3.0, y + 2.0, 8.0, C_TEXT_DIM, list_get(lb, i))
+        bind i = i + 1.0
+    }
+    return 0.0
+}
+
+# the Volume Shaper's curve (one cycle, after depth) with the playhead; drag on it to draw (it switches to the drawn curve)
+fn fxp_shape(t, f, x, y, w, col) {
+    bind v = daw_fx_view(t, f)
+    if len(v) < 65.0 { return 0.0 }
+    bind pts = []
+    bind i = 0.0
+    while i < 64.0 {
+        bind pts = list_push(pts, list_get(v, i))
+        bind i = i + 1.0
+    }
+    ds_area(x, y, w, 52.0, pts, col, 45.0, 6.0, "One cycle of the volume. Drag on it to draw your own curve (it switches to drawn)")
+    g_rect(x + 1.0 + list_get(v, 64) * (w - 4.0), y + 1.0, 2.0, 50.0, 16777215.0)
+    if u_hot(x, y, w, 52.0) && u_down() {
+        bind ps = daw_fx_params(t, f)
+        bind shi = fxp_find(ps, "shape")
+        bind di = fxp_find(ps, "depth")
+        if st_get("fxp_drag", "") != "draw" {
+            daw_undo_push()
+            st_set("fxp_drag", "draw")
+        }
+        if shi >= 0.0 && list_get(ps, shi * 2.0 + 1.0) < 11.0 / 12.0 {
+            daw_fx_command(t, f, "from_shape", [], "")
+            daw_fx_set(t, f, shi, 11.5 / 12.0)
+        }
+        bind dep = max(0.05, sel(di >= 0.0, list_get(ps, di * 2.0 + 1.0), 1.0))
+        bind k = clampf(floor((u_mx() - x) / w * 32.0), 0.0, 31.0)
+        bind yv = clampf(1.0 - (u_my() - y) / 52.0, 0.0, 1.0)
+        daw_fx_command(t, f, "point", [k, clampf(1.0 - (1.0 - yv) / dep, 0.0, 1.0)], "")
+    }
+    return 0.0
+}
+
+# the Stutter's next 16 grid steps: lit = it stutters there; outlined = one is playing now
+fn fxp_grid16(t, f, x, y, w, col) {
+    bind v = daw_fx_view(t, f)
+    if len(v) < 17.0 { return 0.0 }
+    bind sw = floor(w / 16.0)
+    bind i = 0.0
+    while i < 16.0 {
+        bind on = list_get(v, i) > 0.5
+        bind bx = x + i * sw
+        px_outline(bx, y + 4.0, sw - 2.0, 30.0, col, sel(on, 0.9, 0.3))
+        if on { g_rect_a(bx + 1.0, y + 5.0, sw - 4.0, 28.0, col, 0.55) }
+        if i < 0.5 && list_get(v, 16) > 0.5 { px_outline(bx - 1.0, y + 3.0, sw, 32.0, 16777215.0, 0.9) }
+        bind i = i + 1.0
+    }
+    g_text_fit(x, y + 39.0, w, 10.0, C_TEXT_DIM, "the next 16 steps from the playhead: lit = a stutter")
+    if u_hot(x, y, w, 52.0) { u_tip("Which of the next 16 grid steps stutter (by pattern and chance, the same on every play); the first is the step playing now") }
+    return 0.0
+}
+
+# the Limiter's meter: gain reduction, loudness (momentary / short-term / integrated LUFS) and the output's true peak
+fn fxp_lu(x) { return sel(x < 0.01, "-", fmt1(x * 60.0 - 60.0)) }
+fn fxp_loud(t, f, x, y, w, col) {
+    bind v = daw_fx_view(t, f)
+    if len(v) < 5.0 { return 0.0 }
+    px_outline(x, y, w, 10.0, col, 0.5)
+    g_rect_a(x + 1.0, y + 1.0, max(0.0, (w - 2.0) * list_get(v, 0)), 8.0, ds_col("asm"), 0.85)
+    g_text(x, y + 14.0, 10.0, C_TEXT, "reduction " + fmt1(list_get(v, 0) * 24.0) + " db     peak out " + fxp_lu(list_get(v, 4)) + " dbtp")
+    g_text_fit(x, y + 28.0, w - 52.0, 10.0, C_TEXT, "lufs  M " + fxp_lu(list_get(v, 1)) + "   S " + fxp_lu(list_get(v, 2)) + "   I " + fxp_lu(list_get(v, 3)))
+    if fxp_btn(x + w - ds_word_w(12.0, "reset"), y + 38.0, "reset", col, "Start the integrated loudness and the peak hold again") { daw_fx_command(t, f, "reset", [], "") }
+    if u_hot(x, y, w - 60.0, 52.0) { u_tip("Gain reduction now, the output's true peak, and the loudness after the limiter: momentary (400 ms), short-term (3 s), integrated since the reset") }
+    return 0.0
+}
+
+# the size of one section: [width, height, knob column width]. The columns are as wide as the longest knob label needs, the
+# section as wide as its knobs, its widest choice and its title tab
+fn fxp_sec_size(t, f, fx, ps, sec) {
+    bind fields = str_split(sec, "|")
+    bind cols = max(1.0, to_number(list_get(fields, 2)))
+    bind toks = str_split(list_get(fields, 3), ",")
+    bind nsel = 0.0
+    bind nplot = 0.0
+    bind nknob = 0.0
+    bind selw = 0.0
+    bind labw = 0.0
+    bind k = 0.0
+    while k < len(toks) {
+        bind tk = list_get(toks, k)
+        if str_starts_with(tk, "@") {
+            bind nsel = nsel + 1.0
+            bind selw = max(selw, fxp_choice(t, f, fx, ps, tk, 0.0, 0.0, 0.0, false))
+        } else if str_starts_with(tk, "^") {
+            bind nsel = nsel + 1.0
+            bind selw = max(selw, 190.0)
+        } else if str_starts_with(tk, "~") {
+            bind nplot = nplot + 1.0
+            bind selw = max(selw, fxp_plot_w(tk))
+        }
+        else {
+            bind nknob = nknob + 1.0
+            bind labw = max(labw, ds_word_w(9.0, fxp_label(tk)))
+        }
+        bind k = k + 1.0
+    }
+    bind colw = max(64.0, labw + 8.0)
+    bind rows = ceil(nknob / cols)
+    bind w = max(max(min(cols, max(1.0, nknob)) * colw, selw) + 24.0, ds_word_w(14.0, list_get(fields, 0)) + 48.0)
+    # 16 above the first row; a knob row is 62 tall but its label ends 46 down, a choice row 26 with 18 drawn
+    bind h = 16.0 + nsel * 26.0 + nplot * 62.0 + rows * 62.0 - sel(rows > 0.5, 16.0, 8.0) + 14.0
+    return [w, h, colw]
+}
+
+# draw one section in a frame of w x h
+fn fxp_sec_draw(t, f, fx, ps, sec, sx, sy, w, h) {
+    bind fields = str_split(sec, "|")
+    bind col = ds_col(list_get(fields, 1))
+    bind cols = max(1.0, to_number(list_get(fields, 2)))
+    bind toks = str_split(list_get(fields, 3), ",")
+    bind colw = list_get(fxp_sec_size(t, f, fx, ps, sec), 2)
+    ds_frame(sx, sy, w, h, col, list_get(fields, 0))
+    bind py = sy + 16.0
+    bind k = 0.0
+    while k < len(toks) {
+        bind tk = list_get(toks, k)
+        if str_starts_with(tk, "@") {
+            fxp_choice(t, f, fx, ps, tk, sx + 12.0, py, col, true)
+            bind py = py + 26.0
+        } else if str_starts_with(tk, "^") {
+            fxp_file_row(t, f, sx + 12.0, py, w - 24.0, col)
+            bind py = py + 26.0
+        } else if str_starts_with(tk, "~") {
+            fxp_plot(t, f, tk, sx + 12.0, py, w - 24.0, col)
+            bind py = py + 62.0
+        }
+        bind k = k + 1.0
+    }
+    bind kj = 0.0
+    bind k = 0.0
+    while k < len(toks) {
+        bind tk = list_get(toks, k)
+        if !str_starts_with(tk, "@") && !str_starts_with(tk, "~") && !str_starts_with(tk, "^") {
+            bind pi = fxp_find(ps, tk)
+            if pi >= 0.0 {
+                bind v = list_get(ps, pi * 2.0 + 1.0)
+                bind kx = sx + 12.0 + (kj % cols) * colw + colw * 0.5
+                bind ky = py + floor(kj / cols) * 62.0 + 16.0
+                bind nv = ds_knob("fxk" + num_str(pi), kx, ky, 14.0, fxp_label(tk), v, col, fxp_read(fx, tk, pi, v), fxp_tip(fx, tk))
+                if u_has(nv) { fxp_set(t, f, pi, "k" + num_str(pi), nv) }
+            }
+            bind kj = kj + 1.0
+        }
+        bind k = k + 1.0
+    }
+}
+
+# lay the sections out (and draw them when `draw`): returns [width, height]. They flow left to right and wrap at maxw; the
+# frames in a row are drawn to the height of the row's tallest so their bottoms line up
 fn fxp_flow(t, f, fx, ps, maxw, ox, oy, draw) {
     bind secs = fxp_spec(fx)
+    bind place = []
+    bind rowhs = []
     bind cx = 0.0
     bind cy = 0.0
     bind rowh = 0.0
     bind maxx = 0.0
     bind s = 0.0
     while s < len(secs) {
-        bind fields = str_split(list_get(secs, s), "|")
-        bind title = list_get(fields, 0)
-        bind col = ds_col(list_get(fields, 1))
-        bind cols = to_number(list_get(fields, 2))
-        bind toks = str_split(list_get(fields, 3), ",")
-        bind nsel = 0.0
-        bind nplot = 0.0
-        bind nknob = 0.0
-        bind selw = 0.0
-        bind k = 0.0
-        while k < len(toks) {
-            bind tk = list_get(toks, k)
-            if str_starts_with(tk, "@") {
-                bind nsel = nsel + 1.0
-                bind selw = max(selw, fxp_choice(t, f, fx, ps, tk, 0.0, 0.0, col, false))
-            } else if str_starts_with(tk, "^") {
-                bind nsel = nsel + 1.0
-                bind selw = max(selw, 190.0)
-            } else if str_starts_with(tk, "~") { bind nplot = nplot + 1.0 }
-            else { bind nknob = nknob + 1.0 }
-            bind k = k + 1.0
-        }
-        bind rows = ceil(nknob / max(1.0, cols))
-        bind w = max(cols * 64.0, selw) + 24.0
-        bind h = 24.0 + nsel * 26.0 + nplot * 62.0 + rows * 62.0 + 10.0
+        bind sec = list_get(secs, s)
+        bind fields = str_split(sec, "|")
+        bind sz = fxp_sec_size(t, f, fx, ps, sec)
+        bind w = list_get(sz, 0)
+        bind h = list_get(sz, 1)
         if cx > 0.5 && (cx + w > maxw || (len(fields) > 4.5 && list_get(fields, 4) == "n")) {
+            bind rowhs = list_push(rowhs, rowh)
             bind cx = 0.0
             bind cy = cy + rowh + 16.0
             bind rowh = 0.0
         }
-        if draw {
-            bind sx = ox + cx
-            bind sy = oy + cy
-            ds_frame(sx, sy, w, h, col, title)
-            bind py = sy + 16.0
-            bind kj = 0.0
-            bind k = 0.0
-            while k < len(toks) {
-                bind tk = list_get(toks, k)
-                if str_starts_with(tk, "@") {
-                    fxp_choice(t, f, fx, ps, tk, sx + 12.0, py, col, true)
-                    bind py = py + 26.0
-                } else if str_starts_with(tk, "^") {
-                    fxp_file_row(t, f, sx + 12.0, py, w - 24.0, col)
-                    bind py = py + 26.0
-                } else if str_starts_with(tk, "~") {
-                    fxp_bands(t, f, sx + 12.0, py, w - 24.0, col, true)
-                    bind py = py + 62.0
-                }
-                bind k = k + 1.0
-            }
-            bind k = 0.0
-            while k < len(toks) {
-                bind tk = list_get(toks, k)
-                if !str_starts_with(tk, "@") && !str_starts_with(tk, "~") && !str_starts_with(tk, "^") {
-                    bind pi = fxp_find(ps, tk)
-                    if pi >= 0.0 {
-                        bind v = list_get(ps, pi * 2.0 + 1.0)
-                        bind kx = sx + 12.0 + (kj % cols) * 64.0 + 32.0
-                        bind ky = py + floor(kj / cols) * 62.0 + 16.0
-                        bind nv = ds_knob("fxk" + num_str(pi), kx, ky, 14.0, fxp_label(tk), v, col, fxp_read(fx, tk, pi, v), fxp_tip(fx, tk))
-                        if u_has(nv) { fxp_set(t, f, pi, "k" + num_str(pi), nv) }
-                    }
-                    bind kj = kj + 1.0
-                }
-                bind k = k + 1.0
-            }
-        }
+        bind place = list_push(place, [cx, cy, w, len(rowhs)])
         bind cx = cx + w + 14.0
         bind rowh = max(rowh, h)
         bind maxx = max(maxx, cx - 14.0)
         bind s = s + 1.0
+    }
+    bind rowhs = list_push(rowhs, rowh)
+    if draw {
+        bind s = 0.0
+        while s < len(secs) {
+            bind pl = list_get(place, s)
+            fxp_sec_draw(t, f, fx, ps, list_get(secs, s), ox + list_get(pl, 0), oy + list_get(pl, 1), list_get(pl, 2), list_get(rowhs, list_get(pl, 3)))
+            bind s = s + 1.0
+        }
     }
     return [maxx, cy + rowh]
 }
@@ -401,7 +945,18 @@ fn modal_fxview() {
     bind H = get_height()
     bind maxw = min(W - 60.0, 1270.0)
     bind size = fxp_flow(t, f, fx, ps, maxw - 40.0, 0.0, 0.0, false)
-    bind pw = max(520.0, list_get(size, 0) + 40.0)
+    # the header: name (and the preset stepper) on the left, wet / rand / init / on / close in the right 357 px
+    bind pres = daw_fx_presets(fx)
+    bind namew = ds_word_w(18.0, fx)
+    bind hdrw = 70.0 + max(namew, g_text_w(10.0, "on " + owner) + 2.0) + 357.0
+    bind pwid = 225.0
+    if len(pres) > 0.5 {
+        bind pw0 = max(700.0, max(list_get(size, 0) + 40.0, hdrw + 96.0 + pwid))
+        # too wide for the screen: a narrower preset box
+        if pw0 > W - 20.0 { bind pwid = max(110.0, pwid - (pw0 - (W - 20.0))) }
+        bind hdrw = max(hdrw, 70.0 + namew + 96.0 + pwid + 357.0)
+    }
+    bind pw = min(max(W - 20.0, 700.0), max(700.0, max(list_get(size, 0) + 40.0, hdrw)))
     bind ph = min(H - 24.0, list_get(size, 1) + 104.0 + sel(fx == "Vocoder", 40.0, 0.0))
     bind px = floor((W - pw) * 0.5)
     bind py = max(8.0, floor((H - ph) * 0.5))
@@ -428,6 +983,16 @@ fn modal_fxview() {
         daw_undo_push()
         daw_fx_bypass(t, f, sel(rb > 0.5, 0.0, 1.0))
     }
+    # dry / wet of the whole effect, for any effect
+    bind wv0 = daw_fx_wet(t, f)
+    bind wn = ds_knob("fxwet", hx - 292.0, py + 25.0, 11.0, "wet", wv0, ds_col("call"), fxp_pct(wv0), "Dry/wet of the whole effect: 0% is only the input, 100% only the effect")
+    if u_has(wn) {
+        if st_get("fxp_drag", "") != "wet" {
+            daw_undo_push()
+            st_set("fxp_drag", "wet")
+        }
+        daw_fx_set_wet(t, f, wn)
+    }
     # init and randomize
     if fxp_btn(hx - 150.0, py + 20.0, "init", ds_col("bind"), "Every knob back to its default") {
         daw_undo_push()
@@ -438,7 +1003,6 @@ fn modal_fxview() {
         daw_fx_random(t, f, floor(st_get("now", 0.0) * 1000.0))
     }
     # presets
-    bind pres = daw_fx_presets(fx)
     if len(pres) > 0.5 {
         bind pk = "fxp_pre:" + fx
         bind pi = st_get(pk, 0.0)
@@ -455,9 +1019,10 @@ fn modal_fxview() {
             }
         }
         bind pn = list_get(pres, pi % len(pres))
-        bind pwid = 15.0 * 15.0
         px_outline(bx + 26.0, py + 14.0, pwid, 22.0, bc, 0.5)
-        ds_word(bx + 29.0, py + 18.0, 14.0, pn, bc, true)
+        # the name's tiles shrink to fit the box
+        bind ts = min(14.0, floor((pwid - 6.0) / max(1.0, str_len(pn)) - 1.0))
+        ds_word(bx + 29.0, py + 14.0 + floor((22.0 - ts) * 0.5), ts, pn, bc, true)
         ds_tile(bx + 30.0 + pwid, py + 14.0, 22.0, ">", bc, false)
         if u_hot(bx + 30.0 + pwid, py + 14.0, 22.0, 22.0) {
             u_tip("Next preset")
@@ -485,7 +1050,7 @@ fn modal_fxview() {
     fxp_flow(t, f, fx, ps2, maxw - 40.0, px + 20.0, py + 70.0, true)
     if fx == "Vocoder" { vc_mod_row(t, px + 22.0, py + ph - 62.0, pw - 44.0) }
     # footer hint
-    g_text(px + 22.0, py + ph - 20.0, 10.0, C_TEXT_DIM, "Drag a knob (Shift = fine, wheel works too). Right-click a knob to automate it, program a shape, reset it or type a value.")
+    g_text_fit(px + 22.0, py + ph - 20.0, pw - 44.0, 10.0, C_TEXT_DIM, "Drag a knob (Shift = fine, wheel works too). Right-click a knob to automate it, program a shape, reset it or type a value.")
 }
 
 fn fx_param_text(name, i, v) { return fxp_read(name, "", i, v) }
@@ -493,7 +1058,7 @@ fn fx_param_text(name, i, v) { return fxp_read(name, "", i, v) }
 # the Vocoder's modulator: the tracks whose sound talks through this track's carrier (routes of kind 3), and a picker to add one
 fn vc_mod_row(t, x, y, w) {
     ds_word(x, y + 4.0, 10.0, "MODULATOR", ds_col("mod"), false)
-    bind cx = x + 120.0
+    bind cx = x + ds_word_w(10.0, "MODULATOR") + 12.0
     bind rc = daw_route_count()
     bind i = 0.0
     bind any = false
@@ -519,7 +1084,9 @@ fn vc_mod_row(t, x, y, w) {
         }
         bind i = i + 1.0
     }
-    if !any { g_text(cx, y + 5.0, 11.0, C_TEXT_DIM, "none: the built-in talker (source) speaks through this track") bind cx = cx + 400.0 }
+    # the picker sits at the right end; the note fits in the room left of it
+    bind comx = max(cx, x + w - 190.0)
+    if !any { g_text_fit(cx, y + 5.0, comx - 10.0 - cx, 11.0, C_TEXT_DIM, "none: the built-in talker (source) speaks through this track") }
     # add a track as the modulator
     bind names = []
     bind k = 0.0
@@ -527,11 +1094,24 @@ fn vc_mod_row(t, x, y, w) {
         bind names = list_push(names, daw_track_name(k))
         bind k = k + 1.0
     }
-    bind pick = u_combo("vc_pick", min(cx, x + w - 190.0), y, 190.0, 22.0, names, 0.0 - 1.0)
+    bind pick = u_combo("vc_pick", comx, y, 190.0, 22.0, names, 0.0 - 1.0)
     if pick >= 0.0 && pick != t {
         daw_undo_push()
         bind r = daw_route_add(3.0, pick, t)
         if r < 0.0 { st_set("status", "That would make a feedback loop") }
         else { st_set("status", daw_track_name(pick) + " now modulates " + daw_track_name(t)) }
     }
+}
+
+# a MIDI note number as a name: C3 = 48
+fn fxp_note(k) {
+    bind names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+    bind r = round(k)
+    return list_get(names, r % 12.0) + num_str(floor(r / 12.0) - 1.0)
+}
+
+# the frequency shifter's knob as Hz: centre 0, a square curve out to +- 2 kHz
+fn fxp_shift(v) {
+    bind x = (v - 0.5) * 2.0
+    return sel(x >= 0.0, "+", "-") + fxp_hz(abs(x) * abs(x) * 2000.0)
 }

@@ -1,0 +1,7 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# reese through a jet flanger for the long metallic sweeps
+name = "flanged reese"
+type = growl
+table=0.000 detn=0.650 uni=0.333 cut=0.400 res=0.250 drv=0.400 sub=0.600
+fx Flanger rate=0.120 feedback=0.880 mix=0.500
+fx OTT depth=0.450

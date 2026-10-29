@@ -1,0 +1,6 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# an octave-and-a-half chirp into a short pluck
+name = "pew pluck"
+type = growl
+table=0.000 uni=0.333 penv=0.688 pdec=0.150 cut=0.550 res=0.300 env_d=0.350 env_s=0.000
+amp_d=0.400 amp_s=0.000 amp_r=0.150 dely=0.200 sub=0.200 m_envc=0.875

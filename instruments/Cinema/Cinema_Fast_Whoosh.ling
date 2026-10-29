@@ -1,0 +1,11 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# a quick swish of air passing from left to right
+name = "Fast Whoosh"
+type = cinema
+engine=0.3000
+length=0.2860
+sync=0.0000
+curve=0.4000
+bright=0.7000
+noise=0.9500
+doppler=0.8000

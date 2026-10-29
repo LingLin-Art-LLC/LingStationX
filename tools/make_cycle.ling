@@ -1,0 +1,36 @@
+# Build a song cycle headless: one project per song, all sharing one story, one singer and one motif.
+#   ling run --interp tools/make_cycle.ling --desc "a winter journey, folk, female vocal, in D minor" --out cycles/winter
+#        [--lyrics lyrics.txt] [--songs 4] [--shape "winter journey"] [--expr 0.8] [--length 1.0] [--seed 1]
+# Lyrics for several songs go in one file, "---" between songs or a "# Title" line over each.
+bind desc = cli_arg("desc", "a song cycle, folk with piano and a female vocal")
+bind out = cli_arg("out", "cycles/cycle")
+bind lyrics_path = cli_arg("lyrics", "")
+bind songs = to_number(cli_arg("songs", "0"))
+bind shape = cli_arg("shape", "")
+bind expr = to_number(cli_arg("expr", "0.8"))
+bind length = to_number(cli_arg("length", "1.0"))
+bind seed = to_number(cli_arg("seed", "1"))
+
+bind start = do {
+    bind lyrics = ""
+    if lyrics_path != "" { bind lyrics = read_file(lyrics_path) }
+    bind c = daw_cycle_plan(desc, lyrics, songs, shape, length, seed)
+    println(list_get(c, 0))
+    bind list = list_get(c, 2)
+    bind i = 0
+    while i < len(list) {
+        bind s = list_get(list, i)
+        bind title = list_get(s, 0)
+        daw_new()
+        bind r = daw_song_build(list_get(s, 1), desc, list_get(s, 2), "", seed + i, "", 0, "", list_get(s, 3), list_get(s, 4), "", expr)
+        bind name = str_replace(str_replace(title, ".", ""), "/", "-")
+        bind dir = fs_join(out, name)
+        fs_mkdir(out)
+        fs_mkdir(dir)
+        fs_mkdir(fs_join(dir, "audio"))
+        daw_set_project_name(title)
+        daw_project_save(fs_join(dir, name + ".json"))
+        println(title, ": ", list_get(r, 4))
+        bind i = i + 1
+    }
+}

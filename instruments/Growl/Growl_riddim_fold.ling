@@ -1,0 +1,11 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# square bass with a wavefolder pumped by a half-beat lane, offset drive for grit, sub held clean
+name = "riddim fold"
+type = growl
+table=0.000 pos=1.000 fold=0.300 asym=0.300 cut=0.550 res=0.200 drv=0.450 shaper=1.000
+sub=0.700 l1_len=0.000 l1_int=0.500 l1_loop=1.000 l1_trig=1.000 l1_p0=1.000 l1_p1=0.938
+l1_p2=0.875 l1_p3=0.812 l1_p4=0.750 l1_p5=0.688 l1_p6=0.625 l1_p7=0.562 l1_p8=0.500 l1_p9=0.438
+l1_p10=0.375 l1_p11=0.312 l1_p12=0.250 l1_p13=0.188 l1_p14=0.125 l1_p15=0.062 m_l1o=0.875
+m_l1c=0.750
+fx Split_Drive drive=0.550 mode=0.333
+fx OTT depth=0.600 out=0.460

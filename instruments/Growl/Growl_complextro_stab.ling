@@ -1,0 +1,9 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# tight, distorted saw stab: short amp, a filter snap and a pitch blip, punched by the transient shaper
+name = "complextro stab"
+type = growl
+table=0.000 uni=0.333 detn=0.300 stack=0.500 cut=0.450 res=0.350 env_a=0.000 env_d=0.300
+env_s=0.000 amp_d=0.350 amp_s=0.100 amp_r=0.150 penv=0.521 pdec=0.120 drv=0.550 shaper=1.000
+sub=0.400 m_envc=1.000
+fx OTT depth=0.700
+fx Transient attack=0.800 sustain=0.350 out=0.300

@@ -1,0 +1,11 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# a burst of rapid laser shots
+name = "Blaster Burst"
+type = cinema
+engine=0.7000
+length=0.4290
+sync=0.0000
+amount=0.6000
+grit=0.5000
+space=0.3000
+motion=0.7500

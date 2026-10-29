@@ -1,0 +1,11 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# detuned five-voice reese, slow filter movement, a hint of frequency shift and comb: neurofunk
+name = "neuro reese"
+type = growl
+table=0.000 uni=0.333 detn=0.700 cut=0.350 res=0.350 drv=0.500 fshift=0.519 comb=0.200
+c_fb=0.850 sub=0.600 glid=0.300 l1_len=0.600 l1_int=1.000 l1_loop=1.000 l1_trig=0.000
+l1_p0=0.000 l1_p1=0.038 l1_p2=0.146 l1_p3=0.309 l1_p4=0.500 l1_p5=0.691 l1_p6=0.854 l1_p7=0.962
+l1_p8=1.000 l1_p9=0.962 l1_p10=0.854 l1_p11=0.691 l1_p12=0.500 l1_p13=0.309 l1_p14=0.146
+l1_p15=0.038 m_l1c=0.750 m_l1k=0.625
+fx Split_Drive drive=0.450
+fx Flanger rate=0.120 feedback=0.700 mix=0.300

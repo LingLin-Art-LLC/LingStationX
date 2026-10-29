@@ -1,0 +1,11 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# growl table into a heavy folder swept by the mod envelope on every hit
+name = "fold growl"
+type = growl
+table=0.333 pos=0.500 fold=0.250 cut=0.600 res=0.350 drv=0.400 env_d=0.400 env_s=0.200
+sub=0.600 l1_len=0.200 l1_int=1.000 l1_loop=1.000 l1_trig=1.000 l1_p0=0.000 l1_p1=0.125
+l1_p2=0.250 l1_p3=0.375 l1_p4=0.500 l1_p5=0.625 l1_p6=0.750 l1_p7=0.875 l1_p8=1.000 l1_p9=0.875
+l1_p10=0.750 l1_p11=0.625 l1_p12=0.500 l1_p13=0.375 l1_p14=0.250 l1_p15=0.125 m_envo=0.875
+m_l1w=0.875
+fx Split_Drive drive=0.450 mode=0.000
+fx OTT depth=0.550

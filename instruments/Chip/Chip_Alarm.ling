@@ -1,0 +1,10 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# two alternating tones, looping - danger
+name = "Alarm"
+type = chip
+duty=0.3300
+amp_s=1.0000
+poly=0.0000
+m_rate=1.0000
+a_len=0.1250
+a_s1=0.5625

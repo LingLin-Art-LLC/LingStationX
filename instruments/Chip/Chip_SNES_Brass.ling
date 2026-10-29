@@ -1,0 +1,14 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# a brass section sample, looped - heroic fanfares
+name = "SNES Brass"
+type = chip
+chip=0.7500
+wave=1.0000
+amp_a=0.1500
+amp_s=0.8500
+amp_r=0.3000
+vib=0.1500
+vib_delay=0.3500
+echo=0.2000
+sample=0.2857
+sloop=1.0000

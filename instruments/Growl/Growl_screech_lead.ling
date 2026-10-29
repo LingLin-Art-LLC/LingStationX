@@ -1,0 +1,10 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# synced, shifted, band-passed lead for drops: cuts through anything
+name = "screech lead"
+type = growl
+table=0.000 sync=0.450 s_mod=0.500 ftype=0.250 cut=0.750 res=0.400 fshift=0.543 drv=0.500
+shaper=1.000 sub=0.200 l3_len=0.400 l3_int=1.000 l3_loop=1.000 l3_trig=1.000 l3_p0=0.000
+l3_p1=0.125 l3_p2=0.250 l3_p3=0.375 l3_p4=0.500 l3_p5=0.625 l3_p6=0.750 l3_p7=0.875 l3_p8=1.000
+l3_p9=0.875 l3_p10=0.750 l3_p11=0.625 l3_p12=0.500 l3_p13=0.375 l3_p14=0.250 l3_p15=0.125
+m_whls=0.875
+fx OTT depth=0.600

@@ -1,0 +1,12 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# an 'aah' choir sample, looped, with echo
+name = "SNES Choir"
+type = chip
+chip=0.7500
+wave=1.0000
+amp_a=0.4000
+amp_s=0.9000
+amp_r=0.6000
+echo=0.4000
+sample=0.4286
+sloop=1.0000

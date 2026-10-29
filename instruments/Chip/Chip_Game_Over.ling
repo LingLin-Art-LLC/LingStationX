@@ -1,0 +1,13 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# a slow descending minor arpeggio with a falling pitch - the end
+name = "Game Over"
+type = chip
+duty=0.6600
+amp_d=0.9000
+amp_s=0.0000
+amp_r=0.3000
+arp=0.4000
+arp_shape=0.1250
+arp_speed=1.0000
+sweep=0.4000
+poly=0.0000

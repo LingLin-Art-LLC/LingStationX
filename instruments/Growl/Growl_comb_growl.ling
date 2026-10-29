@@ -1,0 +1,11 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# growl wavetable through a note-tuned comb, the comb swept a full octave by lane 1 while the cutoff follows
+name = "comb growl"
+type = growl
+table=0.333 pos=0.350 detn=0.150 sub=0.550 ftype=0.000 cut=0.620 res=0.300 drv=0.450
+shaper=0.000 comb=0.550 c_fb=0.900 c_damp=0.200 fold=0.150 l1_len=0.400 l1_int=1.000
+l1_loop=1.000 l1_trig=0.000 l1_p0=0.000 l1_p1=0.125 l1_p2=0.250 l1_p3=0.375 l1_p4=0.500
+l1_p5=0.625 l1_p6=0.750 l1_p7=0.875 l1_p8=1.000 l1_p9=0.875 l1_p10=0.750 l1_p11=0.625
+l1_p12=0.500 l1_p13=0.375 l1_p14=0.250 l1_p15=0.125 m_l1k=0.875 m_l1c=0.750 m_l1w=0.750
+fx Split_Drive drive=0.400 mode=0.000 tone=0.700
+fx OTT depth=0.550

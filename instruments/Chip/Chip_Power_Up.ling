@@ -1,0 +1,14 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# an arpeggio climbing octaves while the pitch sweeps up - collect a mushroom
+name = "Power Up"
+type = chip
+duty=0.3300
+amp_d=0.6000
+amp_s=0.0000
+amp_r=0.1000
+arp=0.2000
+arp_shape=0.3750
+arp_oct=1.0000
+sweep=0.7200
+sweep_time=0.4500
+poly=0.0000

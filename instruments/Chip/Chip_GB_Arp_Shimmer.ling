@@ -1,0 +1,12 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# a fast major arpeggio over two octaves with echo - sparkle
+name = "GB Arp Shimmer"
+type = chip
+chip=0.5000
+duty=0.3300
+amp_s=0.7000
+arp=0.2000
+arp_speed=0.0000
+arp_oct=0.5000
+echo=0.3500
+echo_time=0.3000

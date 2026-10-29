@@ -1,0 +1,10 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# a bright, fast-fluttering saw rise for hard drops, three octaves in the length
+name = "Hyper Riser"
+type = cinema
+amount=0.7500
+bright=0.9000
+noise=0.3500
+grit=0.3000
+motion=1.0000
+detune=0.7000

@@ -5,6 +5,12 @@
 # it: instruments for the genre, a phrase per section for every part, drum fills, a Ling Voice singing the lyrics, filter / pump
 # automation and articulation, section tags; then Mix AI levels and masters it, and the vocal can be sung by an RVC voice (Voice Skin).
 # Engine: daw_song_* (ling-daw/src/songgen.rs, api/song_api.rs). State keys: as_*.
+# Beyond tempo / key / chords (ling-daw songanalysis.rs, transcribe.rs, api/songan_api.rs, daw_song_an_*): the guide MIDI and the
+# reference give a labelled structure, an energy curve (the sparklines), an emotional story (used when STORY is empty, or copied in with
+# "Use the MIDI's story"), a hook (THEME FROM SELECTION with nothing selected plays it), and the reference its loudness / brightness /
+# width for the mix and a bass / lead guess. An ACAPELLA (a sung vocal) is transcribed: its melody, fitted chords, tempo, key and layout
+# guide the song ("acapella:<path>" as the guide when there is no guide MIDI), and the vocal itself is placed on an audio track, aligned;
+# VOCAL CHOPS cut it and it steps aside where the chops' builds / drops play.
 
 fn as_lengths() { return [0.5, 1.0, 1.5, 1.0, 1.0, 1.0] }
 # the length rule for the engine: SHORT / NORMAL / LONG scale the form (and the lyrics still get room); FIT LYRICS sizes every sung
@@ -40,6 +46,34 @@ fn as_desc() {
 }
 fn as_lyrics() { return str_replace(st_get("as_lyrics", ""), " / ", "\n") }
 
+# the lyric writer's request: the song, its sung sections in order with their length (from the plan's structure when there is one), the
+# shape of good sung lines; Japanese is asked for in kana (the DAW sings kana, not kanji)
+fn as_lyric_prompt() {
+    bind st = as_pfield("structure")
+    if st == "" { bind st = "intro 4, verse 16, chorus 8, verse 16, chorus 8, bridge 8, chorus 8, outro 4" }
+    bind parts = str_split(st, ",")
+    bind plan = ""
+    bind i = 0.0
+    while i < len(parts) {
+        bind f = str_split(str_trim(list_get(parts, i)), " ")
+        bind tag = list_get(f, 0)
+        bind bars = to_number(list_get(f, 1))
+        if tag != "intro" && tag != "outro" && tag != "build" && tag != "break" && tag != "drop" {
+            bind plan = plan + sel(plan == "", "", ", ") + tag + " (" + num_str(max(2.0, floor(bars / 2.0))) + " lines)"
+        }
+        bind i = i + 1.0
+    }
+    bind ja = str_find(str_lower(as_desc()), "japanese") >= 0.0 || str_find(as_desc(), "日本") >= 0.0
+    return "Write original song lyrics for this song: " + as_desc() + "\nSections in order: " + plan + ".\nRules: label each section like [Verse 1], [Chorus], [Bridge]; the chorus is the same words every time; 6 to 9 syllables a line, natural to sing, concrete images, a clear rhyme at line ends; no notes, no explanations, only the lyrics." + sel(ja, " Write in Japanese using only hiragana and katakana (no kanji).", " Write in English.")
+}
+
+fn as_clean_lyrics(raw) {
+    bind t = raw
+    bind a = str_find(t, "</think>")
+    if a >= 0.0 { bind t = str_slice(t, a + 8.0, str_len(t) - a - 8.0) }
+    return str_trim(str_replace(str_replace(t, "**", ""), "<|im_end|>", ""))
+}
+
 # how closely the song follows the guide MIDI: 0 when there is none
 fn as_conf() {
     if st_get("as_guide", "") == "" { return 0.0 }
@@ -48,6 +82,7 @@ fn as_conf() {
 
 fn as_conf_words() {
     bind c = as_conf()
+    if st_get("as_guide", "") == "" && as_aca_on() { return "no MIDI: the acapella sets the tempo, key, chords and form" }
     if st_get("as_guide", "") == "" { return "pick a MIDI file to guide the song" }
     if c < 0.05 { return "the MIDI is ignored" }
     if c < 0.35 { return "borrows its tempo, key, chords and form" }
@@ -56,16 +91,594 @@ fn as_conf_words() {
     return "the MIDI's own notes everywhere, in new instruments"
 }
 
+# ── the acapella and what the sources say beyond tempo and key ───────────────
+# an acapella that was read (its melody, chords, tempo, key and layout are known)
+fn as_aca_on() { return st_get("as_aca", "") != "" && st_get("as_aca_ok", 0.0) > 0.5 }
+# the guide the engine follows: the guide MIDI, else the acapella's own ("acapella:<path>")
+fn as_guide_arg() {
+    if st_get("as_guide", "") != "" { return st_get("as_guide", "") }
+    if as_aca_on() { return "acapella:" + st_get("as_aca", "") }
+    return ""
+}
+# tempo, key and chords from the acapella (its layout comes with FIT MIDI); its parts' notes are not played
+fn as_conf_arg() {
+    if st_get("as_guide", "") != "" { return as_conf() }
+    if as_aca_on() { return 0.25 }
+    return 0.0
+}
+fn as_fit_arg() {
+    if st_get("as_guide", "") == "" && as_aca_on() { return "midi" }
+    return as_fit()
+}
+# with an acapella the lyrics are its words: nobody else sings them
+fn as_lyr_arg() {
+    if as_aca_on() { return "" }
+    return as_lyrics()
+}
+# where the story comes from when STORY is empty: "g" guide MIDI, "r" reference, "a" acapella, "" none
+fn as_story_from() {
+    if str_trim(st_get("as_story", "")) != "" { return "" }
+    if st_get("as_guide", "") != "" && st_get("as_gstory", "") != "" { return "g" }
+    if st_get("as_ref", "") != "" && st_get("as_rstory", "") != "" { return "r" }
+    if as_aca_on() && st_get("as_astory", "") != "" { return "a" }
+    return ""
+}
+fn as_src_name(p) {
+    if p == "g" { return "the MIDI's" }
+    if p == "r" { return "the reference's" }
+    if p == "a" { return "the acapella's" }
+    return ""
+}
+# the story the engine tells: the user's, else the guide MIDI's, the reference's, the acapella's
+fn as_story_arg() {
+    bind p = as_story_from()
+    if p == "" { return str_trim(st_get("as_story", "")) }
+    return st_get("as_" + p + "story", "")
+}
+# what a source says beyond tempo and key (daw_song_an_info), into as_<p>struct / story / arc / emo / curve / det / pal / lufs /
+# bright / width / hook
+fn as_src_info(src, path, p) {
+    bind r = []
+    if path != "" { bind r = daw_song_an_info(src, path) }
+    bind got = len(r) > 10.5
+    bind keys = ["struct", "story", "arc", "emo", "curve", "det", "pal", "lufs", "bright", "width", "hook"]
+    bind i = 0.0
+    while i < len(keys) {
+        bind k = "as_" + p + list_get(keys, i)
+        if got { st_set(k, list_get(r, i)) } else { st_set(k, sel(i == 4.0, [], sel(i > 6.5 && i < 9.5, 0.0, ""))) }
+        bind i = i + 1.0
+    }
+    if !got { st_set("as_" + p + "width", 0.0 - 1.0) }
+}
+# a small energy curve
+fn as_spark(x, y, w, h, vals, col) {
+    bind n = len(vals)
+    if n < 2.0 { return 0.0 }
+    g_rect(x, y, w, h, C_BG_DEEP)
+    bind i = 1.0
+    while i < n {
+        bind x0 = x + (i - 1.0) * w / (n - 1.0)
+        bind x1 = x + i * w / (n - 1.0)
+        g_line(x0, y + h - list_get(vals, i - 1.0) * h, x1, y + h - list_get(vals, i) * h, col)
+        bind i = i + 1.0
+    }
+}
+# the second info line of a source: structure, arcs, the energy sparkline; the story and the details in the tooltip
+fn as_src_line(x, y, w, p) {
+    bind stc = st_get("as_" + p + "struct", "")
+    if stc == "" { return 0.0 }
+    bind arc = st_get("as_" + p + "arc", "")
+    g_text_fit(x, y, w - 124.0, 10.0, C_TEXT_DIM, "structure: " + stc + sel(arc == "", "", " | " + arc + " / " + st_get("as_" + p + "emo", "")))
+    as_spark(x + w - 116.0, y, 116.0, 11.0, st_get("as_" + p + "curve", []), ds_col("mod"))
+    if u_hot(x, y - 2.0, w, 14.0) { u_tip("Story: " + st_get("as_" + p + "story", "") + " - " + st_get("as_" + p + "det", "") + " (the curve: energy per bar)") }
+}
+fn as_use_story(t) {
+    st_set("as_story", t)
+    st_set("as_line", "")
+    if st_get("focus", "") == "as_story_box" { text_set(t) }
+}
+# the plan line follows what the sources say: an acapella sings (no generated singer, one tempo so it stays aligned, the chorus
+# chords fitted to its melody), the source's emotional arc when the story is theirs
+fn as_plan_fix() {
+    if st_get("as_line", "") == "" { return 0.0 }
+    if as_aca_on() {
+        as_pfield_set("voice", "none")
+        as_pfield_set("movements", "1")
+        if st_get("as_guide", "") == "" && st_get("as_achorus", "") != "" { as_pfield_set("chorus", st_get("as_achorus", "")) }
+    }
+    bind p = as_story_from()
+    if p != "" && st_get("as_" + p + "emo", "") != "" { as_pfield_set("arc", st_get("as_" + p + "emo", "")) }
+}
+# speech to text of the acapella's words into the empty lyrics box (the app's Whisper path, stt.ling)
+fn as_stt_poll() {
+    bind job = st_get("as_sttjob", "")
+    if job == "" { return 0.0 }
+    if !stt_done(job) {
+        st_set("as_acainfo2", "Listening to the words ... " + num_str(round(stt_poll(job) * 100.0)) + " %")
+        return 0.0
+    }
+    st_set("as_sttjob", "")
+    if stt_error(job) != "" {
+        st_set("as_acainfo2", "No words: " + stt_error(job))
+        return 0.0
+    }
+    bind segs = stt_segments(job)
+    bind txt = ""
+    bind i = 0.0
+    while i < len(segs) / 3.0 {
+        bind txt = txt + sel(txt == "", "", "\n") + str_trim(list_get(segs, i * 3.0 + 2.0))
+        bind i = i + 1.0
+    }
+    if str_trim(st_get("as_lyrics", "")) == "" && txt != "" {
+        st_set("as_lyrics", txt)
+        if st_get("focus", "") == "as_lyr_box" { text_set(txt) }
+    }
+    st_set("as_acainfo2", sel(txt == "", "No words heard", "The words are in the lyrics box (" + num_str(len(segs) / 3.0) + " lines)"))
+}
+
 fn as_plan_now(reply) {
-    bind r = daw_song_plan(as_desc(), as_lyrics(), reply, st_get("as_ref", ""), list_get(as_lengths(), st_get("as_len", 1.0)), st_get("as_seed", 1.0), st_get("as_guide", ""), as_conf(), as_fit())
+    # the story's emotional arc goes in as the model's "arc" field when no model reply says otherwise
+    bind rep = reply
+    bind sfrom = as_story_from()
+    if rep == "" && sfrom != "" && st_get("as_" + sfrom + "emo", "") != "" { bind rep = "{\"arc\": \"" + st_get("as_" + sfrom + "emo", "") + "\"}" }
+    bind r = daw_song_plan(as_desc(), as_lyr_arg(), rep, st_get("as_ref", ""), list_get(as_lengths(), st_get("as_len", 1.0)), st_get("as_seed", 1.0), as_guide_arg(), as_conf_arg(), as_fit_arg(), as_story_arg(), as_theme())
     st_set("as_line", list_get(r, 0))
-    st_set("as_notes", list_get(r, 1))
+    bind pline = st_get("as_line", "")
+    as_plan_fix()
+    st_set("as_notes", list_get(r, 1) + sel(as_story_from() == "", "", "; the story is " + as_src_name(as_story_from()) + ": " + as_story_arg()))
+    st_set("as_metrics", list_get(r, 2))
+    st_set("as_mline", pline)
+    as_harm_now()
+}
+
+# ── the story, the theme and the song radar ─────────────────────────────────
+# the selected clip as the theme the lead plays in variations ("track:clip"), when THEME FROM SELECTION is on
+fn as_theme() {
+    if st_get("as_theme", 0.0) < 0.5 { return "" }
+    bind tc = roll_clip()
+    if list_get(tc, 1) < 0.0 {
+        # nothing selected: the guide MIDI's hook (its most repeated phrase)
+        if st_get("as_guide", "") != "" { return st_get("as_ghook", "") }
+        return ""
+    }
+    return num_str(list_get(tc, 0)) + ":" + num_str(list_get(tc, 1))
+}
+
+# the radar's values for the line as it is now (after an edit or a drag)
+fn as_metrics_now() {
+    if st_get("as_line", "") == "" { return 0.0 }
+    st_set("as_metrics", daw_song_metrics(st_get("as_line", ""), as_desc(), as_lyr_arg(), st_get("as_ref", ""), st_get("as_seed", 1.0), as_guide_arg(), as_conf_arg(), as_fit_arg(), as_story_arg(), as_theme()))
+    st_set("as_mline", st_get("as_line", ""))
+}
+
+# a field of the plan line ("drive" -> "0.50"), and a new value for it
+fn as_pfield(k) {
+    bind parts = str_split(st_get("as_line", ""), ";")
+    bind i = 0.0
+    while i < len(parts) {
+        bind kv = str_split(str_trim(list_get(parts, i)), "=")
+        if len(kv) >= 2.0 && str_trim(list_get(kv, 0)) == k { return str_trim(list_get(kv, 1)) }
+        bind i = i + 1.0
+    }
+    return ""
+}
+fn as_pfield_set(k, v) {
+    bind parts = str_split(st_get("as_line", ""), ";")
+    bind out = ""
+    bind found = false
+    bind i = 0.0
+    while i < len(parts) {
+        bind item = str_trim(list_get(parts, i))
+        if item != "" {
+            bind kv = str_split(item, "=")
+            if str_trim(list_get(kv, 0)) == k {
+                bind item = k + "=" + v
+                bind found = true
+            }
+            bind out = out + sel(out == "", "", "; ") + item
+        }
+        bind i = i + 1.0
+    }
+    if !found { bind out = out + "; " + k + "=" + v }
+    st_set("as_line", out)
+}
+
+fn as_axes() { return ["Energy", "Beat", "Harmony", "Melody", "Groove", "Structure", "Story"] }
+fn as_axis_tip(i) {
+    return list_get(["how loud the sections are (drag: every section louder / quieter)", "tempo and how busy the drums and bass play (drag: busier / sparser)", "chord colour: 7ths, borrowed chords, a chorus with its own chords (drag: the decorator on chords and pads)", "a lead or singer, a theme, ornament (drag: the decorator on the lead)", "human feel and swing (drag: tighter / looser)", "how many kinds of section and how long the song is", "the story's arc and how far the energy travels"], i)
+}
+
+# a dragged axis -> the plan line (Structure and Story are read, not dragged)
+fn as_steer(i, v) {
+    bind m = st_get("as_metrics", [])
+    bind d = v - as_mval(m, i)
+    if i == 0.0 {
+        bind x = clampf(to_number(as_pfield("energy")) + d * 0.9, 0.0 - 0.3, 0.3)
+        as_pfield_set("energy", sel(x >= 0.0, "+", "") + fmt2(x))
+    }
+    if i == 1.0 { as_pfield_set("drive", fmt2(clampf(to_number(as_pfield("drive")) + d * 2.2, 0.0, 1.0))) }
+    if i == 2.0 { as_pfield_set("color", fmt2(clampf(to_number(as_pfield("color")) + d / 0.35, 0.0, 1.0))) }
+    if i == 3.0 { as_pfield_set("ornament", fmt2(clampf(to_number(as_pfield("ornament")) + d / 0.35, 0.0, 1.0))) }
+    if i == 4.0 { as_pfield_set("human", fmt2(clampf(to_number(as_pfield("human")) + d / 0.6, 0.0, 1.0))) }
+    as_metrics_now()
+}
+
+# a radar value (0 while there is none: sel() evaluates both of its branches)
+fn as_mval(m, i) {
+    if len(m) > i { return clampf(to_number(list_get(m, i)), 0.0, 1.0) }
+    return 0.0
+}
+
+# the groove radar: seven axes, the plan's shape filled, a handle on each axis that can be dragged
+fn as_radar(cx, cy, rad) {
+    bind axes = as_axes()
+    bind m = st_get("as_metrics", [])
+    bind n = len(axes)
+    bind tau = 6.283185307
+    # rings
+    bind ring = 1.0
+    while ring <= 4.0 {
+        bind rr = rad * ring / 4.0
+        bind i = 0.0
+        while i < n {
+            bind a0 = tau * i / n - 1.5707963
+            bind a1 = tau * (i + 1.0) / n - 1.5707963
+            g_line(cx + cos(a0) * rr, cy + sin(a0) * rr, cx + cos(a1) * rr, cy + sin(a1) * rr, c_mix(C_BG_PANEL, C_LINE, 0.6))
+            bind i = i + 1.0
+        }
+        bind ring = ring + 1.0
+    }
+    # the shape
+    bind pts = []
+    bind i = 0.0
+    while i < n {
+        bind a = tau * i / n - 1.5707963
+        bind v = as_mval(m, i)
+        bind pts = list_push(list_push(pts, cx + cos(a) * rad * v), cy + sin(a) * rad * v)
+        bind i = i + 1.0
+    }
+    if len(m) > 0.5 {
+        bind i = 0.0
+        while i < n {
+            bind j = (i + 1.0) % n
+            g_tri(cx, cy, list_get(pts, i * 2.0), list_get(pts, i * 2.0 + 1.0), list_get(pts, j * 2.0), list_get(pts, j * 2.0 + 1.0), c_mix(C_BG_PANEL, ds_col("func"), 0.45))
+            bind i = i + 1.0
+        }
+        bind i = 0.0
+        while i < n {
+            bind j = (i + 1.0) % n
+            g_line(list_get(pts, i * 2.0), list_get(pts, i * 2.0 + 1.0), list_get(pts, j * 2.0), list_get(pts, j * 2.0 + 1.0), ds_col("func"))
+            bind i = i + 1.0
+        }
+    }
+    # spokes, labels, handles
+    bind i = 0.0
+    while i < n {
+        bind a = tau * i / n - 1.5707963
+        bind ex = cx + cos(a) * rad
+        bind ey = cy + sin(a) * rad
+        g_line(cx, cy, ex, ey, c_mix(C_BG_PANEL, C_LINE, 0.8))
+        bind lbl = list_get(axes, i)
+        bind lx = cx + cos(a) * (rad + 14.0) - g_text_w(10.0, lbl) * (0.5 - cos(a) * 0.5)
+        g_text(lx, cy + sin(a) * (rad + 12.0) - 6.0, 10.0, sel(i < 5.0, C_TEXT_STRONG, C_TEXT_DIM), lbl)
+        if len(m) > i {
+            bind v = as_mval(m, i)
+            bind hx = cx + cos(a) * rad * v
+            bind hy = cy + sin(a) * rad * v
+            bind id = "as_rad" + num_str(i)
+            bind hot = i < 5.0 && u_hot(hx - 7.0, hy - 7.0, 14.0, 14.0)
+            if hot { u_tip(lbl + ": " + num_str(round(v * 100.0)) + " - " + as_axis_tip(i)) }
+            if hot && u_pressed() { u_set_active(id) }
+            if u_active() == id && u_down() {
+                # the value under the mouse along the axis
+                bind proj = ((u_mx() - cx) * cos(a) + (u_my() - cy) * sin(a)) / rad
+                st_set("as_drag_v", clampf(proj, 0.0, 1.0))
+                st_set("as_drag_i", i)
+                bind v = clampf(proj, 0.0, 1.0)
+                bind hx = cx + cos(a) * rad * v
+                bind hy = cy + sin(a) * rad * v
+            }
+            if u_active() == id && u_released() && st_get("as_drag_i", 0.0 - 1.0) == i {
+                as_steer(i, st_get("as_drag_v", v))
+                st_set("as_drag_i", 0.0 - 1.0)
+            }
+            g_disc(hx, hy, sel(hot || u_active() == id, 6.0, 4.0), sel(i < 5.0, c_pal(i), C_TEXT_DIM))
+        }
+        bind i = i + 1.0
+    }
+}
+
+# ── the composition dials and the wheel of fifths ─────────────────────────
+fn as_harm_now() {
+    if st_get("as_line", "") == "" { return 0.0 }
+    st_set("as_harm", daw_song_harmony(st_get("as_line", ""), as_desc(), as_lyr_arg(), st_get("as_ref", ""), st_get("as_seed", 1.0), as_guide_arg(), as_conf_arg(), as_fit_arg(), as_story_arg()))
+    st_set("as_hline", st_get("as_line", ""))
+}
+
+fn as_has(l, v) {
+    bind j = 0.0
+    while j < len(l) {
+        if list_get(l, j) == v { return true }
+        bind j = j + 1.0
+    }
+    return false
+}
+
+# a dial bound to a field of the plan line (0..1, or lo..hi mapped onto it)
+fn as_dial(id, cx, cy, label, key, lo, hi, col, tip) {
+    bind fv = as_pfield(key)
+    bind raw = 0.0
+    if fv != "" { bind raw = to_number(str_replace(fv, "+", "")) }
+    bind v = clampf((raw - lo) / (hi - lo), 0.0, 1.0)
+    bind shown = sel(hi > 1.5, sel(raw > 0.0, "+", "") + num_str(round(raw)), num_str(round(raw * 100.0)))
+    bind nv = ds_knob(id, cx, cy, 16.0, label, v, col, shown, tip)
+    if nv > 0.0 - 900.0 && st_get("as_line", "") != "" {
+        bind x = lo + nv * (hi - lo)
+        if hi > 1.5 { as_pfield_set(key, sel(round(x) > 0.0, "+", "") + num_str(round(x))) }
+        else { as_pfield_set(key, fmt2(x)) }
+        as_metrics_now()
+        as_harm_now()
+    }
+}
+
+# the wheel: the twelve major keys in fifths (C at the top, sharps clockwise) with their relative minors inside; the song's key
+# path - every section's key in order - drawn over it, home ringed
+fn as_wheel(cx, cy, rad) {
+    bind tau = 6.283185307
+    bind majors = ["C", "G", "D", "A", "E", "B", "F#", "Db", "Ab", "Eb", "Bb", "F"]
+    bind minors = ["Am", "Em", "Bm", "F#m", "C#m", "G#m", "D#m", "Bbm", "Fm", "Cm", "Gm", "Dm"]
+    g_disc(cx, cy, rad + 4.0, c_mix(C_BG_PANEL, 0.0, 0.25))
+    bind i = 0.0
+    while i < 12.0 {
+        bind a = tau * i / 12.0 - 1.5707963
+        g_line(cx + cos(a + 0.2618) * rad * 0.42, cy + sin(a + 0.2618) * rad * 0.42, cx + cos(a + 0.2618) * rad, cy + sin(a + 0.2618) * rad, c_mix(C_BG_PANEL, C_LINE, 0.5))
+        g_text_c(cx + cos(a) * rad * 0.82, cy + sin(a) * rad * 0.82 - 5.0, 10.0, C_TEXT, list_get(majors, i))
+        g_text_c(cx + cos(a) * rad * 0.56, cy + sin(a) * rad * 0.56 - 4.0, 8.0, C_TEXT_DIM, list_get(minors, i))
+        bind i = i + 1.0
+    }
+    bind h = st_get("as_harm", [])
+    if len(h) < 6.0 { return 0.0 }
+    # a point per section: its tonic's place on the wheel (a minor key on its relative major's spoke, on the inner ring)
+    bind pts = []
+    bind n = len(h) / 6.0
+    bind j = 0.0
+    while j < n {
+        bind tonic = list_get(h, j * 6.0 + 2.0)
+        bind minor = list_get(h, j * 6.0 + 3.0) > 0.5
+        bind maj = sel(minor, (tonic + 3.0) % 12.0, tonic)
+        bind pos = (maj * 7.0) % 12.0
+        bind a = tau * pos / 12.0 - 1.5707963
+        bind rr = sel(minor, rad * 0.56, rad * 0.82)
+        bind pts = list_push(list_push(pts, cx + cos(a) * rr), cy + sin(a) * rr)
+        bind j = j + 1.0
+    }
+    bind j = 1.0
+    while j < n {
+        bind x0 = list_get(pts, (j - 1.0) * 2.0)
+        bind y0 = list_get(pts, (j - 1.0) * 2.0 + 1.0)
+        bind x1 = list_get(pts, j * 2.0)
+        bind y1 = list_get(pts, j * 2.0 + 1.0)
+        if abs(x1 - x0) + abs(y1 - y0) > 1.0 {
+            g_line(x0, y0, x1, y1, ds_col("func"))
+            g_disc(x0 + (x1 - x0) * 0.8, y0 + (y1 - y0) * 0.8, 3.0, ds_col("func"))
+        }
+        bind j = j + 1.0
+    }
+    # home and every key visited
+    bind j = 0.0
+    while j < n {
+        g_disc(list_get(pts, j * 2.0), list_get(pts, j * 2.0 + 1.0), sel(j == 0.0, 6.0, 4.0), sel(j == 0.0, C_GREEN, ds_col("func")))
+        bind j = j + 1.0
+    }
+}
+
+fn as_comp(x, y, w) {
+    ds_word(x, y + 2.0, 11.0, "COMPOSITION", ds_col("func"), true)
+    if st_get("as_line", "") == "" {
+        th_wrap(x, y + 30.0, w, 10.0, C_TEXT_DIM, "Plan to set the genre's composition dials: temperature, variety, mood shift, the vector on the wheel of fifths, layering and the progression style.", 6.0)
+        return 0.0
+    }
+    if st_get("as_hline", "") != st_get("as_line", "") && st_get("focus", "") != "as_line_f" { as_harm_now() }
+    g_text_fit(x, y + 22.0, w - 70.0, 10.0, C_TEXT_DIM, "dials of " + as_pfield("genre"))
+    if u_button("as_dial_def", x + w - 64.0, y + 18.0, 64.0, 18.0, "genre", 0.0) {
+        # back to the genre's own dials: plan again without the edits
+        as_plan_now("")
+        as_harm_now()
+    }
+    bind cx0 = x + w * 0.17
+    bind cx1 = x + w * 0.5
+    bind cx2 = x + w * 0.83
+    as_dial("as_d_temp", cx0, y + 66.0, "TEMP", "temp", 0.0, 1.0, ds_col("asm"), "How adventurous the choices are: wider progressions and, high up, secondary dominants and borrowed chords")
+    as_dial("as_d_var", cx1, y + 66.0, "VARY", "variety", 0.0, 1.0, ds_col("mod"), "Low: one loop for the whole song (Pachelbel). High: every kind of section its own chords, cadences, a returning verse that moves")
+    as_dial("as_d_mood", cx2, y + 66.0, "MOOD", "mood", 0.0, 1.0, ds_col("lit"), "How far the mood swings: quiet against loud, a bridge in the relative key, a last chorus a step up")
+    as_dial("as_d_lay", cx0, y + 126.0, "LAYER", "layering", 0.0, 1.0, ds_col("call"), "How gradually the parts come in: a budget of parts that follows the energy, a few new parts at each section")
+    as_dial("as_d_fifths", cx1, y + 126.0, "5THS", "fifths", 0.0 - 3.0, 3.0, ds_col("func"), "Where the bridge goes on the wheel of fifths: + towards the dominant (brighter), - towards the subdominant (darker)")
+    as_dial("as_d_design", cx2, y + 126.0, "DESIGN", "design", 0.0, 1.0, ds_col("call"), "Sound design: effect chains for every part (bass: split drive, OTT, a comb in the key, mono lows; leads: OTT, width; pads: phaser, width), moving with the form (narrow builds, wide drops), and the Growl skin in dubstep drops. 0 = none")
+    # the progression style
+    bind styles = ["auto", "loop", "circle", "modal", "andalusian", "borrowed"]
+    bind sidx = max(0.0, str_index(styles, as_pfield("progstyle")))
+    g_text(x, y + 172.0, 9.0, C_TEXT_DIM, "PROGRESSIONS")
+    bind snames = ["Auto", "Loop", "Circle of 5ths", "Modal", "Andalusian", "Borrowed"]
+    bind ns = u_combo("as_pstyle", x + 86.0, y + 168.0, w - 86.0, 20.0, snames, sidx)
+    if ns >= 0.0 && ns != sidx {
+        as_pfield_set("progstyle", list_get(styles, ns))
+        as_metrics_now()
+        as_harm_now()
+    }
+    # the emotional arc: rolled with the dice (auto) or chosen
+    bind arcs = ["auto", "release", "slow burn", "bittersweet", "triumph", "melancholy", "storm", "lullaby"]
+    bind anames = ["Feel: dice", "Release", "Slow burn", "Bittersweet", "Triumph", "Melancholy", "Storm", "Lullaby"]
+    bind aidx = max(0.0, str_index(arcs, as_pfield("arc")))
+    g_text(x, y + 202.0, 9.0, C_TEXT_DIM, "FEEL")
+    bind hw = w - 86.0
+    bind na = u_combo("as_arc", x + 86.0, y + 198.0, hw, 20.0, anames, aidx)
+    if na >= 0.0 && na != aidx {
+        as_pfield_set("arc", list_get(arcs, na))
+        as_metrics_now()
+        as_harm_now()
+    }
+    if u_hot(x, y + 198.0, w, 20.0) { u_tip("The emotional arc: how the vocal holds back and opens up section by section, how much room the band leaves it, and which progression family and intro the dice lean to. Dice rolls one from the genre and the lyrics") }
+    # how the song opens: rolled from the arc (dice) or chosen
+    bind intros = ["auto", "swell", "solo", "beat", "theme", "cold", "drone"]
+    bind inames = ["Dice", "Pad swell", "Solo instrument", "The beat first", "The hook first", "Cold open", "Drone"]
+    g_text(x, y + 230.0, 9.0, C_TEXT_DIM, "INTRO")
+    bind iidx = max(0.0, str_index(intros, as_pfield("intro")))
+    bind ni = u_combo("as_intro", x + 86.0, y + 226.0, hw, 20.0, inames, iidx)
+    if ni >= 0.0 && ni != iidx {
+        as_pfield_set("intro", list_get(intros, ni))
+        as_metrics_now()
+        as_harm_now()
+    }
+    if u_hot(x, y + 226.0, w, 20.0) { u_tip("How the song opens: pads swelling in, one instrument alone, the groove first, the hook on an instrument, a cold open on the chorus, or a drone on the tonic - each with its own chords. Dice rolls one the emotional arc leans to") }
+    # movements: the song in one to three tempos (pad-led opening, driving main, slow reflective, final lift), chosen from the arc
+    bind mvs = ["auto", "1", "2", "3"]
+    bind mnames = ["Dice", "1: one tempo", "2 movements", "3 movements"]
+    g_text(x, y + 258.0, 9.0, C_TEXT_DIM, "MOVEMENTS")
+    bind midx = max(0.0, str_index(mvs, as_pfield("movements")))
+    bind nm = u_combo("as_movements", x + 86.0, y + 254.0, hw, 20.0, mnames, midx)
+    if nm >= 0.0 && nm != midx {
+        as_pfield_set("movements", list_get(mvs, nm))
+        as_metrics_now()
+        as_harm_now()
+    }
+    if u_hot(x, y + 254.0, w, 20.0) { u_tip("How many movements: an ambient pad-led opening, the driving main movement, a slower reflective one (pads alone, or a half-time groove when the tension is held) and a final lift (faster, a key up). Each has its own tempo - a ritardando / accelerando or a beat of silence between - and the emotional arc picks which ones and how the builds and breaths are shaped. Dice decides from the arc and the length") }
+    # the wheel and the path
+    as_wheel(x + w * 0.5, y + 366.0, 80.0)
+    bind h = st_get("as_harm", [])
+    bind path = ""
+    bind j = 0.0
+    bind last = ""
+    while j < len(h) / 6.0 {
+        bind kn = list_get(h, j * 6.0 + 1.0)
+        if kn != last { bind path = path + sel(path == "", "", " > ") + kn }
+        bind last = kn
+        bind j = j + 1.0
+    }
+    th_wrap(x, y + 454.0, w, 9.0, C_TEXT_DIM, "Key path: " + path, 3.0)
+    # each section's chords
+    bind j = 0.0
+    bind yy = y + 490.0
+    bind seen = []
+    while j < len(h) / 6.0 && yy < y + 700.0 {
+        bind tag = list_get(h, j * 6.0)
+        if !as_has(seen, tag) {
+            bind seen = list_push(seen, tag)
+            g_text_fit(x, yy, w, 9.0, C_TEXT_DIM, tag + ": " + list_get(h, j * 6.0 + 4.0) + sel(list_get(h, j * 6.0 + 5.0) != 0.0, "  (" + list_get(h, j * 6.0 + 1.0) + ")", ""))
+            bind yy = yy + 14.0
+        }
+        bind j = j + 1.0
+    }
+}
+
+# the right-hand panel: the radar, the story, the theme
+fn as_side(x, y, w) {
+    ds_word(x, y + 2.0, 11.0, "SONG RADAR", ds_col("func"), true)
+    if st_get("as_line", "") != "" && st_get("as_mline", "") != st_get("as_line", "") && st_get("focus", "") != "as_line_f" { as_metrics_now() }
+    as_radar(x + w * 0.5, y + 150.0, 92.0)
+    if len(st_get("as_metrics", [])) < 0.5 { g_text_c(x + w * 0.5, y + 145.0, 10.0, C_TEXT_DIM, "Plan to see the song") }
+    th_wrap(x, y + 264.0, w, 10.0, C_TEXT_DIM, "Drag Energy, Beat, Harmony, Melody or Groove to steer the plan; Harmony and Melody turn the decorator up or down.", 5.0)
+    # the story
+    ds_word(x, y + 334.0, 9.0, "STORY", ds_col("ink"), false)
+    if u_button("as_story_write", x + w - 64.0, y + 326.0, 64.0, 20.0, sel(wr_busy() && st_get("wr_key", "") == "as_story", "Writing", "Write"), 0.0) {
+        wr_start("story", "as_story", "as_story_box", "as_msg", wr_story_prompt(as_desc(), as_lyrics()))
+    }
+    if u_hot(x + w - 64.0, y + 326.0, 64.0, 20.0) { u_tip("Write a story for the song from its description and lyrics (Qwen, or a built-in one without it): the sections' energy and emotion follow it") }
+    # the sources' own stories (when STORY is empty the first of them is told): a button each under the box
+    bind srcs = []
+    bind sk = 0.0
+    while sk < 3.0 {
+        bind sp = list_get(["g", "r", "a"], sk)
+        bind avail = st_get("as_" + sp + "story", "") != ""
+        if sp == "g" && st_get("as_guide", "") == "" { bind avail = false }
+        if sp == "r" && st_get("as_ref", "") == "" { bind avail = false }
+        if sp == "a" && !as_aca_on() { bind avail = false }
+        if avail { bind srcs = list_push(srcs, sp) }
+        bind sk = sk + 1.0
+    }
+    bind nsrc = len(srcs)
+    bind sv = u_textarea("as_story_box", x, y + 350.0, w, sel(nsrc > 0.5, 44.0, 64.0), st_get("as_story", ""))
+    bind sk = 0.0
+    while sk < nsrc {
+        bind sp = list_get(srcs, sk)
+        bind bw = (w - 4.0 * (nsrc - 1.0)) / nsrc
+        bind bx = x + sk * (bw + 4.0)
+        bind lab = "Use " + as_src_name(sp) + " story"
+        if nsrc > 1.5 { bind lab = "Use " + list_get(["MIDI's story", "ref's story", "vocal's story"], str_index(["g", "r", "a"], sp)) }
+        if nsrc > 2.5 { bind lab = "Use " + list_get(["MIDI", "ref", "vocal"], str_index(["g", "r", "a"], sp)) }
+        if u_button("as_use_" + sp, bx, y + 397.0, bw, 18.0, lab, 0.0) { as_use_story(st_get("as_" + sp + "story", "")) }
+        if u_hot(bx, y + 397.0, bw, 18.0) { u_tip("Use " + as_src_name(sp) + " story: " + st_get("as_" + sp + "story", "") + " (emotional arc: " + st_get("as_" + sp + "emo", "") + ")") }
+        bind sk = sk + 1.0
+    }
+    if sv != st_get("as_story", "") {
+        st_set("as_story", sv)
+        st_set("as_line", "")
+    }
+    bind arc = as_pfield("story")
+    bind sfrom = as_story_from()
+    g_text_fit(x, y + 420.0, w, 10.0, sel(sfrom == "", C_TEXT_DIM, C_GREEN), sel(arc == "" || arc == "none", sel(sfrom == "", "A story shapes the energy: rise, fall, journey, dream, battle, hero", "Story from " + as_src_name(sfrom) + " (Plan to use it)"), "Arc: " + arc + sel(sfrom == "", " (the sections' energy follows it)", " from " + as_src_name(sfrom) + " story")))
+    bind arcs = ["NONE", "RISE", "FALL", "JOURNEY", "DREAM", "BATTLE", "HERO"]
+    bind ai = ds_selector("as_arc_s", x, y + 438.0, 8.0, arcs, max(0.0, str_index(["none", "rise", "fall", "journey", "dream", "battle", "hero"], sel(arc == "", "none", arc))), ds_col("mod"), "The story's arc: how the energy travels through the song")
+    if ai >= 0.0 && st_get("as_line", "") != "" {
+        as_pfield_set("story", list_get(["none", "rise", "fall", "journey", "dream", "battle", "hero"], ai))
+        as_metrics_now()
+    }
+    # the theme
+    bind th = ds_switch("as_theme_s", x, y + 474.0, 13.0, "THEME FROM SELECTION", st_get("as_theme", 0.0) > 0.5, ds_col("ctl"), "The selected clip's notes become the theme: the lead plays it in variations (decorated, sequenced, inverted, augmented ...) through the song")
+    if th >= 0.0 {
+        st_set("as_theme", th)
+        st_set("as_line", "")
+    }
+    if st_get("as_theme", 0.0) > 0.5 {
+        bind tc = roll_clip()
+        bind hk = st_get("as_guide", "") != "" && st_get("as_ghook", "") != ""
+        if list_get(tc, 1) >= 0.0 {
+            g_text_fit(x, y + 498.0, w, 10.0, C_GREEN, "Theme: '" + daw_clip_name(list_get(tc, 0), list_get(tc, 1)) + "' on " + daw_track_name(list_get(tc, 0)))
+        } else { g_text_fit(x, y + 498.0, w, 10.0, sel(hk, C_GREEN, C_ORANGE), sel(hk, "Theme: the MIDI's hook (nothing selected)", "Select a MIDI clip in the Arranger first")) }
+    }
+    # sound recipes (ling-daw recipes.rs): the parts an EDM sound recipe fits are made and played the recipe's way; Medley follows it
+    bind rcs = ds_switch("as_recipes_s", x, y + 524.0, 13.0, "SOUND RECIPES", st_get("as_recipes", 1.0) > 0.5, ds_col("mod"), "Parts a sound recipe fits (riddim set, growls, reese, wobble, sub, supersaw, chord stabs, plucks, risers ...) get its instrument, effect chain, mix, automation and way of playing; off: the generic sound design. Make Medley follows this switch too")
+    if rcs >= 0.0 { st_set("as_recipes", rcs) }
+    th_wrap(x, y + 546.0, w, 10.0, C_TEXT_DIM, sel(st_get("as_recipes", 1.0) > 0.5, "The parts a recipe fits are made and played its way (Edit > Selected Track > Sound Recipes)", "Off: the generic sound design for every part"), 3.0)
 }
 
 # every frame: the model's reading, the reference, the build, the mix and the voice skin, one step at a time
 fn as_tick() {
+    as_stt_poll()
     bind s = st_get("as_state", 0.0)
     if s < 0.5 { return 0.0 }
+    # 5-6: Qwen writes the lyrics (then the song goes on: planning, or the build)
+    if s == 5.0 {
+        bind h = ai_load()
+        if h < 0.0 {
+            st_set("as_msg", "No lyrics written (" + st_get("ai_msg", "no model") + ")")
+            st_set("as_state", st_get("as_after_lyr", 0.0))
+            return 0.0
+        }
+        bind job = llm_generate_start(h, "You are a professional songwriter. You write singable, original lyrics.", "<|user|>\n" + as_lyric_prompt() + "\n", 700.0, 0.8, 0.95)
+        if job == "" {
+            st_set("as_state", st_get("as_after_lyr", 0.0))
+            return 0.0
+        }
+        st_set("as_ljob", job)
+        st_set("as_state", 6.0)
+        st_set("as_msg", "Qwen is writing the lyrics ...")
+        return 0.0
+    }
+    if s == 6.0 {
+        bind job = st_get("as_ljob", "")
+        bind part = llm_generate_poll(job)
+        if llm_generate_done(job) {
+            bind ly = as_clean_lyrics(part)
+            if ly != "" {
+                st_set("as_lyrics", ly)
+                st_set("as_line", "")
+                if st_get("focus", "") == "as_lyr_box" { text_set(ly) }
+            }
+            st_set("as_msg", sel(ly == "", "Qwen wrote no lyrics", "Lyrics written by Qwen"))
+            st_set("as_state", st_get("as_after_lyr", 0.0))
+        } else { st_set("as_msg", "Qwen is writing the lyrics ... " + num_str(str_len(part)) + " characters") }
+        return 0.0
+    }
     # 1-2: Qwen reads the description
     if s == 1.0 {
         bind h = ai_load()
@@ -91,6 +704,7 @@ fn as_tick() {
         bind part = llm_generate_poll(job)
         if llm_generate_done(job) {
             println("[ai] song plan reply: ", part)
+            st_set("as_reply", part)
             as_plan_now(part)
             st_set("as_msg", "Planned (Qwen read the description)")
             st_set("as_state", sel(st_get("as_go", 0.0) > 0.5, 10.0, 0.0))
@@ -110,6 +724,29 @@ fn as_tick() {
             st_set("as_guideinfo", daw_status())
             st_set("as_guide", "")
         }
+        as_src_info("midi", st_get("as_guide", ""), "g")
+        st_set("as_state", 0.0)
+        st_set("as_line", "")
+        return 0.0
+    }
+    # 24-25: read the acapella (its notes, chords, tempo, key and layout; a second or two a minute of singing)
+    if s == 24.0 {
+        st_set("as_state", 25.0)
+        return 0.0
+    }
+    if s == 25.0 {
+        bind ar = daw_song_an_acapella(st_get("as_aca", ""), 0.0, sel(st_get("as_ref", "") == "", 0.0, st_get("as_rbpm", 0.0)))
+        if len(ar) > 7.5 {
+            st_set("as_aca_ok", 1.0)
+            st_set("as_acainfo", list_get(ar, 0))
+            st_set("as_achorus", list_get(ar, 4))
+            st_set("as_acainfo2", list_get(ar, 7))
+        } else {
+            st_set("as_aca_ok", 0.0)
+            st_set("as_acainfo", daw_status())
+            st_set("as_acainfo2", "")
+        }
+        as_src_info("aca", st_get("as_aca", ""), "a")
         st_set("as_state", 0.0)
         st_set("as_line", "")
         return 0.0
@@ -122,6 +759,8 @@ fn as_tick() {
     if s == 21.0 {
         bind r = daw_song_reference(st_get("as_ref", ""))
         st_set("as_refinfo", sel(len(r) > 0.5, list_get(r, 0), daw_status()))
+        if len(r) > 1.5 { st_set("as_rbpm", list_get(r, 1)) }
+        as_src_info("ref", sel(len(r) > 0.5, st_get("as_ref", ""), ""), "r")
         st_set("as_state", 0.0)
         st_set("as_line", "")
         return 0.0
@@ -136,20 +775,33 @@ fn as_tick() {
         if st_get("as_line", "") == "" { as_plan_now("") }
         daw_undo_push()
         if st_get("as_new", 1.0) > 0.5 { do_action("file.new_now") }
-        bind r = daw_song_build(st_get("as_line", ""), as_desc(), as_lyrics(), st_get("as_ref", ""), st_get("as_seed", 1.0), st_get("as_guide", ""), as_conf(), as_fit())
+        bind r = daw_song_build(st_get("as_line", ""), as_desc(), as_lyr_arg(), st_get("as_ref", ""), st_get("as_seed", 1.0), as_guide_arg(), as_conf_arg(), as_fit_arg(), as_story_arg(), as_theme(), st_get("as_reply", ""), 0.7, sel(st_get("as_recipes", 1.0) > 0.5, 1.0, 0.0))
         on_tracks_changed()
         st_set("tab", 0.0)
         st_set("as_voice", list_get(r, 1))
+        bind aplace = ""
+        if as_aca_on() {
+            # the acapella itself, aligned to the song (stretched / moved into the key when they differ), melody and chords beside it
+            bind pr = daw_song_an_place(st_get("as_aca", ""), to_number(as_pfield("bpm")), as_pfield("key"), as_pfield("structure"), sel(st_get("as_guide", "") == "", 1.0, 0.0), as_lyrics())
+            on_tracks_changed()
+            if len(pr) > 3.5 {
+                st_set("as_voice", list_get(pr, 0))
+                bind aplace = "; " + list_get(pr, 3)
+            } else { bind aplace = "; acapella: " + daw_status() }
+        }
         # the singer's character: the type chosen, else the one the description asks for
         bind vty = sel(st_get("as_vtype", 0.0) > 0.5, st_get("as_vtype", 0.0) - 1.0, vg_type_from_words(as_desc()))
         if list_get(r, 1) >= 0.0 && vty >= 0.0 {
             vg_load_type(vty)
             vg_apply(list_get(r, 1), vty)
         }
-        st_set("as_summary", list_get(r, 4))
-        st_set("as_msg", "Wrote " + list_get(r, 4))
+        st_set("as_summary", list_get(r, 4) + aplace)
+        st_set("as_msg", "Wrote " + list_get(r, 4) + aplace)
         if st_get("as_mix", 1.0) > 0.5 {
-            daw_mix_style(list_get(r, 2), list_get(r, 3), 0.6, 0.55)
+            # the reference's loudness, brightness and width are the mix's target when there is one
+            bind rl = st_get("as_rlufs", 0.0)
+            bind useref = st_get("as_ref", "") != "" && rl < 0.0 - 1.0
+            daw_mix_style(sel(useref, max(0.0 - 16.0, min(0.0 - 6.0, rl)), 0.0), sel(useref, st_get("as_rbright", 0.0), list_get(r, 3)), 0.6, sel(useref && st_get("as_rwidth", 0.0 - 1.0) >= 0.0, st_get("as_rwidth", 0.55), 0.55))
             if daw_mix_start(0.0) {
                 st_set("as_state", 30.0)
                 st_set("as_msg", "Mixing and mastering ...")
@@ -173,8 +825,32 @@ fn as_tick() {
         }
         return 0.0
     }
+    # 40: the vocal sung by SingTTS (a new audio track), then by an RVC voice if asked
+    if s == 40.0 && st_get("as_singer", 0.0) > 0.5 && st_get("as_voice", 0.0 - 1.0) >= 0.0 && st_get("as_stts_done", 0.0) < 0.5 && !as_aca_on() {
+        st_set("as_stts_done", 1.0)
+        bind n0 = daw_track_count()
+        if singtts_start(st_get("as_voice", 0.0)) {
+            st_set("as_stts_n0", n0)
+            st_set("as_state", 43.0)
+            st_set("as_msg", "SingTTS sings the vocal ...")
+            return 0.0
+        }
+        st_set("as_summary", st_get("as_summary", "") + "; SingTTS: " + daw_status())
+    }
+    if s == 43.0 {
+        if st_get("rvc_busy", 0.0) > 0.5 {
+            st_set("as_msg", "SingTTS sings the vocal ... " + num_str(round(st_get("rvc_pct", 0.0))) + " %")
+            return 0.0
+        }
+        st_set("as_summary", st_get("as_summary", "") + "; " + st_get("rvc_msg", ""))
+        # the RVC voice sings over SingTTS's take (its new audio track) instead of the Ling Voice part
+        if daw_track_count() > st_get("as_stts_n0", 0.0) { st_set("as_voice", daw_track_count() - 1.0) }
+        st_set("as_state", 40.0)
+        return 0.0
+    }
     # 40: the vocal sung by an RVC voice
     if s == 40.0 {
+        st_set("as_stts_done", 0.0)
         if st_get("as_rvc", 0.0) > 0.5 && st_get("as_voice", 0.0 - 1.0) >= 0.0 {
             st_set("rvc_t", st_get("as_voice", 0.0))
             st_set("rvc_c", 0.0 - 1.0)
@@ -185,6 +861,8 @@ fn as_tick() {
                 return 0.0
             }
         }
+        as_chops_step()
+        as_aca_duck()
         st_set("as_state", 0.0)
         st_set("as_msg", "Done: " + st_get("as_summary", ""))
         st_set("status", "AI song: " + st_get("as_summary", ""))
@@ -192,10 +870,19 @@ fn as_tick() {
     }
     if s == 41.0 {
         if st_get("rvc_busy", 0.0) < 0.5 {
+            as_chops_step()
+            as_aca_duck()
             st_set("as_state", 0.0)
             st_set("as_msg", "Done: " + st_get("as_summary", "") + "; " + st_get("rvc_msg", ""))
         } else { st_set("as_msg", "The voice model sings the vocal ... " + num_str(round(st_get("rvc_pct", 0.0))) + " %") }
     }
+}
+
+# after the chops: the acapella steps aside where they carry the vocal (builds, drops) and is back after
+fn as_aca_duck() {
+    if !as_aca_on() || st_get("as_chops", 0.0) < 0.5 || st_get("as_voice", 0.0 - 1.0) < 0.0 { return 0.0 }
+    bind r = daw_song_an_duck(st_get("as_voice", 0.0))
+    if r != "" { st_set("as_summary", st_get("as_summary", "") + "; " + r) }
 }
 
 fn as_field(id, label, x, y, w, key, tip) {
@@ -209,7 +896,7 @@ fn as_field(id, label, x, y, w, key, tip) {
 }
 
 fn modal_aisong() {
-    win_begin("New AI Track", 780.0, 770.0)
+    win_begin("New AI Track", 1200.0, 770.0)
     bind x = st_get("wx", 0.0)
     bind y = st_get("wy", 0.0)
     bind lx = x + 16.0
@@ -224,14 +911,18 @@ fn modal_aisong() {
         st_set("as_prompt", dv)
         st_set("as_line", "")
     }
-    if u_button("as_prompt_paste", lx, y + 58.0, 70.0, 22.0, "Paste", 0.0) {
+    if u_button("as_prompt_write", lx, y + 52.0, 70.0, 22.0, sel(wr_busy() && st_get("wr_key", "") == "as_prompt", "Writing", "Write"), 0.0) {
+        wr_start("desc", "as_prompt", "as_prompt_box", "as_msg", wr_desc_prompt(sel(st_get("as_genre", 0.0) > 0.5, list_get(daw_song_genres(), st_get("as_genre", 0.0) - 1.0), ""), st_get("as_story", ""), as_lyrics()))
+    }
+    if u_hot(lx, y + 52.0, 70.0, 22.0) { u_tip("Make up a new song description (Qwen, or the built-in word lists without it). The genre picked below, the story and the lyrics steer it; every press is different") }
+    if u_button("as_prompt_paste", lx, y + 77.0, 70.0, 22.0, "Paste", 0.0) {
         bind pv = st_get("as_prompt", "")
         bind pv = pv + sel(pv == "" || str_ends_with(pv, " ") || str_ends_with(pv, "\n"), "", " ") + str_replace(str_replace(daw_clipboard_get(), "\r", ""), "\n", " ")
         st_set("as_prompt", pv)
         st_set("as_line", "")
         if st_get("focus", "") == "as_prompt_box" { text_set(pv) }
     }
-    if u_button("as_prompt_clear", lx, y + 84.0, 70.0, 22.0, "Clear", 0.0) {
+    if u_button("as_prompt_clear", lx, y + 102.0, 70.0, 22.0, "Clear", 0.0) {
         st_set("as_prompt", "")
         st_set("as_line", "")
         if st_get("focus", "") == "as_prompt_box" { text_set("") }
@@ -240,6 +931,14 @@ fn modal_aisong() {
     ds_word(lx, y + 136.0, 9.0, "LYRICS", ds_col("ink"), false)
     g_text_fit(lx, y + 154.0, 104.0, 9.0, C_TEXT_DIM, "[Verse] [Chorus]")
     g_text_fit(lx, y + 168.0, 104.0, 9.0, C_TEXT_DIM, "or blank lines")
+    if u_button("as_lyr_write", lx, y + 186.0, 100.0, 22.0, "Write", 0.0) {
+        if ai_enabled() {
+            st_set("as_after_lyr", 0.0)
+            st_set("as_state", 5.0)
+            st_set("as_msg", "Loading Qwen3 to write the lyrics ...")
+        } else { st_set("as_msg", "This ling.exe has no language model to write lyrics") }
+    }
+    if u_hot(lx, y + 186.0, 100.0, 22.0) { u_tip("Qwen writes lyrics for the description and the plan's sections ([Verse] / [Chorus] labels, the same chorus each time). Generate does this by itself when the box is empty") }
     bind before = st_get("as_lyrics", "")
     bind lv = u_textarea("as_lyr_box", lx + 110.0, y + 132.0, w - 110.0, 100.0, before)
     if lv != before { st_set("as_lyrics", lv) }
@@ -251,6 +950,7 @@ fn modal_aisong() {
     if rv != st_get("as_ref", "") {
         st_set("as_ref", rv)
         st_set("as_refinfo", "")
+        as_src_info("ref", "", "r")
     }
     if u_button("as_ref_b", lx + w - 178.0, y + 272.0, 84.0, 22.0, "Browse", 0.0) {
         bind p = dlg_open("A reference song", "wav,mp3,flac,ogg,m4a,aif,aiff", "")
@@ -265,16 +965,27 @@ fn modal_aisong() {
         st_set("as_refinfo", "Reading the reference ...")
     }
     bind ri = st_get("as_refinfo", "")
-    g_text_fit(lx + 110.0, y + 298.0, w - 110.0, 10.0, sel(ri == "", C_TEXT_DIM, C_GREEN), sel(ri == "", "Optional: the new song borrows its tempo, key, chords and form (and its sound guides the mix)", ri))
+    bind rpal = st_get("as_rpal", "")
+    g_text_fit(lx + 110.0, y + 296.0, w - 110.0 - sel(rpal == "", 0.0, 96.0), 10.0, sel(ri == "", C_TEXT_DIM, C_GREEN), sel(ri == "", "Optional: the new song borrows its tempo, key, chords, form and story (and its sound guides the mix)", ri))
+    if rpal != "" {
+        if u_button("as_ref_pal", lx + w - 90.0, y + 292.0, 90.0, 14.0, "+ its sound", 0.0) {
+            st_set("as_prompt", st_get("as_prompt", "") + sel(st_get("as_prompt", "") == "", "", ", ") + rpal)
+            st_set("as_line", "")
+            if st_get("focus", "") == "as_prompt_box" { text_set(st_get("as_prompt", "")) }
+        }
+        if u_hot(lx + w - 90.0, y + 292.0, 90.0, 14.0) { u_tip("Add what the reference sounds like to the description (" + rpal + "): the parts and the sound recipes follow it") }
+    }
+    as_src_line(lx + 110.0, y + 308.0, w - 110.0, "r")
     # the guide MIDI: its notes steer the song, the slider says how closely
-    ds_word(lx, y + 324.0, 9.0, "GUIDE MIDI", ds_col("ink"), false)
-    bind gv = u_textfield("as_guide_f", lx + 110.0, y + 320.0, w - 110.0 - 184.0, 22.0, st_get("as_guide", ""))
+    ds_word(lx, y + 326.0, 9.0, "GUIDE MIDI", ds_col("ink"), false)
+    bind gv = u_textfield("as_guide_f", lx + 110.0, y + 322.0, w - 110.0 - 184.0, 22.0, st_get("as_guide", ""))
     if gv != st_get("as_guide", "") {
         st_set("as_guide", gv)
         st_set("as_guideinfo", "")
         st_set("as_line", "")
+        as_src_info("midi", "", "g")
     }
-    if u_button("as_guide_b", lx + w - 178.0, y + 320.0, 84.0, 22.0, "Browse", 0.0) {
+    if u_button("as_guide_b", lx + w - 178.0, y + 322.0, 84.0, 22.0, "Browse", 0.0) {
         bind gp = dlg_open("A MIDI file to guide the song", "mid,midi", "")
         if gp != "" {
             st_set("as_guide", gp)
@@ -282,24 +993,70 @@ fn modal_aisong() {
             st_set("as_guideinfo", "Reading the MIDI ...")
         }
     }
-    if u_button("as_guide_x", lx + w - 88.0, y + 320.0, 88.0, 22.0, "Clear", 0.0) {
+    if u_button("as_guide_x", lx + w - 88.0, y + 322.0, 88.0, 22.0, "Clear", 0.0) {
         st_set("as_guide", "")
         st_set("as_guideinfo", "")
         st_set("as_line", "")
+        as_src_info("midi", "", "g")
     }
     bind gi2 = st_get("as_guideinfo", "")
-    g_text_fit(lx + 110.0, y + 346.0, w - 110.0, 10.0, sel(gi2 == "", C_TEXT_DIM, C_GREEN), sel(gi2 == "", "Optional: the song takes its tempo, key, chords, form and (with the slider) its notes from this MIDI", gi2))
-    ds_word(lx, y + 368.0, 9.0, "FOLLOW IT", ds_col("ink"), false)
-    bind cn = ul_slider(lx + 110.0, y + 376.0, 300.0, st_get("as_conf", 0.6), 0.0, 1.0, ds_col("mod"))
+    g_text_fit(lx + 110.0, y + 346.0, w - 110.0, 10.0, sel(gi2 == "", C_TEXT_DIM, C_GREEN), sel(gi2 == "", "Optional: the song takes its tempo, key, chords, form, story and (with the slider) its notes from this MIDI", gi2))
+    as_src_line(lx + 110.0, y + 358.0, w - 110.0, "g")
+    ds_word(lx, y + 376.0, 9.0, "FOLLOW IT", ds_col("ink"), false)
+    bind cn = ul_slider(lx + 110.0, y + 384.0, 300.0, st_get("as_conf", 0.6), 0.0, 1.0, ds_col("mod"))
     if cn > 0.0 - 990.0 {
         st_set("as_conf", cn)
         st_set("as_line", "")
     }
-    g_text(lx + 424.0, y + 370.0, 11.0, sel(st_get("as_guide", "") == "", C_TEXT_DIM, C_TEXT_STRONG), num_str(round(as_conf() * 100.0)) + " %")
-    g_text_fit(lx + 470.0, y + 371.0, w - 470.0, 10.0, C_TEXT_DIM, as_conf_words())
-    if u_hot(lx, y + 364.0, 420.0, 24.0) { u_tip("0 ignores the MIDI; low borrows tempo, key, chords and form; in the middle some bars play its notes; 100 plays its notes everywhere") }
+    g_text(lx + 424.0, y + 378.0, 11.0, sel(st_get("as_guide", "") == "", C_TEXT_DIM, C_TEXT_STRONG), num_str(round(as_conf() * 100.0)) + " %")
+    g_text_fit(lx + 470.0, y + 379.0, w - 470.0, 10.0, C_TEXT_DIM, as_conf_words())
+    if u_hot(lx, y + 372.0, 420.0, 24.0) { u_tip("0 ignores the MIDI; low borrows tempo, key, chords and form; in the middle some bars play its notes; 100 plays its notes everywhere") }
+    # the acapella: a sung vocal the song is built around (its melody, chords, tempo, key and form), placed on its own track
+    ds_word(lx, y + 408.0, 9.0, "ACAPELLA", ds_col("ink"), false)
+    if u_hot(lx, y + 404.0, 104.0, 22.0) { u_tip("A vocal on its own (WAV / MP3 ...): its melody is transcribed, chords are fitted to it, its tempo, key and form shape the song (unless a guide MIDI does), and the vocal is placed on its own track, aligned. VOCAL CHOPS cut it") }
+    bind stt_ok = stt_available() && st_get("as_aca", "") != ""
+    bind afw = w - 110.0 - 184.0 - sel(stt_ok, 64.0, 0.0)
+    bind av = u_textfield("as_aca_f", lx + 110.0, y + 404.0, afw, 22.0, st_get("as_aca", ""))
+    if av != st_get("as_aca", "") {
+        st_set("as_aca", av)
+        st_set("as_aca_ok", 0.0)
+        st_set("as_acainfo", "")
+        st_set("as_acainfo2", "")
+        st_set("as_line", "")
+        as_src_info("aca", "", "a")
+    }
+    if stt_ok {
+        if u_button("as_aca_w", lx + 110.0 + afw + 6.0, y + 404.0, 58.0, 22.0, sel(st_get("as_sttjob", "") == "", "Words", "..."), 0.0) && st_get("as_sttjob", "") == "" {
+            if str_trim(st_get("as_lyrics", "")) == "" {
+                st_set("as_sttjob", stt_start(st_get("as_aca", ""), "small", "auto", false))
+                if st_get("as_sttjob", "") == "" { st_set("as_acainfo2", "Could not start the speech recognizer") }
+            } else { st_set("as_acainfo2", "The lyrics box has words already (clear it to hear the acapella's)") }
+        }
+        if u_hot(lx + 110.0 + afw + 6.0, y + 404.0, 58.0, 22.0) { u_tip("Write the acapella's words into the empty lyrics box (Whisper on this machine): the chops cut at its syllables") }
+    }
+    if u_button("as_aca_b", lx + w - 178.0, y + 404.0, 84.0, 22.0, "Browse", 0.0) && !busy {
+        bind ap = dlg_open("An acapella (a vocal on its own)", "wav,mp3,flac,ogg,m4a,aif,aiff", "")
+        if ap != "" {
+            st_set("as_aca", ap)
+            st_set("as_aca_ok", 0.0)
+            st_set("as_state", 24.0)
+            st_set("as_acainfo", "Listening to the acapella ...")
+            st_set("as_acainfo2", "")
+        }
+    }
+    if u_button("as_aca_x", lx + w - 88.0, y + 404.0, 88.0, 22.0, "Clear", 0.0) {
+        st_set("as_aca", "")
+        st_set("as_aca_ok", 0.0)
+        st_set("as_acainfo", "")
+        st_set("as_acainfo2", "")
+        st_set("as_line", "")
+        as_src_info("aca", "", "a")
+    }
+    bind ai3 = st_get("as_acainfo", "")
+    g_text_fit(lx + 110.0, y + 428.0, w - 110.0, 10.0, sel(ai3 == "", C_TEXT_DIM, sel(as_aca_on(), C_GREEN, C_ORANGE)), sel(ai3 == "", "Optional: a sung vocal - its melody and fitted chords shape the song, it sings on its own track, the chops cut it", ai3))
+    if st_get("as_astruct", "") != "" { as_src_line(lx + 110.0, y + 440.0, w - 110.0, "a") } else { g_text_fit(lx + 110.0, y + 440.0, w - 110.0, 10.0, C_TEXT_DIM, st_get("as_acainfo2", "")) }
     # choices
-    bind cy = y + 400.0
+    bind cy = y + 456.0
     ds_word(lx, cy + 4.0, 9.0, "GENRE", ds_col("ink"), false)
     bind gn = ["Auto (from the words / reference)"]
     bind gs = daw_song_genres()
@@ -313,13 +1070,13 @@ fn modal_aisong() {
         st_set("as_genre", gi)
         st_set("as_line", "")
     }
-    ds_word(lx + 352.0, cy + 4.0, 9.0, "LENGTH", ds_col("ink"), false)
-    bind ln = u_combo("as_len_c", lx + 408.0, cy, 120.0, 22.0, ["Short", "Normal", "Long", "Fit lyrics", "Fit MIDI", "Duration"], st_get("as_len", 1.0))
+    ds_word(lx + 346.0, cy + 4.0, 9.0, "LENGTH", ds_col("ink"), false)
+    bind ln = u_combo("as_len_c", lx + 410.0, cy, 118.0, 22.0, ["Short", "Normal", "Long", "Fit lyrics", "Fit MIDI", "Duration"], st_get("as_len", 1.0))
     if ln >= 0.0 {
         st_set("as_len", ln)
         st_set("as_line", "")
     }
-    if u_hot(lx + 408.0, cy, 120.0, 22.0) { u_tip("Short / Normal / Long: the genre's form (sung sections still get room for their lyrics). Fit lyrics: every sung section is as long as its words need (about 2.2 syllables a second). Fit MIDI: the guide MIDI's form, bars and tempo. Duration: the m:ss beside it") }
+    if u_hot(lx + 410.0, cy, 118.0, 22.0) { u_tip("Short / Normal / Long: the genre's form (sung sections still get room for their lyrics). Fit lyrics: every sung section is as long as its words need (about 2.2 syllables a second). Fit MIDI: the guide MIDI's form, bars and tempo. Duration: the m:ss beside it") }
     if st_get("as_len", 1.0) > 4.5 {
         bind dv = u_textfield("as_dur_f", lx + 534.0, cy, 56.0, 22.0, st_get("as_dur", "3:00"))
         if dv != st_get("as_dur", "3:00") {
@@ -340,12 +1097,14 @@ fn modal_aisong() {
     bind sy = cy + 32.0
     bind q = ds_switch("as_qwen_s", lx, sy, 13.0, "QWEN READS IT", st_get("as_qwen", 0.0) > 0.5, ds_col("mod"), sel(ai_enabled(), "The language model fills in what the description leaves open", "This ling.exe has no language model"))
     if q >= 0.0 { st_set("as_qwen", q) }
-    bind nw = ds_switch("as_new_s", lx + 210.0, sy, 13.0, "NEW PROJECT", st_get("as_new", 1.0) > 0.5, ds_col("ctl"), "Start a new project (off: add the song to this one)")
+    bind nw = ds_switch("as_new_s", lx + 200.0, sy, 13.0, "NEW PROJECT", st_get("as_new", 1.0) > 0.5, ds_col("ctl"), "Start a new project (off: add the song to this one)")
     if nw >= 0.0 { st_set("as_new", nw) }
-    bind mx = ds_switch("as_mix_s", lx + 400.0, sy, 13.0, "MIX AND MASTER", st_get("as_mix", 1.0) > 0.5, ds_col("ctl"), "Mix AI levels, pans and masters the song for the genre's loudness")
+    bind mx = ds_switch("as_mix_s", lx + 374.0, sy, 13.0, "MIX + MASTER", st_get("as_mix", 1.0) > 0.5, ds_col("ctl"), "Mix AI levels, pans and masters the song for the genre's loudness")
     if mx >= 0.0 { st_set("as_mix", mx) }
+    bind vc = ds_switch("as_chops_s", lx + 562.0, sy, 13.0, "VOCAL CHOPS", st_get("as_chops", 0.0) > 0.5, ds_col("mod"), "After the vocal is sung, add a choppy EDM chop layer cut at its syllables: hook, stutters, DJ build-ups (Edit > Vocal Chops has the options)")
+    if vc >= 0.0 { st_set("as_chops", vc) }
     bind ry = sy + 28.0
-    bind rs = ds_switch("as_rvc_s", lx, ry, 13.0, "SING WITH AN RVC VOICE", st_get("as_rvc", 0.0) > 0.5, ds_col("mod"), "After the mix, the Ling Voice vocal is sung by an RVC voice model (Voice Skin)")
+    bind rs = ds_switch("as_rvc_s", lx, ry, 13.0, "SING WITH AN RVC VOICE", st_get("as_rvc", 0.0) > 0.5, ds_col("mod"), "After the mix (and after SingTTS when it sings), the vocal is sung by an RVC voice model (Voice Skin)")
     if rs >= 0.0 { st_set("as_rvc", rs) }
     bind ms = st_get("rvc_models", [])
     bind mn = []
@@ -370,7 +1129,13 @@ fn modal_aisong() {
     bind vs = u_combo("as_vtype_c", lx + 110.0, ry + 30.0, 240.0, 22.0, vt, st_get("as_vtype", 0.0))
     if vs >= 0.0 { st_set("as_vtype", vs) }
     bind auto_t = vg_type_from_words(as_desc())
-    g_text_fit(lx + 360.0, ry + 34.0, w - 360.0, 10.0, C_TEXT_DIM, sel(st_get("as_vtype", 0.0) > 0.5, "the Ling Voice singer gets this character", sel(auto_t >= 0.0, "Auto: " + list_get(vn, auto_t), "Auto: the genre's singer")))
+    # who sings the vocal: Ling Voice (the formant singer, instant) or SingTTS (a neural singer in the voice of the Sing Track clips)
+    ds_word(lx + 362.0, ry + 34.0, 9.0, "SINGER", ds_col("ink"), false)
+    bind sgi = ds_selector("as_singer_s", lx + 430.0, ry + 32.0, 9.0, ["ling voice", "singtts"], st_get("as_singer", 0.0), ds_col("lit"), "Ling Voice: the built-in formant singer (instant, robotic). SingTTS: after the mix, a neural singer sings the vocal in the voice set in Edit > Sing Track (natural, clear words)")
+    if sgi >= 0.0 { st_set("as_singer", sgi) }
+    bind vinfo = sel(st_get("as_singer", 0.0) > 0.5, sel(singtts_refs() == "", "no voice clip: Edit > Sing Track", "voice: " + path_base(list_get(str_split(singtts_refs(), "|"), 0))), sel(st_get("as_vtype", 0.0) > 0.5, "the Ling Voice singer gets this character", sel(auto_t >= 0.0, "Auto: " + list_get(vn, auto_t), "Auto: the genre's singer")))
+    bind vx = lx + 440.0 + ds_selector_w(9.0, ["ling voice", "singtts"])
+    g_text_fit(vx, ry + 34.0, lx + w - vx, 10.0, C_TEXT_DIM, vinfo)
     # the plan
     bind py = ry + 66.0
     u_hsep(x, py - 6.0, 780.0)
@@ -400,8 +1165,18 @@ fn modal_aisong() {
                 st_set("as_state", 1.0)
                 st_set("as_msg", "Loading Qwen3 ...")
             } else { st_set("as_state", 10.0) }
+            # no lyrics yet and a model to write them: it writes them first, then the song goes on as above
+            if str_trim(st_get("as_lyrics", "")) == "" && st_get("as_autolyr", 1.0) > 0.5 && ai_enabled() && !as_aca_on() {
+                st_set("as_after_lyr", st_get("as_state", 10.0))
+                st_set("as_state", 5.0)
+                st_set("as_msg", "Loading Qwen3 to write the lyrics ...")
+            }
         }
         if st_get("as_msg", "") != "" { g_text_fit(lx + 210.0, by + 8.0, w - 330.0, 11.0, C_GREEN, st_get("as_msg", "")) }
     }
     if u_button("as_close", lx + w - 100.0, by, 100.0, 30.0, "Close", 0.0) { modal_close() }
+    g_rect(x + 784.0, y + 30.0, 1.0, 700.0, C_BG_DEEP)
+    as_side(x + 798.0, y + 30.0, 196.0)
+    g_rect(x + 1004.0, y + 30.0, 1.0, 700.0, C_BG_DEEP)
+    as_comp(x + 1014.0, y + 30.0, 176.0)
 }

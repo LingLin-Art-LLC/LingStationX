@@ -1,0 +1,10 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# white noise sweeping up from the lows to the air, swelling into the drop - the classic EDM build
+name = "White Noise Riser"
+type = cinema
+curve=0.6000
+bright=0.7000
+noise=1.0000
+space=0.3000
+width=0.7000
+motion=0.0000

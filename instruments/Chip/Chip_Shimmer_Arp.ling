@@ -1,0 +1,17 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# an add9 arpeggio over three octaves synced to the tempo, with a long ping-pong echo - glittering
+name = "Shimmer Arp"
+type = chip
+chip=1.0000
+duty=0.3500
+pwm=0.3000
+amp_s=0.7000
+arp=0.6000
+arp_shape=1.0000
+arp_speed=0.4000
+arp_oct=1.0000
+sync=1.0000
+echo=0.4500
+echo_time=0.5000
+echo_fb=0.5000
+width=0.8000

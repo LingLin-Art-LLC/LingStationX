@@ -1,0 +1,11 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# a short triangle pluck with a tempo echo - soft rain
+name = "Echo Pluck"
+type = chip
+chip=1.0000
+wave=0.2000
+amp_s=0.0000
+amp_r=0.2000
+echo=0.4500
+echo_time=0.3500
+echo_fb=0.5000

@@ -19,8 +19,27 @@ fn mx_start() {
     } else { st_set("mx_msg", "An analysis is already running.") }
 }
 
+# the loudness target passed to the engine: 0 = the genre's (preset 0, "Auto"), a preset's LUFS, or the custom slider (mx_lp = -1)
+fn mx_loud_arg() {
+    bind lp = st_get("mx_lp", 0.0)
+    if lp < 0.0 { return st_get("mx_loud", 0.0 - 14.0) }
+    if lp < 0.5 { return 0.0 }
+    return list_get(daw_mix_loud_presets(), lp * 4.0 + 1.0)
+}
+
+fn mx_preset_names() {
+    bind ps = daw_mix_loud_presets()
+    bind out = []
+    bind i = 0.0
+    while i * 4.0 < len(ps) {
+        bind out = list_push(out, list_get(ps, i * 4.0))
+        bind i = i + 1.0
+    }
+    return out
+}
+
 fn mx_replan() {
-    daw_mix_style(st_get("mx_loud", 0.0 - 14.0), st_get("mx_bright", 0.0), st_get("mx_punch", 0.5), st_get("mx_width", 0.5))
+    daw_mix_style(mx_loud_arg(), st_get("mx_bright", 0.0), st_get("mx_punch", 0.5), st_get("mx_width", 0.5))
     st_set("mx_plan", daw_mix_plan())
     bind n = len(st_get("mx_plan", [])) / 6.0
     # every move starts accepted
@@ -171,13 +190,36 @@ fn modal_mix() {
         bind m = daw_mix_master()
         ds_word(lx, y + 368.0, 9.0, "MASTER", ds_col("ink"), false)
         if len(m) > 8.0 {
-            g_text(lx, y + 388.0, 12.0, C_TEXT, num_str(round(list_get(m, 0) * 10.0) / 10.0) + " LUFS    peak " + num_str(round(list_get(m, 1) * 10.0) / 10.0) + " dB    crest " + num_str(round(list_get(m, 3))) + " dB    width " + num_str(round(list_get(m, 5))) + " dB    " + sel(list_get(m, 8) > 0.5, num_str(list_get(m, 8)) + " clipped samples", "no clipping"))
-            mx_band_bars(lx, y + 410.0, [list_get(m, 9), list_get(m, 10), list_get(m, 11), list_get(m, 12), list_get(m, 13), list_get(m, 14)])
+            bind tp = sel(len(m) > 15.0, "    true peak " + fmt1(list_get(m, 15)) + " dBTP", "")
+            g_text_fit(lx, y + 386.0, 464.0, 12.0, C_TEXT, fmt1(list_get(m, 0)) + " LUFS" + tp + "    peak " + fmt1(list_get(m, 1)) + " dB")
+            g_text_fit(lx, y + 402.0, 464.0, 11.0, C_TEXT_DIM, "crest " + num_str(round(list_get(m, 3))) + " dB    width " + num_str(round(list_get(m, 5))) + " dB    " + sel(list_get(m, 8) > 0.5, num_str(list_get(m, 8)) + " clipped samples", "no clipping"))
+            mx_band_bars(lx, y + 418.0, [list_get(m, 9), list_get(m, 10), list_get(m, 11), list_get(m, 12), list_get(m, 13), list_get(m, 14)])
+            # the target the master is aimed at, and why
+            bind li = daw_mix_loud_info()
+            if len(li) > 2.5 { g_text_fit(lx + 76.0, y + 419.0, 388.0, 10.0, ds_col("lit"), "target " + fmt1(list_get(li, 0)) + " LUFS, " + fmt1(list_get(li, 1)) + " dBTP: " + list_get(li, 2)) }
         }
         # the style
         ds_word(lx, y + 440.0, 9.0, "STYLE", ds_col("ink"), false)
-        bind sl = [["mx_loud", "Loudness", 0.0 - 20.0, 0.0 - 8.0, 0.0 - 14.0, " LUFS"], ["mx_bright", "Brightness", 0.0 - 1.0, 1.0, 0.0, ""], ["mx_punch", "Punch", 0.0, 1.0, 0.5, ""], ["mx_width", "Width", 0.0, 1.0, 0.5, ""]]
-        bind k = 0.0
+        bind sl = [["mx_loud", "Loudness", 0.0 - 24.0, 0.0 - 4.0, 0.0 - 14.0, " LUFS"], ["mx_bright", "Brightness", 0.0 - 1.0, 1.0, 0.0, ""], ["mx_punch", "Punch", 0.0, 1.0, 0.5, ""], ["mx_width", "Width", 0.0, 1.0, 0.5, ""]]
+        # loudness: a preset (Auto = the genre's) or, by dragging the short slider, a custom target
+        g_text(lx, y + 467.0, 11.0, C_TEXT_DIM, "Loudness")
+        bind lp = st_get("mx_lp", 0.0)
+        bind pn = mx_preset_names()
+        bind rc = u_combo("mx_lpc", lx + 84.0, y + 463.0, 176.0, 20.0, pn, sel(lp < 0.0, 0.0 - 1.0, lp))
+        if rc >= 0.0 {
+            st_set("mx_lp", rc)
+            mx_replan()
+        }
+        if u_hot(lx + 84.0, y + 463.0, 176.0, 20.0) { u_tip("The master's loudness target: Auto takes the genre's usual loudness (club EDM -7, dubstep -5.5, streaming -14, lo-fi -12, ambient -16 LUFS ...); the Limiter keeps the true peaks under -1 dBTP") }
+        bind lv = sel(lp < 0.0, st_get("mx_loud", 0.0 - 14.0), mx_loud_arg())
+        bind nl = u_hslider("mx_loud_s", lx + 268.0, y + 464.0, 76.0, 18.0, sel(lv > 0.0 - 1.0, 0.0 - 14.0, lv), 0.0 - 24.0, 0.0 - 4.0, ds_col("bind"))
+        if u_has(nl) {
+            st_set("mx_loud", nl)
+            st_set("mx_lp", 0.0 - 1.0)
+            mx_replan()
+        }
+        g_text(lx + 354.0, y + 467.0, 11.0, C_TEXT, sel(lp < 0.0, fmt1(st_get("mx_loud", 0.0 - 14.0)) + " LUFS", sel(lp < 0.5, "auto", fmt1(lv) + " LUFS")))
+        bind k = 1.0
         while k < 4.0 {
             bind it = list_get(sl, k)
             bind key = list_get(it, 0)

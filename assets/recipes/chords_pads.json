@@ -1,0 +1,851 @@
+{
+ "family": "Chords and pads",
+ "recipes": [
+  {
+   "id": "future_bass_chord_stab",
+   "name": "Future Bass Chord Stab",
+   "role": "chord",
+   "genres": [
+    "future bass",
+    "dubstep"
+   ],
+   "styles": [
+    "melodic dubstep",
+    "kawaii future bass",
+    "kawaii"
+   ],
+   "tags": [
+    "chords",
+    "stab",
+    "supersaw"
+   ],
+   "mood": {
+    "valence": 0.6,
+    "energy": 0.85
+   },
+   "priority": 0.5,
+   "description": "Wide supersaw seventh chords in a syncopated stab rhythm, ducked deep under the kick, with a short scoop into each chord.",
+   "inspired_by": "future bass chords (Flume / Marshmello / Slushii / Illenium styles): detuned saw+square, soft opening filter, 7th chords, pump, swell into place",
+   "techniques": [
+    "maj7 / m7 / add9 chords spread over about an octave and a half; the root stays in the bass",
+    "A syncopated stab rhythm (1, 1&, 2&, 3, 4) in the drop, held swells before it",
+    "A deep, fast duck makes the chords pump",
+    "A one-to-two semitone scoop into each new chord (a per-note pitch gesture on the chord entries)"
+   ],
+   "instrument": "prism",
+   "params": {
+    "a wave": 0.2857,
+    "a uni": 0.8333,
+    "a det": 0.65,
+    "a sprd": 1.0,
+    "a lvl": 0.75,
+    "b wave": 0.4286,
+    "b uni": 0.5,
+    "b det": 0.55,
+    "b sprd": 0.9,
+    "b lvl": 0.45,
+    "ftype": 0.0,
+    "cut": 0.62,
+    "res": 0.15,
+    "drive": 0.08,
+    "fenv": 0.66,
+    "flt a": 0.3,
+    "flt d": 0.45,
+    "flt s": 0.35,
+    "amp a": 0.04,
+    "amp d": 0.5,
+    "amp s": 0.85,
+    "amp r": 0.4,
+    "glide": 0.0,
+    "drift": 0.0,
+    "vsat": 0.1,
+    "vel cut": 0.6,
+    "width": 0.75,
+    "mono lo": 0.55,
+    "air": 0.4,
+    "warm": 0.3,
+    "clip": 0.2,
+    "dl mix": 0.22,
+    "dl time": 0.4286,
+    "dl fb": 0.4,
+    "rv mix": 0.35,
+    "rv size": 0.75
+   },
+   "fx_chain": [
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.75,
+      "attack": 0.02,
+      "hold": 0.04,
+      "release": 0.35,
+      "curve": 0.5
+     },
+     "why": "the big future-bass pump (or volume-shaper)"
+    },
+    {
+     "effect": "OTT",
+     "params": {
+      "depth": 0.3
+     },
+     "why": "sparkle"
+    }
+   ],
+   "automation": [
+    {
+     "target": "cut",
+     "sections": [
+      "build"
+     ],
+     "shape": "ramp_exp",
+     "range": [
+      0.4,
+      0.62
+     ],
+     "why": "the chords open with the build"
+    }
+   ],
+   "composition": {
+    "mode": "pattern",
+    "register": [
+     52,
+     79
+    ],
+    "gate": 0.85,
+    "voicing": "spread",
+    "patterns": [
+     {
+      "steps": "x-o-..o-x-..o---",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     },
+     {
+      "steps": "x-o-..o-x-o-..o-",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     },
+     {
+      "steps": "x---------------",
+      "grid": "1/16",
+      "phases": [
+       "build",
+       "low",
+       "mid",
+       "out"
+      ]
+     }
+    ],
+    "pitch": {
+     "scoop": -1.5,
+     "vibrato": false
+    },
+    "rhythm": "syncopated 1/8 stabs (1, 1&, 2&, 3, 4) in the drop, held swells elsewhere",
+    "note_lengths": "1/8 stabs or a held bar",
+    "voicing_notes": "spread seventh chords, 4-5 notes"
+   },
+   "mix": {
+    "level_db": -12,
+    "width": 0.75,
+    "mono_below_hz": 140,
+    "sidechain": {},
+    "reverb": 0.35,
+    "delay": 0.22,
+    "delay_beats": 0.75,
+    "pan": 0
+   },
+   "sources": [
+    "https://www.loopmasters.com/articles/4372-How-To-Make-A-Future-Bass-Drop-A-Future-Bass-Production-Tutorial",
+    "https://feelyoursound.com/articles/future-bass-tutorial/",
+    "https://www.productionmusiclive.com/blogs/news/how-to-make-a-future-bass-synth-in-serum-beginners",
+    "https://sleepfreaks-dtm.com/en/softsynth/xfer-lfo-tool"
+   ],
+   "notes": "From Prism_Radio_Future_Bass_Chord; PML uses 5 unison voices and env attack ~685 ms on cutoff (30%)."
+  },
+  {
+   "id": "wavy_chord_gate",
+   "name": "Wavy Gated Chords",
+   "role": "chord",
+   "genres": [
+    "future bass"
+   ],
+   "styles": [
+    "kawaii",
+    "wavy"
+   ],
+   "tags": [
+    "chords",
+    "gated",
+    "wavy"
+   ],
+   "mood": {
+    "valence": 0.5,
+    "energy": 0.8
+   },
+   "description": "Seventh chords held a full bar and chopped by a 1/16 ramp LFO on the amplitude: the wavy, gated future bass chord.",
+   "inspired_by": "LFO-Tool-style volume gating of held chords",
+   "techniques": [
+    "The rhythm is an LFO on the amplitude (x l1amp), synced at 1/16",
+    "The fill bar drops to 1/8 triplets"
+   ],
+   "instrument": "prism",
+   "params": {
+    "a wave": 0.2857,
+    "a uni": 0.6667,
+    "a det": 0.4,
+    "a sprd": 1.0,
+    "b wave": 0.4286,
+    "b lvl": 0.4,
+    "ftype": 0.0,
+    "cut": 0.65,
+    "res": 0.1,
+    "fenv": 0.5,
+    "amp a": 0.01,
+    "amp s": 1.0,
+    "amp r": 0.3,
+    "l1 shp": 0.5,
+    "l1 sync": 0.94,
+    "drift": 0.0,
+    "glide": 0.0,
+    "x l1amp": 0.75,
+    "x l1cut": 0.6,
+    "width": 0.7,
+    "mono lo": 0.55,
+    "rv mix": 0.3,
+    "rv size": 0.7
+   },
+   "fx_chain": [
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.5,
+      "attack": 0.02,
+      "hold": 0.04,
+      "release": 0.3
+     },
+     "why": "kick pump on top of the gate"
+    }
+   ],
+   "automation": [
+    {
+     "target": "l1 sync",
+     "sections": [
+      "drop"
+     ],
+     "shape": "steps",
+     "period": 4,
+     "steps": [
+      0.94,
+      0.94,
+      0.94,
+      0.82
+     ],
+     "why": "1/16, with the fourth bar in 1/8 triplets"
+    }
+   ],
+   "composition": {
+    "mode": "hold",
+    "register": [
+     55,
+     79
+    ],
+    "gate": 1.0,
+    "voicing": "seventh",
+    "pitch": {
+     "vibrato": false
+    },
+    "rhythm": "chords held a bar, chopped by the LFO",
+    "note_lengths": "a bar",
+    "voicing_notes": "m7 / maj7"
+   },
+   "mix": {
+    "level_db": -13,
+    "width": 0.7,
+    "mono_below_hz": 140,
+    "sidechain": {
+     "depth": 0.5,
+     "attack": 0.02,
+     "hold": 0.04,
+     "release": 0.3
+    },
+    "reverb": 0.3,
+    "pan": 0
+   },
+   "sources": [
+    "https://sleepfreaks-dtm.com/en/softsynth/xfer-lfo-tool",
+    "https://www.productionmusiclive.com/blogs/news/how-to-make-a-future-bass-synth-in-serum-beginners"
+   ],
+   "notes": "l1 shp 0.5 = saw (falling ramp) -> gated chop; x l1amp depth guessed."
+  },
+  {
+   "id": "colour_bass_carrier",
+   "name": "Colour Bass Chord Carrier (vocoded)",
+   "role": "chord",
+   "genres": [
+    "dubstep",
+    "future bass"
+   ],
+   "styles": [
+    "colour bass",
+    "melodic riddim"
+   ],
+   "tags": [
+    "colour",
+    "vocoder",
+    "chords"
+   ],
+   "mood": {
+    "valence": 0.3,
+    "energy": 0.85
+   },
+   "description": "Colour bass: a wide Prism chord is the vocoder's carrier, so the bass 'speaks' the chords. Route a growl track to it as the modulator for the full effect; on its own it uses the vocoder's built-in gated rhythm.",
+   "inspired_by": "colour bass (Chime / Ace Aura / Au5 / Virtual Riot): a growl's motion imposed on a chord via a vocoder",
+   "techniques": [
+    "Carrier = the chord, modulator = a growl's audio (Mod route) - the growl talks in harmony",
+    "The vocoder's low band is kept off the sub; OTT brings the vocoded bands back up",
+    "Without a routed growl the vocoder's own gated rhythm chops the chord"
+   ],
+   "instrument": "prism",
+   "params": {
+    "a wave": 0.2857,
+    "a uni": 0.6667,
+    "a det": 0.4,
+    "a sprd": 0.8,
+    "a lvl": 0.8,
+    "b wave": 0.4286,
+    "b uni": 0.3333,
+    "b det": 0.3,
+    "b lvl": 0.5,
+    "ftype": 0.0,
+    "cut": 0.85,
+    "res": 0.1,
+    "drive": 0.2,
+    "fenv": 0.5,
+    "amp a": 0.005,
+    "amp d": 0.4,
+    "amp s": 1.0,
+    "amp r": 0.08,
+    "sub": 0.0,
+    "glide": 0.0,
+    "drift": 0.0,
+    "vsat": 0.3,
+    "width": 0.6,
+    "mono lo": 0.6,
+    "rv mix": 0.0,
+    "dl mix": 0.0
+   },
+   "fx_chain": [
+    {
+     "effect": "Split Drive",
+     "params": {
+      "split": 0.37,
+      "drive": 0.6,
+      "mode": 0.333,
+      "mix": 1.0,
+      "mono low": 1.0
+     },
+     "why": "fold distortion of the whole chord: intermodulation and growl harmonics (the raw colour-bass texture), the lows kept clean and mono"
+    },
+    {
+     "effect": "Colour Bass",
+     "params": {
+      "follow": 0.5,
+      "mode": 0.0,
+      "q": 0.55,
+      "low": 0.67,
+      "span": 0.5,
+      "glide": 0.3,
+      "tilt": 0.55,
+      "keep lo": 0.5,
+      "spread": 0.3,
+      "drive": 0.25,
+      "mix": 0.85
+     },
+     "why": "tunes the distorted chord back onto its own notes (follow = own: the chord this track plays), so the distortion's off-key partials ring on chord tones - the pitch-map / resonator colour-bass sound with no routing (follow = song does the same for a growl track over the song's chords)"
+    },
+    {
+     "effect": "Vocoder",
+     "params": {
+      "source": 0.84,
+      "bands": 0.75,
+      "lo": 0.35,
+      "hi": 0.75,
+      "q": 0.6,
+      "attack": 0.05,
+      "release": 0.15,
+      "formant": 0.5,
+      "modgain": 0.6,
+      "cargain": 0.6,
+      "hiss": 0.1
+     },
+     "why": "its built-in gated talker chops the tuned chord into a rhythm (route a growl track as the modulator for the classic vocoded version)"
+    },
+    {
+     "effect": "OTT",
+     "params": {
+      "depth": 0.5,
+      "stages": 0.4
+     },
+     "why": "two OTT stages in series bring the resonated bands back up"
+    },
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.45,
+      "attack": 0.05,
+      "hold": 0.1,
+      "release": 0.18
+     },
+     "why": "kick ducking"
+    }
+   ],
+   "automation": [
+    {
+     "target": "fx:Vocoder.release",
+     "sections": [
+      "drop"
+     ],
+     "shape": "steps",
+     "period": 4,
+     "steps": [
+      0.3,
+      0.15,
+      0.3,
+      0.1
+     ],
+     "why": "shorter release in the busy bars"
+    }
+   ],
+   "composition": {
+    "mode": "hold",
+    "register": [
+     45,
+     72
+    ],
+    "gate": 1.0,
+    "voicing": "add9",
+    "pitch": {
+     "vibrato": false
+    },
+    "rhythm": "whole-bar chords; the rhythm comes from the modulator",
+    "note_lengths": "a bar per chord",
+    "voicing_notes": "triads or add9 in close position between A2 and C5"
+   },
+   "mix": {
+    "level_db": -9,
+    "width": 0.6,
+    "mono_below_hz": 150,
+    "sidechain": {},
+    "reverb": 0.05,
+    "pan": 0
+   },
+   "sources": [
+    "https://chimetunes.net/faq",
+    "https://genreexplorer.futureproofmusicschool.com/genre/colour-bass",
+    "https://bassgorilla.com/ableton-vocoder-tutorial-bass-growl/"
+   ],
+   "notes": "Vocoder 'source' index = floor(v*6): 0 auto, 1 aux only -> 0.25 = aux only (checked in vocoder.rs). 'lo' keeps the vocoder off the lows per the BassGorilla tip. Split Drive param is 'mono low' (space)."
+  },
+  {
+   "id": "wide_supersaw_pad",
+   "name": "Wide Supersaw Pad",
+   "role": "pad",
+   "genres": [
+    "future bass",
+    "trance",
+    "dubstep"
+   ],
+   "styles": [
+    "melodic dubstep",
+    "progressive"
+   ],
+   "tags": [
+    "supersaw",
+    "wide"
+   ],
+   "mood": {
+    "valence": 0.5,
+    "energy": 0.6
+   },
+   "priority": 0.3,
+   "description": "A wide supersaw pad in open voicings with a slow attack, its lows cut, pumping under the kick in the drops.",
+   "inspired_by": "detuned saws, slow attack, low-pass warmth, wide reverb; kept out of the low end",
+   "techniques": [
+    "Open voicings (1-5-9-3), nothing below about E3",
+    "A high-pass keeps the pad off the bass",
+    "The duck is off in the breaks and deep in the drops"
+   ],
+   "instrument": "prism",
+   "params": {
+    "a wave": 0.2857,
+    "a uni": 1.0,
+    "a det": 0.5,
+    "a sprd": 1.0,
+    "a lvl": 0.6,
+    "b wave": 0.1429,
+    "b uni": 0.6667,
+    "b det": 0.4,
+    "b sprd": 1.0,
+    "b lvl": 0.5,
+    "sub": 0.0,
+    "ftype": 0.25,
+    "cut": 0.5,
+    "res": 0.1,
+    "drive": 0.05,
+    "fenv": 0.62,
+    "flt a": 0.3,
+    "flt d": 0.6,
+    "flt s": 0.5,
+    "amp a": 0.35,
+    "amp d": 0.6,
+    "amp s": 0.9,
+    "amp r": 0.55,
+    "drift": 0.0,
+    "glide": 0.0,
+    "fmodel": 1.0,
+    "blend": 0.35,
+    "width": 0.85,
+    "mono lo": 0.6,
+    "air": 0.5,
+    "warm": 0.3,
+    "clip": 0.15,
+    "dl mix": 0.12,
+    "rv mix": 0.5,
+    "rv size": 0.85,
+    "ch mix": 0.2,
+    "a xuni": 0.5556
+   },
+   "fx_chain": [
+    {
+     "effect": "Vox Filter",
+     "params": {
+      "hp": 0.55,
+      "slope": 0.6,
+      "lp": 1.0,
+      "res": 0.0,
+      "mix": 1.0
+     },
+     "why": "high-pass the pad out of the bass region (~150-250 Hz)"
+    },
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.5,
+      "attack": 0.02,
+      "hold": 0.04,
+      "release": 0.3
+     },
+     "why": "pump with the kick in drops"
+    }
+   ],
+   "automation": [
+    {
+     "target": "cut",
+     "sections": [
+      "low"
+     ],
+     "shape": "ramp",
+     "range": [
+      0.4,
+      0.6
+     ],
+     "why": "opens slowly through intros and breaks"
+    },
+    {
+     "target": "fx:Ducker.depth",
+     "sections": [
+      "low"
+     ],
+     "shape": "hold",
+     "range": [
+      0.0,
+      0.0
+     ],
+     "why": "no pump in the breaks"
+    },
+    {
+     "target": "fx:Ducker.depth",
+     "sections": [
+      "drop"
+     ],
+     "shape": "hold",
+     "range": [
+      0.5,
+      0.5
+     ],
+     "why": "pumps in the drop"
+    }
+   ],
+   "composition": {
+    "mode": "hold",
+    "register": [
+     52,
+     84
+    ],
+    "gate": 1.0,
+    "voicing": "open",
+    "pitch": {
+     "vibrato": false
+    },
+    "rhythm": "whole-bar chords, legato",
+    "note_lengths": "1-2 bars",
+    "voicing_notes": "open voicings (1-5-9-3)"
+   },
+   "mix": {
+    "level_db": -15,
+    "width": 0.85,
+    "mono_below_hz": 160,
+    "sidechain": {
+     "depth": 0.5,
+     "attack": 0.02,
+     "hold": 0.04,
+     "release": 0.3
+    },
+    "reverb": 0.5,
+    "delay": 0.12,
+    "delay_beats": 0.75,
+    "pan": 0
+   },
+   "sources": [
+    "https://violetrecording.com/how-to-make-a-pad-sound/",
+    "https://musicradar.com/tuition/tech/6-ways-to-personalise-your-pad-sound-618062",
+    "https://www.ableton.com/en/blog/pad-it-out-10-ways-make-distinctive-pad-sounds/"
+   ],
+   "notes": "From Prism_Radio_Wide_Pad. Vox Filter hp value -> Hz unknown here; [inference] 150-250 Hz. Osc A at 12 unison voices (a xuni +5)."
+  },
+  {
+   "id": "evolving_pad",
+   "name": "Evolving Pad",
+   "role": "pad",
+   "genres": [
+    "ambient",
+    "dubstep",
+    "future bass",
+    "lofi"
+   ],
+   "styles": [
+    "chill",
+    "melodic dubstep"
+   ],
+   "tags": [
+    "evolving",
+    "ambient"
+   ],
+   "mood": {
+    "valence": 0.2,
+    "energy": 0.3
+   },
+   "description": "An organ-and-spectral pad whose wave positions drift on slow free LFOs, with a breathing reverb.",
+   "inspired_by": "layers + heavy modulation, unsynced free-running LFOs, slow modulation of modulation",
+   "techniques": [
+    "Two slow, unsynced LFOs move the wave positions and the cutoff",
+    "sus2 / add9 clusters, held for bars"
+   ],
+   "instrument": "prism",
+   "params": {
+    "a wave": 0.7143,
+    "a warp": 0.3,
+    "a uni": 0.5,
+    "a det": 0.35,
+    "b wave": 1.0,
+    "b warp": 0.2,
+    "b uni": 0.3333,
+    "b lvl": 0.5,
+    "noise": 0.05,
+    "noise c": 0.6,
+    "ftype": 0.0,
+    "cut": 0.55,
+    "res": 0.2,
+    "fenv": 0.5,
+    "amp a": 0.5,
+    "amp d": 0.7,
+    "amp s": 0.9,
+    "amp r": 0.7,
+    "l1 rate": 0.2,
+    "l1 shp": 0.0,
+    "l2 rate": 0.1,
+    "l2 shp": 0.25,
+    "drift": 0.3,
+    "glide": 0.0,
+    "x l1cut": 0.65,
+    "x l2awp": 0.7,
+    "x l2bwp": 0.65,
+    "width": 0.8,
+    "mono lo": 0.6,
+    "air": 0.4,
+    "ch mix": 0.3,
+    "rv mix": 0.55,
+    "rv size": 0.9,
+    "ph mix": 0.15
+   },
+   "fx_chain": [
+    {
+     "effect": "Vox Filter",
+     "params": {
+      "hp": 0.55,
+      "mix": 1.0
+     },
+     "why": "keep it out of the low end"
+    }
+   ],
+   "automation": [
+    {
+     "target": "rv mix",
+     "sections": [
+      "any"
+     ],
+     "shape": "sine",
+     "range": [
+      0.4,
+      0.65
+     ],
+     "period": 16,
+     "why": "the reverb breathes"
+    }
+   ],
+   "composition": {
+    "mode": "hold",
+    "register": [
+     57,
+     86
+    ],
+    "gate": 1.0,
+    "voicing": "add9",
+    "pitch": {
+     "vibrato": false
+    },
+    "rhythm": "very long notes",
+    "note_lengths": "2-8 bars",
+    "voicing_notes": "sus2 / add9 clusters"
+   },
+   "mix": {
+    "level_db": -17,
+    "width": 0.8,
+    "mono_below_hz": 160,
+    "reverb": 0.55,
+    "pan": 0
+   },
+   "sources": [
+    "https://www.syntorial.com/tutorials/synth-quickie-evolving-pad/",
+    "https://musicradar.com/tuition/tech/6-ways-to-personalise-your-pad-sound-618062"
+   ],
+   "notes": "a wave 0.7143 = organ, b wave 1.0 = spectral; awp/bwp = wave position dests; l1 sync left 0 (free-running, unsynced as advised). Guess values."
+  },
+  {
+   "id": "granular_freeze_pad",
+   "name": "Granular Freeze Pad",
+   "role": "pad",
+   "genres": [
+    "ambient",
+    "dubstep"
+   ],
+   "styles": [
+    "colour bass"
+   ],
+   "tags": [
+    "granular",
+    "freeze"
+   ],
+   "mood": {
+    "valence": -0.1,
+    "energy": 0.3
+   },
+   "description": "A simple supersaw smeared by the Hypergrowl's grain cloud, frozen on the last bar before a build.",
+   "inspired_by": "Virtual Riot granular pad: grains randomly jump an octave, kept in key",
+   "techniques": [
+    "Grains with a little pitch randomness and reverse",
+    "Freeze the grain buffer on the last bar of a break"
+   ],
+   "instrument": "prism",
+   "params": {
+    "a wave": 0.2857,
+    "a uni": 0.6667,
+    "a det": 0.3,
+    "ftype": 0.0,
+    "cut": 0.6,
+    "amp a": 0.4,
+    "amp s": 0.9,
+    "amp r": 0.6,
+    "drift": 0.0,
+    "glide": 0.0,
+    "width": 0.7,
+    "rv mix": 0.3,
+    "rv size": 0.8
+   },
+   "fx_chain": [
+    {
+     "effect": "Rainbow Hypergrowl",
+     "params": {
+      "drive": 0.1,
+      "fold": 0.0,
+      "gmix": 0.7,
+      "gtime": 0.5,
+      "gsize": 0.6,
+      "gdens": 0.6,
+      "gspray": 0.4,
+      "gpitch": 0.5,
+      "grand": 0.35,
+      "grev": 0.2,
+      "gfb": 0.3,
+      "gwidth": 0.8,
+      "freeze": 0.0,
+      "mix": 0.6
+     },
+     "why": "grain cloud with octave-ish pitch spray and freeze"
+    },
+    {
+     "effect": "Vox Filter",
+     "params": {
+      "hp": 0.55,
+      "mix": 1.0
+     },
+     "why": "keep it out of the low end"
+    }
+   ],
+   "automation": [
+    {
+     "target": "fx:Rainbow Hypergrowl.freeze",
+     "sections": [
+      "low"
+     ],
+     "shape": "tail",
+     "range": [
+      0.0,
+      1.0
+     ],
+     "period": 4,
+     "why": "frozen for the last bar of the break"
+    }
+   ],
+   "composition": {
+    "mode": "hold",
+    "register": [
+     55,
+     84
+    ],
+    "gate": 1.0,
+    "voicing": "add9",
+    "pitch": {
+     "vibrato": false
+    },
+    "rhythm": "long notes",
+    "note_lengths": "1-4 bars",
+    "voicing_notes": "triads with a ninth"
+   },
+   "mix": {
+    "level_db": -17,
+    "width": 0.8,
+    "mono_below_hz": 160,
+    "reverb": 0.3,
+    "pan": 0
+   },
+   "sources": [
+    "https://www.arturia.com/stories/virtual-riot"
+   ],
+   "notes": "Hypergrowl grain param meanings beyond names are guessed; grand = random grain pitch amount (guess)."
+  }
+ ]
+}

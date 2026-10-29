@@ -1,0 +1,12 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# a brighter, more open brass stack for the big reveal
+name = "Bright Braam"
+type = cinema
+engine=0.5000
+length=0.5710
+bright=0.8500
+grit=0.3000
+space=0.5000
+sub=0.4000
+detune=0.3500
+release=0.3000

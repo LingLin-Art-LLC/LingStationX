@@ -1,0 +1,10 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# the yoi vowel sweep with a comb an octave up following it
+name = "yoi comb"
+type = growl
+table=0.667 pos=0.600 ftype=1.000 vow=0.080 res=0.500 drv=0.500 glid=0.200 comb=0.350
+c_tune=0.750 c_fb=0.880 sub=0.500 l1_len=0.400 l1_int=1.000 l1_loop=1.000 l1_trig=1.000
+l1_p0=0.000 l1_p1=0.125 l1_p2=0.250 l1_p3=0.375 l1_p4=0.500 l1_p5=0.625 l1_p6=0.750 l1_p7=0.875
+l1_p8=1.000 l1_p9=0.938 l1_p10=0.875 l1_p11=0.812 l1_p12=0.750 l1_p13=0.688 l1_p14=0.625
+l1_p15=0.562 m_l1v=1.000 m_l1k=0.750
+fx OTT depth=0.550

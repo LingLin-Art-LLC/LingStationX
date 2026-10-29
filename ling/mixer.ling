@@ -55,7 +55,7 @@ fn mixer_panel(x, y, w, h) {
 
 fn mixer_strip_h(t) {
     bind nfx = daw_fx_count(t)
-    return 92.0 + 22.0 + nfx * 22.0 + 4.0
+    return 92.0 + 22.0 + nfx * 38.0 + 4.0
 }
 
 fn mixer_strip(t, x, y, w, h) {
@@ -121,10 +121,10 @@ fn mixer_strip(t, x, y, w, h) {
     bind nfx = daw_fx_count(t)
     bind f = 0.0
     while f < nfx {
-        mixer_fx_row(t, f, nx, fy + f * 22.0, nw, col)
+        mixer_fx_row(t, f, nx, fy + f * 38.0, nw, col)
         bind f = f + 1.0
     }
-    bind add_y = fy + nfx * 22.0
+    bind add_y = fy + nfx * 38.0
     if u_chip("addfx" + num_str(t), nx, add_y, nw, 18.0, "+ Add FX", false, col) {
         st_set("sel_t", t)
         modal_open("fxpicker")
@@ -136,26 +136,46 @@ fn mixer_fx_row(t, f, x, y, w, col) {
     bind name = daw_fx_name(t, f)
     bind byp = daw_fx_bypassed(t, f) > 0.5
     bind id = num_str(t) + "_" + num_str(f)
-    g_rrect_a(x, y, w, 20.0, 4.0, C_BG_DEEP, 0.5)
+    g_rrect_a(x, y, w, 36.0, 4.0, C_BG_DEEP, 0.5)
     bind lab = num_str(f + 1.0) + ": " + name
     ki_icon(name, x + 12.0, y + 10.0, 16.0)
-    g_text_fit(x + 24.0, y + 3.0, w - 116.0, 11.0, sel(byp, C_TEXT_DIM, C_TEXT), lab)
-    bind bx = x + w - 92.0
+    # right to left: the three icon buttons, the bypass check (as wide as its label), then the name in what is left
+    bind ix = x + w - 50.0
+    bind bx = ix - 4.0 - (20.0 + g_text_w(12.0, "Byp"))
+    g_text_fit(x + 24.0, y + 3.0, bx - 6.0 - (x + 24.0), 11.0, sel(byp, C_TEXT_DIM, C_TEXT), lab)
     if u_check("byp" + id, bx, y + 2.0, "Byp", byp) {
         daw_undo_push()
         daw_fx_bypass(t, f, sel(byp, 0.0, 1.0))
     }
-    bind ix = x + w - 50.0
     if u_icon_button("fu" + id, ix, y + 2.0, 15.0, 16.0, "arrow_up", 8.0, col, false) { daw_undo_push()
         daw_fx_move(t, f, 0.0 - 1.0) }
     if u_icon_button("fd" + id, ix + 16.0, y + 2.0, 15.0, 16.0, "arrow_down", 8.0, col, false) { daw_undo_push()
         daw_fx_move(t, f, 1.0) }
     if u_icon_button("fx" + id, ix + 32.0, y + 2.0, 15.0, 16.0, "x", 8.0, col, false) { daw_undo_push()
         daw_fx_remove(t, f) }
-    if u_hot(x, y, w - 96.0, 20.0) && u_pressed() && u_double() {
+    if u_hot(x, y, bx - x - 4.0, 20.0) && u_pressed() && u_double() {
         st_set("fx_view_t", t)
         st_set("fx_view_i", f)
         modal_open("fxview")
+    }
+    # dry / wet of the whole effect (any effect): drag, double-click for fully wet, right-click to automate it
+    bind wet = daw_fx_wet(t, f)
+    g_text(x + 6.0, y + 22.0, 9.0, C_TEXT_DIM, "dry/wet")
+    bind sx = x + max(50.0, g_text_w(9.0, "dry/wet") + 12.0)
+    bind sw = x + w - 8.0 - max(38.0, g_text_w(9.0, "100%") + 6.0) - sx
+    bind wv = ul_slider(sx, y + 18.0, sw, wet, 0.0, 1.0, col)
+    if u_has(wv) {
+        if u_pressed() { daw_undo_push() }
+        daw_fx_set_wet(t, f, wv)
+    }
+    g_text_r(x + w - 6.0, y + 22.0, 9.0, C_TEXT, num_str(round(wet * 100.0)) + "%")
+    if u_hot(sx, y + 18.0, sw, 16.0) {
+        u_tip("Dry/wet of this effect: 0% is only the input, 100% only the effect. Double-click: 100%. Right-click: automate it.")
+        if u_double() && st_get("blk", 0.0) < 0.5 {
+            daw_undo_push()
+            daw_fx_set_wet(t, f, 1.0)
+        }
+        if u_rpressed() { kn_open("fxws" + sel(t < 0.0, "m", num_str(t)) + "_" + num_str(f)) }
     }
 }
 

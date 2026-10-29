@@ -1,0 +1,13 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# a falling zap into a fading tone - the ship jumps away
+name = "Warp Out"
+type = cinema
+engine=0.1000
+length=0.4290
+sync=0.0000
+amount=1.0000
+curve=0.8000
+noise=0.1500
+grit=0.2500
+space=0.5000
+motion=0.6000

@@ -103,6 +103,8 @@ fn kb_duplicate() {
         daw_note_set(t, c, idx, "pan", list_get(notes, ni * 7.0 + 4.0))
         daw_note_set(t, c, idx, "cutoff", list_get(notes, ni * 7.0 + 5.0))
         daw_note_set(t, c, idx, "reso", list_get(notes, ni * 7.0 + 6.0))
+        bind xt = daw_nx_text(t, c, ni)
+        if xt != "" { daw_nx_set_text(t, c, idx, xt) }
         st_lpush("rnew", idx)
         bind i = i + 1.0
     }

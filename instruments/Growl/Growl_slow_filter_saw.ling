@@ -1,0 +1,9 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# long four-bar filter sweep on a detuned saw: the build-up chord
+name = "slow filter saw"
+type = growl
+table=0.000 uni=0.667 detn=0.300 cut=0.250 res=0.400 drv=0.250 wide=0.500 verb=0.250 sub=0.300
+l1_len=1.000 l1_int=1.000 l1_loop=1.000 l1_trig=0.000 l1_p0=0.000 l1_p1=0.125 l1_p2=0.250
+l1_p3=0.375 l1_p4=0.500 l1_p5=0.625 l1_p6=0.750 l1_p7=0.875 l1_p8=1.000 l1_p9=0.875
+l1_p10=0.750 l1_p11=0.625 l1_p12=0.500 l1_p13=0.375 l1_p14=0.250 l1_p15=0.125 m_l1c=1.000
+fx Imager width=0.700

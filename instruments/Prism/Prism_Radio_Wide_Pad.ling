@@ -1,0 +1,10 @@
+# Ling Prism patch - edit freely; load from the Parameters tab
+# slow supersaw pad: sides louder than the middle, ladder filter, wide, warm and airy
+name = "Radio Wide Pad"
+type = prism
+drift=0.0000 glide=0.0000 tempo=0.5700 a_wave=0.2857 a_uni=1.0000 a_det=0.5000
+a_sprd=1.0000 a_lvl=0.6000 b_wave=0.1429 b_uni=0.6667 b_det=0.4000 b_sprd=1.0000
+b_lvl=0.5000 sub=0.1500 fmodel=1.0000 cut=0.5000 res=0.1000 drive=0.0500 fenv=0.6200
+flt_a=0.3000 flt_d=0.6000 flt_s=0.5000 amp_a=0.3500 amp_d=0.6000 amp_s=0.9000
+amp_r=0.5500 blend=0.3500 width=0.8500 mono_lo=0.6000 air=0.5000 warm=0.3000
+clip=0.1500 dl_mix=0.1200 rv_mix=0.5000 rv_size=0.8500 out=1.0000

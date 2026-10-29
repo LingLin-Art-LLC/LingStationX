@@ -9,6 +9,24 @@
 fn rvc_methods() { return ["rmvpe", "harvest", "crepe", "pm"] }
 
 # the RVC install: the one set in Settings, else the usual place on this machine
+# Ling Singer (tools/singer): the MRVC install whose model code and weights/ it uses, and the singing model's folder
+fn singer_mrvc() {
+    bind d = st_get("singer_mrvc", "")
+    if d != "" { return d }
+    if file_exists("C:/Users/User/Programs/MRVC/rmvpe.py") { return "C:/Users/User/Programs/MRVC" }
+    return rvc_folder()
+}
+
+# sing the track's notes and lyrics with the trained voice, on a new audio track (the Voice Skin job shows the progress)
+fn singer_start(t) {
+    bind ok = daw_singer_start(t, singer_mrvc(), st_get("singer_voice", "LingSinger"), st_get("singer_dir", "models/singer"), 0.0)
+    if ok {
+        st_set("rvc_busy", 1.0)
+        st_set("rvc_pct", 0.0)
+    }
+    st_set("status", daw_status())
+}
+
 fn rvc_folder() {
     bind d = st_get("rvc_dir", "")
     if d == "" && file_exists("E:/SannyChat/talk/hubert_base.pt") { return "E:/SannyChat/talk" }

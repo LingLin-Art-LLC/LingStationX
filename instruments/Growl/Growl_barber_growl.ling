@@ -1,0 +1,9 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# the shifter swept up in a saw on every note: an endlessly rising growl
+name = "barber growl"
+type = growl
+table=0.333 pos=0.400 fshift=0.535 cut=0.650 res=0.350 drv=0.500 sub=0.550 l1_len=0.200
+l1_int=0.500 l1_loop=1.000 l1_trig=0.000 l1_p0=0.000 l1_p1=0.062 l1_p2=0.125 l1_p3=0.188
+l1_p4=0.250 l1_p5=0.312 l1_p6=0.375 l1_p7=0.438 l1_p8=0.500 l1_p9=0.562 l1_p10=0.625
+l1_p11=0.688 l1_p12=0.750 l1_p13=0.812 l1_p14=0.875 l1_p15=0.938 m_l1s=0.875 m_l1w=0.750
+fx Phaser rate=0.300 feedback=0.750

@@ -9,6 +9,8 @@ fn pc_sources(kind) {
     if kind == "voice" { return [mine, ["instruments/Voice", "", "voice"]] }
     if kind == "prism" { return [mine, ["instruments/Prism", "", "prism"]] }
     if kind == "drums" { return [mine, ["instruments", "", "drums"]] }
+    # Ling Cinema's presets are built in (instruments/Cinema holds the same sounds as files for the song generator)
+    if kind == "cinema" { return [mine] }
     return [mine, ["instruments", "", "synth"], ["instruments/Electronic GM", "Electronic: ", "synth"], ["instruments/GM", "GM: ", "synth"]]
 }
 
@@ -90,7 +92,8 @@ fn preset_chooser(t, id, x, y, w) {
     g_text_fit(x + 8.0, y + 6.0, bw - 34.0, 12.0, sel(cur == "", C_TEXT_DIM, C_TEXT_STRONG), sel(cur == "", "Choose a preset...", cur))
     ds_tile(x + bw - 20.0, y + 5.0, 14.0, "v", col, false)
     if hot {
-        u_tip("Browse the presets by category")
+        bind cdesc = sel(cur == "", "", daw_inst_preset_info(t, cur))
+        u_tip(sel(cdesc == "", "Browse the presets by category", cur + ": " + cdesc + "   (click to browse)"))
         if u_pressed() { pb_open(t) }
     }
 }
@@ -316,7 +319,7 @@ fn modal_presets() {
     bind visible = []
     bind i = 0.0
     while i < st_llen("pb_n") {
-        if (cat == "All" || st_lget("pb_c", i) == cat) && (ql == "" || str_find(str_lower(st_lget("pb_n", i)), ql) >= 0.0) { bind visible = list_push(visible, i) }
+        if (cat == "All" || st_lget("pb_c", i) == cat) && (ql == "" || str_find(str_lower(st_lget("pb_n", i)), ql) >= 0.0 || str_find(str_lower(daw_inst_preset_info(st_get("pb_t", 0.0), st_lget("pb_n", i))), ql) >= 0.0) { bind visible = list_push(visible, i) }
         bind i = i + 1.0
     }
     bind nv = len(visible)
@@ -368,6 +371,11 @@ fn modal_presets() {
         px_outline(rx, ry, cw, 22.0, sel(on, col, c_mix(C_BG_DEEP, col, sel(hot, 0.7, 0.3))), sel(on, 1.0, 0.6))
         px_rect(rx, ry, 4.0, 22.0, cc)
         g_text_fit(rx + 12.0, ry + 5.0, cw - 24.0 - sel(cat == "All", 88.0, 0.0), 12.0, sel(on, C_TEXT_STRONG, C_TEXT), nm)
+        if hot {
+            # what the preset is: its own words and what it measures as (presetinfo.rs)
+            bind dsc = daw_inst_preset_info(st_get("pb_t", 0.0), nm)
+            if dsc != "" { u_tip(nm + ": " + dsc) }
+        }
         if cat == "All" { g_text_r(rx + cw - 6.0, ry + 6.0, 9.0, C_TEXT_DIM, ec) }
         if hot && u_pressed() { pb_pick(t, ei) }
         bind k = k + 1.0
@@ -379,8 +387,8 @@ fn modal_presets() {
 }
 
 # ── plugin (instrument type) chooser ────────────────────────────────────────
-fn plugin_kinds() { return ["synth", "drums", "growl", "voice", "prism", "pluck", "sf2", "sampler"] }
-fn plugin_names() { return ["Ling Synth X", "Ling Membrane (drums)", "Ling Growl", "Ling Voice", "Ling Prism", "Ling Pluck (strings)", "SoundFont (.sf2)...", "Sampler (your own samples)"] }
+fn plugin_kinds() { return ["synth", "drums", "growl", "voice", "prism", "pluck", "chip", "cinema", "sf2", "sampler"] }
+fn plugin_names() { return ["Ling Synth X", "Ling Membrane (drums)", "Ling Growl", "Ling Voice", "Ling Prism", "Ling Pluck (strings)", "Ling Chip (8-bit / 16-bit)", "Ling Cinema (sound effects)", "SoundFont (.sf2)...", "Sampler (your own samples)"] }
 
 # swap the instrument of a track; clips, mixer, effects and automation stay.
 # The swap is queued and done at the start of the next frame: the panel being drawn still reads the old instrument's parameters.
@@ -411,6 +419,15 @@ fn plugin_swap_apply() {
     } else { st_set("status", "Could not switch the plugin") }
 }
 
+# is v in the list? (list_index answers 0 for "not found", which is also the first item)
+fn list_has(l, v) {
+    bind i = 0.0
+    while i < len(l) {
+        if list_get(l, i) == v { return true }
+        bind i = i + 1.0
+    }
+    return false
+}
 fn list_index(l, v) {
     bind i = 0.0
     while i < len(l) {

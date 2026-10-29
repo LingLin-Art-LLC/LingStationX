@@ -1,0 +1,7 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# sine-ish body with a two-octave pitch drop and the sub on the note: an 808-style kick bass
+name = "kick bass"
+type = growl
+table=0.000 pos=1.000 cut=0.300 res=0.100 penv=0.750 pdec=0.100 sub=0.800 sub_oct=1.000
+drv=0.300 amp_d=0.700 amp_s=0.300 amp_r=0.300
+fx Transient attack=0.750 sustain=0.500 out=0.300

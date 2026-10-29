@@ -1,0 +1,15 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# a 25 % square played twice: the trick of a quieter copy a few ticks late (via the volume sequence)
+name = "NES Echo Lead"
+type = chip
+duty=0.3300
+amp_s=0.9000
+m_rate=0.4300
+v_len=0.5000
+v_loop=0.4700
+v_s2=0.9000
+v_s3=0.8000
+v_s4=0.3500
+v_s5=0.4500
+v_s6=0.4500
+v_s7=0.4000

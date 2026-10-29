@@ -1,0 +1,15 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# square-ish bass with a folder, a hard on/off rhythm lane and a slow filter lane; multiband drive and OTT for the drop
+name = "Radio Riddim Growl"
+type = growl
+glid=0.0000 table=0.0000 pos=1.0000 fold=0.3000 asym=0.2000 cut=0.5000 res=0.2500
+drv=0.5000 shaper=1.0000 sub=0.7000 sub_sat=0.5000 mb_drv=0.6000 mb_xo=0.4000
+ott=0.5000 s_width=0.6000 mono_lo=0.7000 air=0.2500 tilt=0.5500 m_l1a=0.0000
+m_l2c=0.6250 wide=0.1500 verb=0.0800 l1_len=0.4000 l1_int=0.0000 l1_loop=1.0000
+l1_trig=1.0000 l1_p0=0.0000 l1_p1=0.0000 l1_p2=0.0000 l1_p3=1.0000 l1_p4=0.0000
+l1_p5=0.0000 l1_p6=1.0000 l1_p7=0.0000 l1_p8=0.0000 l1_p9=0.0000 l1_p10=0.0000
+l1_p11=1.0000 l1_p12=0.0000 l1_p13=1.0000 l1_p14=0.0000 l1_p15=1.0000 l2_len=0.2000
+l2_int=1.0000 l2_loop=1.0000 l2_trig=1.0000 l2_p0=0.0000 l2_p1=0.0381 l2_p2=0.1464
+l2_p3=0.3087 l2_p4=0.5000 l2_p5=0.6913 l2_p6=0.8536 l2_p7=0.9619 l2_p8=1.0000
+l2_p9=0.9619 l2_p10=0.8536 l2_p11=0.6913 l2_p12=0.5000 l2_p13=0.3087 l2_p14=0.1464
+l2_p15=0.0381 out=0.9350

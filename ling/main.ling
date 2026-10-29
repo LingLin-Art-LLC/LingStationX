@@ -14,6 +14,7 @@ use "icons.ling"
 use "kindicons.ling"
 use "keymatch.ling"
 use "duck.ling"
+use "chops.ling"
 use "shell.ling"
 use "actions.ling"
 use "modals.ling"
@@ -52,6 +53,14 @@ use "stomp.ling"
 use "mixai.ling"
 use "perf.ling"
 use "keys.ling"
+use "agent.ling"
+use "recipes.ling"
+use "chip.ling"
+use "cinema.ling"
+use "medley.ling"
+use "feel.ling"
+use "singer.ling"
+use "writer.ling"
 
 # ── layout ──
 bind MENU_H = 24.0
@@ -166,6 +175,7 @@ fn keyboard() {
             if tl_region_on() { tl_loop_region() } else { do_action("transport.loop") }
         }
         if key_pressed("p") { do_action("file.settings") }
+        if key_pressed("k") { do_action("agent.open") }
         # Ctrl+Shift+= / - : text size; Ctrl+= / - : zoom; Ctrl+0: text back to 100 %
         if key_pressed("=") || key_pressed("numpad+") {
             if shift { text_size_set(text_k() + 0.1) } else { kb_zoom(1.0) }
@@ -256,7 +266,8 @@ fn center_view(x, y, w, h) {
     else { sheet_view(x, y, w, h) }
 }
 
-fn draw_frame() {
+# background jobs (AI, RVC, cloud, renders ...): every frame, also while the drawing behind a dialog is cached
+fn jobs_tick() {
     plugin_swap_apply()
     cmp_ai_tick()
     derive_tick()
@@ -269,6 +280,13 @@ fn draw_frame() {
     rvc_tick()
     cloud_tick()
     as_tick()
+    wr_tick()
+    md_tick()
+    import_prep_tick()
+    agent_tick()
+}
+
+fn draw_frame() {
     bind W = get_width()
     bind H = get_height()
     g_rect(0.0, 0.0, W, H, C_BG_APP)
@@ -424,6 +442,11 @@ bind start = do {
     ul_theme()
     bind f = font_load("assets/font.ttf")
     if f < 0.0 { bind f = font_load("../assets/font.ttf") }
+    # Unicode: whatever font.ttf has no glyph for (accents, Cyrillic, Arabic, Hangul ...) is drawn and
+    # measured with Daemon Sans, sized to font.ttf's capitals (660 / 750 = 0.88)
+    bind uf = font_load("assets/fonts/DaemonSans.ttf")
+    if uf < 0.0 { bind uf = font_load("../assets/fonts/DaemonSans.ttf") }
+    if f >= 0.0 && uf >= 0.0 { font_fallback(f, uf, 0.88) }
     st_set("font", f)
     lyr_fonts_load()
     st_set("default_root", fs_cwd())
@@ -484,6 +507,8 @@ bind start = do {
         # the launcher passes this when the ling build has no language-model builtins (llm_*): AI stays off instead of the app stopping
         if list_get(args, ai) == "--no-ai" { st_set("ai_off", 1.0) }
         if list_get(args, ai) == "--name" { st_set("shot_name", list_get(args, ai + 1.0)) }
+        # profiling: --prof N prints the average frame time of every N frames
+        if list_get(args, ai) == "--prof" { st_set("prof_n", to_number(list_get(args, ai + 1.0))) }
         # scripted input:  --drive "frame,x,y,down,rdown;..."  --scroll "frame,amount;..."  --do "frame,action;..."
         if list_get(args, ai) == "--drive" {
             st_set("fake_on", 1.0)
@@ -532,16 +557,34 @@ bind start = do {
     }
     bind frame = 0.0
     while window_is_open() && st_get("quit", 0.0) < 0.5 {
+        bind t_work = time_now()
         st_set("frame", frame)
         px_theme(st_get("theme_black", 0.0))
         u_begin()
         bind overlay = st_get("menu_open", 0.0 - 1.0) >= 0.0 || st_get("ctx_open", 0.0) > 0.5 || st_get("modal", "") != "" || st_get("cb_open", "") != ""
         st_set("blk", sel(overlay, 1.0, 0.0))
-        draw_frame()
-        # the menu bar stays interactive while its own popup is open
-        st_set("blk", sel(st_get("ctx_open", 0.0) > 0.5 || st_get("modal", "") != "", 1.0, 0.0))
-        menu_bar()
-        draw_floating()
+        jobs_tick()
+        # behind a dialog the window cannot be used: it is drawn once and reused (refreshed twice a second, so a playhead still
+        # moves), and the frame time goes to the dialog - typing in it keeps up
+        bind mo = st_get("modal", "")
+        bind cached = false
+        if mo != "" && st_get("bg_modal", "") == mo && frame - st_get("bg_f", 0.0) < 30.0 && st_get("bg_w", 0.0) == get_width() && st_get("bg_h", 0.0) == get_height() {
+            bind cached = px_snap_load() > 0.5
+        }
+        if !cached {
+            draw_frame()
+            # the menu bar stays interactive while its own popup is open
+            st_set("blk", sel(st_get("ctx_open", 0.0) > 0.5 || st_get("modal", "") != "", 1.0, 0.0))
+            menu_bar()
+            draw_floating()
+            if mo != "" {
+                px_snap_save()
+                st_set("bg_modal", mo)
+                st_set("bg_f", frame)
+                st_set("bg_w", get_width())
+                st_set("bg_h", get_height())
+            } else { st_set("bg_modal", "") }
+        }
         st_set("blk", 0.0)
         bind act = menu_overlay()
         if act != "" { do_action(act) }
@@ -552,9 +595,15 @@ bind start = do {
         engine_sync()
         autosave_tick()
         u_end()
+        st_set("prof_w", st_get("prof_w", 0.0) + time_now() - t_work)
         present()
         bind frame = frame + 1.0
         if frame == 5.0 { st_set("t_start", time_now()) }
+        if st_get("prof_n", 0.0) > 0.5 && frame % st_get("prof_n", 0.0) == 0.0 {
+            println("[prof] rev ", daw_rev(), " frame ", frame, ": ", round((time_now() - st_get("prof_t", time_now())) / st_get("prof_n", 1.0) * 10000.0) / 10.0, " ms, script work ", round(st_get("prof_w", 0.0) / st_get("prof_n", 1.0) * 10000.0) / 10.0, " ms")
+            st_set("prof_t", time_now())
+            st_set("prof_w", 0.0)
+        }
         if shot_at > 0.0 && frame == shot_at {
             println("avg frame ms: ", (time_now() - st_get("t_start", 0.0)) / (shot_at - 5.0) * 1000.0)
             screenshot(st_get("shot_name", "lsx"))

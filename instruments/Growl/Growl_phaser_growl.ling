@@ -1,0 +1,10 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# growl through a deep notch phaser: the swirl that makes a static growl move
+name = "phaser growl"
+type = growl
+table=0.333 pos=0.500 cut=0.600 res=0.300 drv=0.450 sub=0.550 l1_len=0.400 l1_int=1.000
+l1_loop=1.000 l1_trig=0.000 l1_p0=0.000 l1_p1=0.038 l1_p2=0.146 l1_p3=0.309 l1_p4=0.500
+l1_p5=0.691 l1_p6=0.854 l1_p7=0.962 l1_p8=1.000 l1_p9=0.962 l1_p10=0.854 l1_p11=0.691
+l1_p12=0.500 l1_p13=0.309 l1_p14=0.146 l1_p15=0.038 m_l1w=0.875
+fx Phaser stages=0.750 rate=0.400 depth=0.900 feedback=0.300 mix=0.600
+fx OTT depth=0.500

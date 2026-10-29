@@ -1,0 +1,11 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# a dark, slow noise and saw rise for film tension, the flutter tightening as it climbs
+name = "Tension Riser"
+type = cinema
+amount=0.2500
+curve=0.8500
+bright=0.3500
+noise=0.5500
+grit=0.2500
+space=0.5000
+motion=0.7500

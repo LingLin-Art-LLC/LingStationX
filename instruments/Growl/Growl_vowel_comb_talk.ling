@@ -1,0 +1,10 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# talking vowels over a comb a fifth up: speech with a metallic throat
+name = "vowel comb talk"
+type = growl
+table=0.667 pos=0.400 ftype=1.000 vow=0.300 res=0.550 talk=0.550 t_rate=0.500 t_glid=0.400
+comb=0.400 c_tune=0.646 c_fb=0.880 drv=0.450 sub=0.500 l1_len=0.400 l1_int=1.000 l1_loop=1.000
+l1_trig=0.000 l1_p0=0.000 l1_p1=0.038 l1_p2=0.146 l1_p3=0.309 l1_p4=0.500 l1_p5=0.691
+l1_p6=0.854 l1_p7=0.962 l1_p8=1.000 l1_p9=0.962 l1_p10=0.854 l1_p11=0.691 l1_p12=0.500
+l1_p13=0.309 l1_p14=0.146 l1_p15=0.038 m_l1v=0.875
+fx OTT depth=0.500

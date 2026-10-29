@@ -1,0 +1,10 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# a triangle pitch drop - the 8-bit kick drum
+name = "NES Kick"
+type = chip
+wave=0.2000
+amp_d=0.3200
+amp_s=0.0000
+amp_r=0.0500
+sweep=0.0000
+sweep_time=0.2000

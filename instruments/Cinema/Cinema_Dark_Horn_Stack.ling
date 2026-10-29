@@ -1,0 +1,13 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# a slow, dark swell of horns that never quite opens
+name = "Dark Horn Stack"
+type = cinema
+engine=0.5000
+length=0.8570
+bright=0.2000
+grit=0.1500
+space=0.6500
+sub=0.7000
+detune=0.3000
+attack=0.3000
+release=0.4500

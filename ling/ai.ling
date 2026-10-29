@@ -407,7 +407,7 @@ fn artic_open(t) {
 fn artic_start(mode, t) {
     if st_get("ar_state", 0.0) > 0.5 { return 0.0 }
     daw_undo_push()
-    bind n = daw_artic_begin(mode, t, st_get("ar_count", 8.0), floor(time_now() * 10.0), st_get("ar_amt", 0.5), st_get("ar_prompt", ""))
+    bind n = daw_artic_begin(mode, t, st_get("ar_count", 8.0), floor(time_now() * 10.0), st_get("ar_amt", 0.5), st_get("ar_prompt", ""), st_get("ar_phrase", 0.0))
     if n < 0.5 {
         daw_artic_end()
         st_set("ar_msg", "Nothing to automate: every parameter of that track is a switch, a level or already has a lane")
@@ -442,6 +442,7 @@ fn artic_finish(used_model) {
     st_set("ar_state", 0.0)
     bind how = sel(used_model, "Qwen chose the articulations: ", "Chose the articulations locally (no model): ")
     st_set("status", how + info + " (Ctrl+Z undoes)")
+    println("[artic] ", how + info)
     st_set("ar_msg", "")
     if st_get("modal", "") == "artic" { modal_close() }
 }
@@ -499,4 +500,65 @@ fn artic_tick() {
             }
         }
     }
+}
+
+# ── Growl technique: the track's MIDI re-performed as a dubstep bass (see growlskin.rs in ling-daw) ───────────────────────
+# the selected track when it is a Growl, else the first Growl track
+fn gskin_track(t) {
+    if daw_track_kind(t) == "growl" { return t }
+    bind k = 0.0
+    while k < daw_track_count() {
+        if daw_track_kind(k) == "growl" { return k }
+        bind k = k + 1.0
+    }
+    return t
+}
+
+fn gskin_open(t0) {
+    bind t = gskin_track(t0)
+    st_set("gs_t", t)
+    if st_has("gs_amt") < 0.5 { st_set("gs_amt", 0.75) }
+    if st_has("gs_flair") < 0.5 { st_set("gs_flair", 0.45) }
+    if st_has("gs_style") < 0.5 { st_set("gs_style", 0.0) }
+    st_set("gs_msg", "")
+    modal_open("gskin")
+}
+
+fn gskin_styles() { return ["auto", "riddim", "brostep", "neuro", "melodic"] }
+
+fn gskin_run(t, style) {
+    daw_undo_push()
+    bind r = daw_artic_skin(t, style, st_get("gs_amt", 0.75), st_get("gs_flair", 0.45), floor(time_now() * 100.0))
+    st_set("gs_msg", r)
+    st_set("status", r + " (Ctrl+Z undoes)")
+    on_tracks_changed()
+}
+
+fn modal_gskin() {
+    win_begin("Growl technique", 600.0, 400.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    bind t = st_get("gs_t", 0.0)
+    g_text(x + 16.0, y + 6.0, 12.0, C_TEXT, "Re-perform " + daw_track_name(t) + " as a dubstep bass: same notes, played with technique.")
+    g_text(x + 16.0, y + 40.0, 12.0, C_TEXT_DIM, "Style")
+    bind sidx = st_get("gs_style", 0.0)
+    bind names = ["Auto (read the part)", "Riddim (gaps, half-time)", "Brostep (talking, gallops)", "Neuro (16ths, screech)", "Melodic (longer, more glide)"]
+    bind ns = u_combo("gs_style_c", x + 90.0, y + 36.0, 200.0, 22.0, names, sidx)
+    if ns >= 0.0 { st_set("gs_style", ns) }
+    g_text(x + 16.0, y + 76.0, 12.0, C_TEXT_DIM, "Technique")
+    bind av = u_hslider("gs_amt_s", x + 90.0, y + 72.0, 200.0, 20.0, st_get("gs_amt", 0.75), 0.0, 1.0, C_GREEN)
+    if u_has(av) { st_set("gs_amt", av) }
+    g_text(x + 300.0, y + 76.0, 11.0, C_TEXT_DIM, sel(st_get("gs_amt", 0.75) < 0.35, "light: only the longest notes gated", sel(st_get("gs_amt", 0.75) < 0.75, "musical", "full: every long note chopped, deep envelopes")))
+    g_text(x + 16.0, y + 108.0, 12.0, C_TEXT_DIM, "Flair")
+    bind fv = u_hslider("gs_flair_s", x + 90.0, y + 104.0, 200.0, 20.0, st_get("gs_flair", 0.45), 0.0, 1.0, C_GREEN)
+    if u_has(fv) { st_set("gs_flair", fv) }
+    g_text(x + 300.0, y + 108.0, 11.0, C_TEXT_DIM, sel(st_get("gs_flair", 0.45) < 0.2, "straight: no bends or glides", "glides into some notes, chirps, fall-offs"))
+    th_wrap(x + 16.0, y + 140.0, 568.0, 11.0, C_TEXT_DIM, "Gating: held notes are chopped into each phrase's rhythm cell. Per hit: a filter pluck, a distortion spike, its own amp decay and sustain, wavetable steps and (talking styles) a vowel sweep. Phrases that lead into a bigger one become nested risers: retriggered notes climbing through the part's own scale, each with a rising saw bend, the cycles halving to 1/8, noise and drive coming up, then a breath before the drop. Pitch stays put otherwise: only glides, chirps of at most two semitones, a little detune per phrase. Sub and output level are never touched.", 8.0)
+    if u_button("gs_go", x + 16.0, y + 286.0, 200.0, 34.0, "Skin it", C_SEL) { gskin_run(t, list_get(gskin_styles(), st_get("gs_style", 0.0))) }
+    if u_button("gs_again", x + 226.0, y + 286.0, 200.0, 34.0, "Undo and try again", 0.0) {
+        daw_undo()
+        gskin_run(t, list_get(gskin_styles(), st_get("gs_style", 0.0)))
+    }
+    if st_get("gs_msg", "") != "" { th_wrap(x + 16.0, y + 330.0, 568.0, 11.0, C_TEXT, st_get("gs_msg", ""), 3.0) }
+    if u_button("gs_close", x + 500.0, y + 286.0, 84.0, 34.0, "Close", 0.0) { modal_close() }
 }

@@ -1,0 +1,12 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# six bright notes in a row up the major chord - an extra life
+name = "1-Up"
+type = chip
+duty=0.3300
+amp_d=0.7000
+amp_s=0.0000
+amp_r=0.1000
+arp=0.2000
+arp_speed=0.6000
+arp_oct=1.0000
+poly=0.0000

@@ -1,0 +1,8 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# detuned saws climbing two octaves with a little noise on top and a flutter that speeds up
+name = "Pitch Riser"
+type = cinema
+curve=0.7000
+noise=0.2500
+motion=0.5000
+detune=0.5000

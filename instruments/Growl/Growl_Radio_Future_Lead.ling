@@ -1,0 +1,7 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# nine-voice octave saw stack with an open filter, light OTT, air and width: the festival hook
+name = "Radio Future Lead"
+type = growl
+glid=0.0000 table=0.0000 uni=1.0000 stack=0.5000 detn=0.5000 cut=0.8000 res=0.1500
+drv=0.3000 amp_r=0.3000 sub=0.1500 mb_drv=0.2500 mb_xo=0.4000 ott=0.3500 s_width=0.8000
+mono_lo=0.5000 air=0.5500 tilt=0.6000 wide=0.5000 dely=0.2500 verb=0.3000 out=1.0000

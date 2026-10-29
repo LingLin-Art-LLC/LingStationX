@@ -1,0 +1,7 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# square wave folded by the sine shaper, formant a little up, multiband distortion centred on the mids
+name = "Radio Mid Bass"
+type = growl
+glid=0.0000 table=0.0000 pos=0.6000 cut=0.5000 res=0.2500 drv=0.6000 shaper=1.0000
+sub=0.5000 sub_sat=0.3000 mb_drv=0.7000 mb_xo=0.5000 formant=0.6500 ott=0.3000
+s_width=0.6500 mono_lo=0.7000 air=0.2000 tilt=0.5500 wide=0.2000 verb=0.0800 out=0.9350

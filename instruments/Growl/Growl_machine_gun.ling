@@ -1,0 +1,13 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# growl gated in sixteenths by lane 1 on the amp (tempo-synced), each gate a fresh bite of the folder
+name = "machine gun"
+type = growl
+table=0.333 pos=0.500 fold=0.200 cut=0.650 res=0.300 drv=0.500 sub=0.600 l1_len=0.200
+l1_int=0.000 l1_loop=1.000 l1_trig=1.000 l1_p0=0.000 l1_p1=0.000 l1_p2=0.000 l1_p3=1.000
+l1_p4=0.000 l1_p5=0.000 l1_p6=0.000 l1_p7=1.000 l1_p8=0.000 l1_p9=0.000 l1_p10=0.000
+l1_p11=1.000 l1_p12=0.000 l1_p13=0.000 l1_p14=0.000 l1_p15=1.000 l2_len=0.400 l2_int=1.000
+l2_loop=1.000 l2_trig=0.000 l2_p0=0.000 l2_p1=0.038 l2_p2=0.146 l2_p3=0.309 l2_p4=0.500
+l2_p5=0.691 l2_p6=0.854 l2_p7=0.962 l2_p8=1.000 l2_p9=0.962 l2_p10=0.854 l2_p11=0.691
+l2_p12=0.500 l2_p13=0.309 l2_p14=0.146 l2_p15=0.038 m_l1a=0.000 m_l2o=0.750 m_l2w=0.750
+fx OTT depth=0.600
+fx Transient attack=0.750 sustain=0.350 out=0.300

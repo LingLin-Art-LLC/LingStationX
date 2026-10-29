@@ -1,0 +1,12 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# a short, bright swipe for transitions and cuts
+name = "Air Swipe"
+type = cinema
+engine=0.3000
+length=0.1430
+sync=0.0000
+curve=0.2500
+bright=0.9500
+noise=1.0000
+width=0.9000
+doppler=0.5000

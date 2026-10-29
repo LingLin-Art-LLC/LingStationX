@@ -1,0 +1,12 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# a deep sub boom with a soft knock and almost no top - the downbeat of a drop
+name = "Sub Boom"
+type = cinema
+engine=0.2000
+amount=0.3500
+bright=0.2500
+space=0.3000
+sub=1.0000
+crack=0.1500
+metal=0.0000
+tail=0.5500

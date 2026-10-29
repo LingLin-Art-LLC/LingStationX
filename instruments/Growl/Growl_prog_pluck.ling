@@ -1,0 +1,8 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# clean saw pluck, the filter snapping shut, dotted delay and room: progressive house
+name = "prog pluck"
+type = growl
+table=0.000 uni=0.333 detn=0.200 cut=0.350 res=0.300 env_a=0.000 env_d=0.450 env_s=0.000
+amp_d=0.500 amp_s=0.350 amp_r=0.300 glid=0.000 dely=0.350 verb=0.300 wide=0.400 sub=0.200
+m_envc=1.000 m_velc=0.625
+fx Imager width=0.650

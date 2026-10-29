@@ -22,7 +22,229 @@ fn gr_read(name, v) {
     if name == "tempo" { return num_str(round(60.0 + v * 140.0)) }
     if name == "b rat" { return num_str(list_get([0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 7.0], round(v * 7.0))) }
     if name == "glid" { return num_str(round((0.005 + v * v * 0.35) * 1000.0)) }
+    if name == "c tune" || name == "penv" { return sel(v >= 0.5, "+", "") + num_str(round((v - 0.5) * sel(name == "penv", 96.0, 48.0))) + "st" }
+    if name == "c fb" { return sel(v >= 0.5, "+", "") + num_str(round((v * 2.0 - 1.0) * 97.0)) + "%" }
+    if name == "fshift" { return fxp_shift(v) }
+    if name == "pdec" { return num_str(round((0.004 + v * v * 0.8) * 1000.0)) + "ms" }
+    if name == "crush" { return sel(v < 0.005, "off", num_str(round(12.0 - v * 9.0)) + "bit") }
+    # the pro block (Growl and Prism share these names)
+    if name == "mb xo" { return num_str(round(60.0 * pow(2.0, v * 4.0))) + "hz" }
+    if name == "formant" { return fmt2(pow(2.0, (v - 0.5) * 3.0)) + "x" }
+    if name == "s width" || name == "width" { return num_str(round(v * 200.0)) + "%" }
+    if name == "mono lo" { return sel(v < 0.02, "off", num_str(round(40.0 * pow(10.0, v))) + "hz") }
+    if name == "tilt" { return sel(v >= 0.5, "+", "") + num_str(round((v - 0.5) * 12.0)) + "db" }
+    if name == "vel cut" || name == "blend" { return sel(v >= 0.5, "+", "") + num_str(round((v - 0.5) * 200.0)) + "%" }
+    if name == "l1 sync" || name == "l2 sync" { return sel(v < 0.03, "free", list_get(["2bar", "1bar", "1/2", "1/4", "1/4t", "1/8", "1/8t", "1/16"], clampf(floor((v - 0.03) / 0.97 * 8.0), 0.0, 7.0))) }
+    if name == "clip" || name == "air" || name == "warm" || name == "vsat" || name == "lad drv" || name == "ott" || name == "mb drv" || name == "sub sat" || name == "fm" { return sel(v < 0.005, "off", num_str(round(v * 100.0))) }
+    # the synthesis block: FM ratios, note-value lanes / LFOs, extra unison
+    if name == "fm r1" || name == "fm r2" || name == "fm r3" || name == "fm r4" { return num_str(list_get(gr_fm_ratios(), clampf(round(v * 15.0), 0.0, 15.0))) + "x" }
+    if name == "l1 div" || name == "l2 div" || name == "l3 div" || name == "l4 div" { return gr_div_name(v) }
+    if name == "a xuni" || name == "b xuni" { return "+" + num_str(round(v * 9.0)) }
     return num_str(round(v * 100.0))
+}
+
+# ── the synthesis block: FM, voices, note values, the user wavetable ─────────────────────────────────────────────────
+fn gr_fm_ratios() { return [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 16.0] }
+# note values for the lane / LFO `div` parameters (growl.rs NOTE_DIVS): T = triplet, . = dotted
+fn gr_divs() { return ["1/32", "1/16T", "1/16", "1/16.", "1/8T", "1/8", "1/8.", "1/4T", "1/4", "1/4.", "1/2T", "1/2", "1/2.", "1bar", "2bar", "4bar"] }
+fn gr_div_beats() { return [0.125, 0.16666667, 0.25, 0.375, 0.33333333, 0.5, 0.75, 0.66666667, 1.0, 1.5, 1.33333333, 2.0, 3.0, 4.0, 8.0, 16.0] }
+fn gr_div_name(v) {
+    bind i = round(v * 16.0)
+    if i < 0.5 { return "len" }
+    return list_get(gr_divs(), clampf(i - 1.0, 0.0, 15.0))
+}
+
+# a note-value stepper: "<" name ">" (0 = off, then the 16 note values); `name` is the parameter, `w` the width of the name box
+fn gr_div_stepper(t, id, x, y, name, off_label, col, tip) {
+    bind v = gr_get(t, name)
+    bind i = clampf(round(v * 16.0), 0.0, 16.0)
+    ds_tile(x, y, 16.0, "<", col, false)
+    if u_hot(x, y, 16.0, 16.0) {
+        u_tip(tip + " (previous)")
+        if u_pressed() { daw_undo_push() daw_inst_set(t, name, ((i + 16.0) % 17.0) / 16.0) }
+    }
+    bind lab = sel(i < 0.5, off_label, list_get(gr_divs(), i - 1.0))
+    px_outline(x + 19.0, y, 46.0, 16.0, sel(i < 0.5, ds_col("ink"), col), 0.6)
+    g_text_c(x + 42.0, y + 2.0, 10.0, sel(i < 0.5, C_TEXT_DIM, 16777215.0), lab)
+    if u_hot(x + 19.0, y, 46.0, 16.0) { u_tip(tip + ": " + lab) }
+    ds_tile(x + 68.0, y, 16.0, ">", col, false)
+    if u_hot(x + 68.0, y, 16.0, 16.0) {
+        u_tip(tip + " (next)")
+        if u_pressed() { daw_undo_push() daw_inst_set(t, name, ((i + 1.0) % 17.0) / 16.0) }
+    }
+}
+
+# FM and voices: four sine operators as the growl's source (or blended with the wavetable), and polyphony
+fn gr_synth(t, x, y, w) {
+    bind per = max(5.0, floor((w - 220.0) / 62.0))
+    bind rows = sel(per >= 10.0, 1.0, 2.0)
+    bind h = 40.0 + rows * 74.0
+    ds_frame(x, y, w, h, ds_col("asm"), "fm + voices")
+    gr_dk(t, x, y, per, 0.0, "fm", "fm", "asm", "FM block: 0 = the wavetable only, 100 = only the four FM operators (the classic FM growl); in between a blend")
+    gr_dk(t, x, y, per, 1.0, "fm idx", "index", "asm", "Modulation index: how hard the operators bend the carrier (matrix i moves it, so a lane or the env can wobble it)")
+    gr_dk(t, x, y, per, 2.0, "fm fb", "fdbk", "asm", "Feedback of operator 4: a sine that turns saw-like and gritty")
+    gr_dk(t, x, y, per, 3.0, "fm r1", "r1", "lit", "Ratio of operator 1, the carrier (heard at the note x this)")
+    gr_dk(t, x, y, per, 4.0, "fm r2", "r2", "lit", "Ratio of operator 2")
+    gr_dk(t, x, y, per, 5.0, "fm r3", "r3", "lit", "Ratio of operator 3")
+    gr_dk(t, x, y, per, 6.0, "fm r4", "r4", "lit", "Ratio of operator 4 (it has the feedback)")
+    gr_dk(t, x, y, per, 7.0, "fm 2", "op2", "func", "Level of operator 2: how much it modulates")
+    gr_dk(t, x, y, per, 8.0, "fm 3", "op3", "func", "Level of operator 3 (in the pair algorithm: its level as a second carrier)")
+    gr_dk(t, x, y, per, 9.0, "fm 4", "op4", "func", "Level of operator 4")
+    bind sx = x + w - 205.0
+    ds_word(sx, y + 18.0, 9.0, "algorithm", ds_col("asm"), false)
+    gr_select(t, sx, y + 32.0, 12.0, "fm alg", ["stk", "spl", "fan", "pair"], "asm", "FM algorithm: stk = 4 > 3 > 2 > 1, spl = 4 > 3 and 2 into 1, fan = 2, 3 and 4 into 1, pair = 2 > 1 and 4 > 3 both heard")
+    ds_word(sx, y + 64.0, 9.0, "voices", ds_col("asm"), false)
+    gr_select(t, sx, y + 78.0, 14.0, "poly", ["1", "2", "3", "4", "6", "8"], "asm", "Voices: 1 = mono with glide (as always); more = each note its own growl, for chord growls and colour bass (the sub stays on the lowest note)")
+    return h
+}
+
+# the key name of a MIDI key
+fn wt_key_name(k) { return list_get(["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"], k % 12.0) + num_str(floor(k / 12.0) - 1.0) }
+
+# the first selected clip as [track, clip], or [] when none is selected
+fn wt_sel_clip() {
+    if st_llen("selclips") < 1.0 { return [] }
+    bind k = st_lget("selclips", 0.0)
+    bind t = floor(k / 10000.0)
+    return [t, k - t * 10000.0]
+}
+
+# The wavetable strip of the Growl and Prism panels: the user table in use, and the ways to make one - resample the selected clip, a
+# sample file or a note of any track; load a wavetable file (Serum / Vital tables too); clear.
+fn wt_strip(t, x, y, w, kind) {
+    bind col = ds_col("lit")
+    bind lw = max(40.0, min(260.0, w * 0.3))
+    bind fx = x + 14.0 + lw + 12.0
+    bind bx = fx + 120.0
+    # the note-of-a-track row goes on a second line when the strip is narrow
+    bind nx = bx + 200.0
+    bind ny = y + 30.0
+    bind two = nx + 250.0 > x + w
+    if two {
+        bind nx = x + 14.0
+        bind ny = y + 70.0
+    }
+    bind h = sel(two, 100.0, 76.0)
+    ds_frame(x, y, w, h, col, "wavetable")
+    bind info = daw_wt_info(t)
+    bind file = list_get(info, 0.0)
+    bind nf = list_get(info, 1.0)
+    bind on = sel(kind == "growl", gr_get(t, "user"), gr_get(t, "a user")) > 0.5
+    # what plays
+    bind lab = sel(file == "", "built-in tables", path_base(file) + "  (" + num_str(nf) + " frames)")
+    g_text_fit(x + 14.0, y + 14.0, lw, 12.0, sel(file == "", C_TEXT_DIM, 16777215.0), lab)
+    if file != "" {
+        bind r = ds_switch("wton" + kind, x + 14.0, y + 34.0, 14.0, "play", on, col, sel(kind == "growl", "Osc A plays the user table (pos scans its frames); off = the built-in tables", "Osc A plays the user table (wave scans its frames); own in osc B for B"))
+        if r >= 0.0 { gr_set(t, sel(kind == "growl", "user", "a user"), r) }
+        if fxp_btn(x + 100.0, y + 36.0, "clear", col, "Forget the user table (the built-in tables play again)") {
+            daw_undo_push()
+            daw_wt_unload(t)
+        }
+    }
+    # frames
+    ds_word(fx, y + 14.0, 9.0, "frames", col, false)
+    bind fl = [8.0, 16.0, 32.0, 64.0]
+    bind fcur = list_index(fl, st_get("wt_frames", 32.0))
+    if !list_has(fl, st_get("wt_frames", 32.0)) { bind fcur = 2.0 }
+    bind r = ds_selector("wtfr", fx, y + 30.0, 12.0, ["8", "16", "32", "64"], fcur, col, "How many frames to cut the sound into (more = a finer scan, a bigger file)")
+    if r >= 0.0 { st_set("wt_frames", list_get(fl, r)) }
+    bind frames = st_get("wt_frames", 32.0)
+    # make one
+    ds_word(bx, y + 14.0, 9.0, "resample", col, false)
+    if fxp_btn(bx, y + 32.0, "clip", col, "Resample the selected clip into a wavetable: an audio clip as it is, a MIDI clip rendered through its track") {
+        bind sc = wt_sel_clip()
+        if len(sc) < 2.0 { st_set("status", "Select a clip in the arrangement first (an audio clip, or a MIDI clip of any track)") }
+        else {
+            daw_undo_push()
+            daw_wt_from_clip(t, list_get(sc, 0.0), list_get(sc, 1.0), frames)
+        }
+    }
+    if fxp_btn(bx + 62.0, y + 32.0, "file", col, "Resample a sample file (WAV, FLAC, OGG, MP3 ...) into a wavetable: a sustained, pitched sound works best") {
+        bind p = dlg_open("A sound to resample into a wavetable", "wav,flac,ogg,mp3,wv,aif,aiff", st_get("smp_dir", ""))
+        if p != "" {
+            st_set("smp_dir", fs_parent(p))
+            daw_undo_push()
+            daw_wt_from_file(t, p, frames)
+        }
+    }
+    if fxp_btn(bx + 124.0, y + 32.0, "load", col, "Load a wavetable file: a WAV of 2048-sample frames (Serum and Vital tables load too)") {
+        bind p = dlg_open("A wavetable (WAV of 2048-sample frames)", "wav", st_get("smp_dir", ""))
+        if p != "" {
+            st_set("smp_dir", fs_parent(p))
+            daw_undo_push()
+            daw_wt_load(t, p)
+        }
+    }
+    # a note of any track: < track > < key > go
+    ds_word(nx, ny - 16.0, 9.0, "a note of", col, false)
+    bind nt = daw_track_count()
+    bind st_t = clampf(st_get("wt_src_t", t), 0.0, max(0.0, nt - 1.0))
+    ds_tile(nx, ny, 16.0, "<", col, false)
+    if u_hot(nx, ny, 16.0, 16.0) {
+        u_tip("Previous track")
+        if u_pressed() { st_set("wt_src_t", (st_t + nt - 1.0) % max(1.0, nt)) }
+    }
+    px_outline(nx + 19.0, ny, 96.0, 16.0, col, 0.6)
+    g_text_fit(nx + 23.0, ny + 2.0, 88.0, 10.0, 16777215.0, daw_track_name(st_t))
+    if u_hot(nx + 19.0, ny, 96.0, 16.0) { u_tip("The track whose note is rendered (its instrument and effects): " + daw_track_name(st_t)) }
+    ds_tile(nx + 118.0, ny, 16.0, ">", col, false)
+    if u_hot(nx + 118.0, ny, 16.0, 16.0) {
+        u_tip("Next track")
+        if u_pressed() { st_set("wt_src_t", (st_t + 1.0) % max(1.0, nt)) }
+    }
+    bind k = st_get("wt_key", 45.0)
+    ds_tile(nx + 142.0, ny, 16.0, "<", col, false)
+    if u_hot(nx + 142.0, ny, 16.0, 16.0) {
+        u_tip("A semitone down")
+        if u_pressed() { st_set("wt_key", max(12.0, k - 1.0)) }
+    }
+    g_text_c(nx + 178.0, ny + 2.0, 10.0, 16777215.0, wt_key_name(k))
+    ds_tile(nx + 198.0, ny, 16.0, ">", col, false)
+    if u_hot(nx + 198.0, ny, 16.0, 16.0) {
+        u_tip("A semitone up")
+        if u_pressed() { st_set("wt_key", min(108.0, k + 1.0)) }
+    }
+    if fxp_btn(nx + 224.0, ny + 2.0, "go", col, "Render this note of the track and resample it into a wavetable") {
+        daw_undo_push()
+        daw_wt_from_note(t, st_t, k, frames)
+    }
+    return h
+}
+
+# the clip menu: "Resample to Wavetable" (into the selected Growl / Prism track, else the first one, else a new Growl) and "Bounce to
+# Sampler Track"
+fn wt_ctx_clip() {
+    bind ck = str_split(st_get("ctx_arg", "0:0"), ":")
+    return [to_number(list_get(ck, 0.0)), to_number(list_get(ck, 1.0))]
+}
+fn wt_resample_ctx() {
+    bind ck = wt_ctx_clip()
+    bind target = 0.0 - 1.0
+    bind s = st_get("sel_t", 0.0 - 1.0)
+    if s >= 0.0 && (daw_track_kind(s) == "growl" || daw_track_kind(s) == "prism") { bind target = s }
+    bind i = 0.0
+    while target < 0.0 && i < daw_track_count() {
+        if daw_track_kind(i) == "growl" || daw_track_kind(i) == "prism" { bind target = i }
+        bind i = i + 1.0
+    }
+    daw_undo_push()
+    if target < 0.0 {
+        bind target = daw_track_add("growl", "")
+        on_tracks_changed()
+    }
+    if target >= 0.0 {
+        daw_wt_from_clip(target, list_get(ck, 0.0), list_get(ck, 1.0), st_get("wt_frames", 32.0))
+        st_set("sel_t", target)
+    }
+}
+fn wt_bounce_ctx() {
+    bind ck = wt_ctx_clip()
+    daw_undo_push()
+    bind nt = daw_wt_bounce_sampler(list_get(ck, 0.0), list_get(ck, 1.0))
+    if nt >= 0.0 {
+        on_tracks_changed()
+        st_set("sel_t", nt)
+    }
 }
 
 # ── talk (vowel sequencer) and sync ───────────────────────────────────────────
@@ -77,6 +299,53 @@ fn gr_talk(t, x, y, w) {
     return h
 }
 
+# ── sound design: comb, fold / asym / crush, frequency shift, pitch envelope, unison, sub octave ─────────────────────
+# knob i of the row, wrapped onto a second row on narrow screens
+fn gr_dk(t, x, y, per, i, name, label, key, tip) {
+    gr_knob(t, x + 36.0 + (i % per) * 62.0, y + 44.0 + floor(i / per) * 74.0, 14.0, name, label, key, tip)
+}
+
+fn gr_design(t, x, y, w) {
+    bind per = max(5.0, floor((w - 220.0) / 62.0))
+    bind rows = sel(per >= 10.0, 1.0, 2.0)
+    bind h = 40.0 + rows * 74.0
+    ds_frame(x, y, w, h, ds_col("mod"), "design")
+    gr_dk(t, x, y, per, 0.0, "comb", "comb", "lit", "Comb: a feedback comb after the filter, tuned to the note - the spectral comb bass (0 = off)")
+    gr_dk(t, x, y, per, 1.0, "c tune", "tune", "lit", "Comb tuning relative to the note, +- 24 semitones (matrix k sweeps it)")
+    gr_dk(t, x, y, per, 2.0, "c fb", "fdbk", "lit", "Comb feedback: + rings on every harmonic (metal), - on the odd ones an octave up (hollow)")
+    gr_dk(t, x, y, per, 3.0, "c damp", "damp", "lit", "Comb damping: the ringing loses its highs")
+    gr_dk(t, x, y, per, 4.0, "fold", "fold", "asm", "Wavefolder before the drive: new harmonics as the wave folds back (matrix o moves it)")
+    gr_dk(t, x, y, per, 5.0, "asym", "asym", "asm", "Asymmetry: an offset into the drive for even harmonics and a snarl")
+    gr_dk(t, x, y, per, 6.0, "crush", "crush", "asm", "Crush: fewer bits and a held sample after the drive")
+    gr_dk(t, x, y, per, 7.0, "fshift", "shift", "func", "Frequency shift: every partial moves by the same Hz (metallic, inharmonic; matrix s moves it)")
+    gr_dk(t, x, y, per, 8.0, "penv", "p env", "ctl", "Pitch envelope: each new note starts this many semitones away and falls back - zaps, chirps, kicks")
+    gr_dk(t, x, y, per, 9.0, "pdec", "p dec", "ctl", "How fast the pitch envelope falls back")
+    bind sx = x + w - 200.0
+    ds_word(sx, y + 18.0, 9.0, "voices", ds_col("asm"), false)
+    gr_select(t, sx, y + 32.0, 14.0, "uni", ["3", "5", "7", "9"], "asm", "Unison voices: the extra ones spread around the stack by detn")
+    ds_word(sx, y + 64.0, 9.0, "sub", ds_col("asm"), false)
+    gr_select(t, sx, y + 78.0, 14.0, "sub oct", ["-1", "0"], "asm", "Sub oscillator: an octave below the note, or on the note")
+    return h
+}
+
+# ── pro: multiband drive, formant, OTT, sub saturation, stereo width, mono bass, tilt, air ─────────────────────────────
+fn gr_pro(t, x, y, w) {
+    bind per = max(5.0, floor((w - 48.0) / 62.0))
+    bind rows = sel(per >= 9.0, 1.0, 2.0)
+    bind h = 40.0 + rows * 74.0
+    ds_frame(x, y, w, h, ds_col("func"), "pro")
+    gr_dk(t, x, y, per, 0.0, "mb drv", "mband", "asm", "Multiband distortion: the lows stay clean, the mids are driven hard and the highs softly (0 = off)")
+    gr_dk(t, x, y, per, 1.0, "mb xo", "split", "asm", "Where the clean lows end; the mids run up to eight times that")
+    gr_dk(t, x, y, per, 2.0, "formant", "form", "lit", "Formant shift: the spectral envelope moves up or down, the pitch stays (centre = off)")
+    gr_dk(t, x, y, per, 3.0, "ott", "ott", "call", "OTT: three-band upward and downward compression, the over-the-top sound of electronic radio (0 = off)")
+    gr_dk(t, x, y, per, 4.0, "sub sat", "s sat", "asm", "Sub saturation: harmonics on the sub so it carries on small speakers")
+    gr_dk(t, x, y, per, 5.0, "s width", "width", "call", "Stereo width of the finished sound: 0 mono, centre as it is, 100 twice as wide")
+    gr_dk(t, x, y, per, 6.0, "mono lo", "mono", "call", "Bass in mono: the stereo image below this corner is folded to the centre (0 = off)")
+    gr_dk(t, x, y, per, 7.0, "tilt", "tilt", "func", "Tilt EQ around 700 Hz: up for bright and thin, down for dark and heavy (centre = flat)")
+    gr_dk(t, x, y, per, 8.0, "air", "air", "func", "Air: a high shelf at 8 kHz for sheen (0 = off)")
+    return h
+}
+
 fn gr_knob(t, cx, cy, r, name, label, key, tip) {
     bind v = gr_get(t, name)
     bind nv = ds_knob("gk" + name, cx, cy, r, label, v, ds_col(key), gr_read(name, v), tip)
@@ -116,9 +385,12 @@ fn gr_header(t, x, y, w) {
         if u_pressed() && np > 0.5 { bind pi = (pi + np - 1.0) % np daw_undo_push() daw_inst_preset(t, list_get(presets, pi)) st_set("gr_pre" + num_str(t), pi) st_set("pc_cur" + num_str(t), list_get(presets, pi)) }
     }
     bind nm = sel(np > 0.5, list_get(presets, pi % max(np, 1.0)), "")
-    bind nw = ds_word_w(14.0, "wobble") + 8.0
+    bind nw = ds_word_w(14.0, "comb growl") + 8.0
     px_outline(px + 26.0, y + 14.0, nw + 4.0, 22.0, bc, 0.5)
-    ds_word(px + 29.0, y + 18.0, 14.0, nm, bc, true)
+    # long names in a smaller size so they stay inside the box
+    bind nsz = 14.0
+    if ds_word_w(14.0, nm) > nw { bind nsz = max(8.0, floor(14.0 * nw / ds_word_w(14.0, nm))) }
+    ds_word(px + 29.0, y + 18.0 + (14.0 - nsz) * 0.5, nsz, nm, bc, true)
     bind nx = px + 26.0 + nw + 8.0
     ds_tile(nx, y + 14.0, 22.0, ">", bc, false)
     if u_hot(nx, y + 14.0, 22.0, 22.0) {
@@ -126,6 +398,14 @@ fn gr_header(t, x, y, w) {
         if u_pressed() && np > 0.5 { bind pi = (pi + 1.0) % np daw_undo_push() daw_inst_preset(t, list_get(presets, pi)) st_set("gr_pre" + num_str(t), pi) st_set("pc_cur" + num_str(t), list_get(presets, pi)) }
     }
     preset_chooser(t, "pc_panel", px, y + 40.0, 160.0)
+    # the preset's effect chain (OTT, split drive, comb ...), when it has one: loaded on request, it replaces the track's effects
+    if daw_inst_preset_has_fx(nm) > 0.5 {
+        if fxp_btn(px + 60.0, y, "chain", ds_col("call"), "Load this preset's effect chain (" + num_str(daw_inst_preset_has_fx(nm)) + " effects). It replaces this track's effects; Ctrl+Z brings them back.") {
+            daw_undo_push()
+            bind n = daw_inst_preset_fx(t, nm)
+            st_set("status", nm + ": " + num_str(n) + " effects loaded")
+        }
+    }
     # a new random sound (same seed, same sound; the number counts up so every click is new)
     if fxp_btn(px, y, "rand", bc, "Make a new random Growl sound: a wobble, talker, screech, riddim, lead, pad, pluck, sub, FM or vox patch. Ctrl+Z brings the old one back.") {
         daw_undo_push()
@@ -167,6 +447,7 @@ fn gr_header(t, x, y, w) {
 fn gr_osc_a(t, x, y, w) {
     ds_frame(x, y, w, 196.0, ds_col("asm"), "osc a")
     gr_select(t, x + 12.0, y + 18.0, 14.0, "table", ["saw", "grwl", "vox", "mtl"], "asm", "Wavetable")
+    if daw_inst_get(t, "user") >= 0.0 { gr_switch(t, x + w - 74.0, y + 17.0, "user", "own", "lit", "Play your own wavetable (made in the wavetable strip below: resample a clip, a file or a note) instead of the built-in tables") }
     bind pk = daw_inst_plot(t, "wave", 64.0)
     bind hts = []
     bind i = 0.0
@@ -177,6 +458,7 @@ fn gr_osc_a(t, x, y, w) {
     ds_area(x + 12.0, y + 44.0, w - 24.0, 50.0, hts, ds_col("asm"), 45.0, 6.0, "Oscillator A: one cycle of the current wave")
     gr_knob(t, x + 40.0, y + 118.0, 15.0, "pos", "pos", "asm", "Position: morphs the wavetable from one wave to the other")
     gr_knob(t, x + 104.0, y + 118.0, 15.0, "detn", "detn", "asm", "Detune between the three stacked oscillators")
+    if gr_get(t, "user") > 0.5 { ds_word(x + 150.0, y + 112.0, 9.0, "pos scans the frames", ds_col("lit"), false) }
     gr_select(t, x + 12.0, y + 164.0, 14.0, "stack", ["uni", "5th", "oct", "min", "maj"], "asm", "Stack intervals")
 }
 
@@ -239,7 +521,7 @@ fn gr_lane(t, l, x, y, w) {
     bind rh = 58.0
     ds_word(x, y + 4.0, 14.0, key, cc, false)
     bind ex = x + 40.0
-    bind ctl_w = 312.0
+    bind ctl_w = 340.0
     bind ew = w - 40.0 - ctl_w - 8.0
     bind eh = rh - 8.0
     bind ey = y + 2.0
@@ -294,6 +576,8 @@ fn gr_lane(t, l, x, y, w) {
     if daw_playing() > 0.5 && st_get("reduce_motion", 0.0) < 0.5 {
         bind lens = [0.5, 1.0, 2.0, 4.0, 8.0, 16.0]
         bind ln = list_get(lens, round(gr_get(t, key + " len") * 5.0))
+        bind dv = round(gr_get(t, key + " div") * 16.0)
+        if dv >= 1.0 && dv <= 16.0 { bind ln = list_get(gr_div_beats(), dv - 1.0) }
         bind ph = (daw_position() / ln) % 1.0
         px_vline(ex + ph * ew, ey, eh, ds_col("call"), 0.9)
     }
@@ -348,6 +632,8 @@ fn gr_lane(t, l, x, y, w) {
             st_set("gl_shp" + num_str(l), (k + 1.0) % 8.0)
         }
     }
+    # a note value (triplets, dotted) instead of the length in beats
+    if daw_inst_get(t, key + " div") >= 0.0 { gr_div_stepper(t, "gld" + num_str(l), cx + 254.0, y + 30.0, key + " div", "len", cc, "Lane length as a note value - 1/8T, 1/16T, dotted ... (wins over the length in beats; len = use it)") }
     return rh
 }
 
@@ -414,12 +700,13 @@ fn gr_matrix(t, x, y, w) {
     bind h = 7.0 * 22.0 + 56.0
     ds_frame(x, y, w, h, yc, "matrix")
     bind srcs = ["l1", "l2", "l3", "l4", "env", "vel", "whl"]
-    bind dsts = "pwfcqvdanr"
-    bind names = ["pitch", "wave position", "FM amount", "cutoff", "resonance", "vowel", "drive", "amp", "pan", "lane 1 rate"]
+    bind dsts = sel(daw_inst_get(t, "fm") >= 0.0, "pwfcqvdanrkosiey", "pwfcqvdanrkos")
+    bind names = ["pitch", "wave position", "FM amount", "cutoff", "resonance", "vowel", "drive", "amp", "pan", "lane 1 rate", "comb tune", "fold", "freq shift", "FM block index", "reverb send", "delay send"]
     bind gx = x + 52.0
-    bind cwid = min(24.0, (w - 70.0) / 10.0)
+    bind nd = str_len(dsts)
+    bind cwid = min(24.0, (w - 70.0) / nd)
     bind d = 0.0
-    while d < 10.0 {
+    while d < nd {
         ds_tile(gx + d * cwid + 1.0, y + 18.0, cwid - 3.0, str_slice(dsts, d, 1.0), ds_col("ink"), false)
         bind d = d + 1.0
     }
@@ -428,7 +715,7 @@ fn gr_matrix(t, x, y, w) {
         bind ry = y + 38.0 + s * 22.0
         ds_word(x + 10.0, ry + 3.0, 12.0, list_get(srcs, s), yc, false)
         bind d = 0.0
-        while d < 10.0 {
+        while d < nd {
             bind nm = "m " + list_get(srcs, s) + str_slice(dsts, d, 1.0)
             bind amt = clampf(round(gr_get(t, nm) * 8.0 - 4.0), 0.0 - 4.0, 4.0)
             bind cx = gx + d * cwid + 1.0
@@ -602,7 +889,14 @@ fn growl_panel(x, y, w, h) {
         gr_filter(t, x0 + (colw + 16.0) * 2.0, yy, colw)
         bind yy = yy + 214.0
     }
+    # the synthesis block (when the engine has it): the user wavetable, FM and voices
+    if daw_inst_get(t, "fm") >= 0.0 {
+        bind yy = yy + wt_strip(t, x0, yy, cw, "growl") + 18.0
+        bind yy = yy + gr_synth(t, x0, yy, cw) + 18.0
+    }
     bind yy = yy + gr_talk(t, x0, yy, cw) + 18.0
+    bind yy = yy + gr_design(t, x0, yy, cw) + 18.0
+    bind yy = yy + gr_pro(t, x0, yy, cw) + 18.0
     bind yy = yy + gr_lanes(t, x0, yy, cw) + 18.0
     if narrow {
         gr_adsr(t, x0, yy, colw, "amp", "amp")

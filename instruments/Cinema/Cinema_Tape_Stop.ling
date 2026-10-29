@@ -1,0 +1,10 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# a chord winding down to nothing as the tape stops
+name = "Tape Stop"
+type = cinema
+engine=0.9000
+length=0.4290
+sync=0.0000
+curve=0.4000
+noise=0.1500
+detune=0.3000

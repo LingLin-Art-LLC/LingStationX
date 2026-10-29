@@ -1,0 +1,16 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# a random arpeggio over a maj7 chord with an upward sweep on every note and echo - fairy dust
+name = "Sparkle Sweep"
+type = chip
+chip=0.5000
+duty=0.0000
+amp_d=0.3500
+amp_s=0.3000
+arp=0.8000
+arp_shape=0.6250
+arp_oct=1.0000
+sweep=0.6200
+sweep_time=0.1000
+echo=0.5000
+echo_fb=0.5500
+width=0.9000

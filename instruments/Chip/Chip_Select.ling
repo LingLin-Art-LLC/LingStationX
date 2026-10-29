@@ -1,0 +1,13 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# two quick rising notes - confirm
+name = "Select"
+type = chip
+chip=0.5000
+duty=0.6600
+amp_s=0.0000
+amp_r=0.0600
+poly=0.0000
+m_rate=0.2900
+a_len=0.1250
+a_loop=0.0700
+a_s1=0.7500

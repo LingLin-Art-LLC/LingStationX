@@ -1,0 +1,14 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# a boing: a triangle bouncing up and down with fast vibrato
+name = "Spring"
+type = chip
+wave=0.2000
+amp_d=0.5000
+amp_s=0.0000
+amp_r=0.1000
+sweep=0.7400
+sweep_time=0.1200
+vib=1.0000
+vib_rate=0.9500
+vib_delay=0.0500
+poly=0.0000

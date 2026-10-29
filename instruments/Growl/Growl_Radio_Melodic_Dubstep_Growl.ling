@@ -1,0 +1,8 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# seven saws with the vowel sequencer talking over them, multiband-driven so the mids bite and the sub stays clean
+name = "Radio Melodic Dubstep Growl"
+type = growl
+glid=0.0000 table=0.0000 uni=0.6667 detn=0.5000 cut=0.5500 res=0.3500 drv=0.5000
+shaper=0.0000 talk=0.8000 t_rate=0.5000 t_glid=0.6000 t_res=0.5000 sub=0.6000
+sub_sat=0.3500 mb_drv=0.5000 mb_xo=0.3500 formant=0.5500 ott=0.4000 s_width=0.7500
+mono_lo=0.6000 air=0.3000 tilt=0.5500 wide=0.3000 verb=0.1200 out=0.9350

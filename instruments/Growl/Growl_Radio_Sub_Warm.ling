@@ -1,0 +1,7 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# a low, round sub with gentle harmonics added so it is audible everywhere; mono below the corner
+name = "Radio Sub Warm"
+type = growl
+glid=0.0000 table=0.0000 sub_oct=1.0000 cut=0.1700 res=0.1000 drv=0.1000 amp_a=0.0200
+amp_d=0.4000 amp_s=1.0000 amp_r=0.2000 sub=0.9000 sub_sat=0.5500 mb_drv=0.0000
+ott=0.0000 mono_lo=1.0000 tilt=0.5000 wide=0.0000 verb=0.0000 out=0.9350

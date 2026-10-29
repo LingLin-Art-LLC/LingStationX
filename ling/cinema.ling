@@ -1,0 +1,123 @@
+# Ling Cinema panel (dsp/cinema.rs): generated sound effects - risers, downlifters, impacts, whooshes, sub drops, braams, reverse
+# swells, lasers, glitch bursts, tape stops and ambient soundscapes - drawn in the Ling design system. The knobs and selectors are
+# the Growl panel's (gr_knob / gr_select / gr_switch: any instrument, by parameter name).
+
+fn cn_engines() { return ["rise", "fall", "hit", "whoosh", "drop", "braam", "rev", "laser", "glitch", "tape", "amb"] }
+
+fn cn_read(name, v) {
+    if name == "length" {
+        bind b = 0.25 * pow(2.0, v * 7.0)
+        return sel(b < 0.99, "1/" + num_str(round(1.0 / b)), num_str(round(b))) + "bt"
+    }
+    if name == "amount" { return num_str(round(v * 48.0)) + "st" }
+    if name == "tail" { return fmt1(0.3 + v * v * 6.0) + "s" }
+    if name == "release" { return fmt2(0.005 + v * v * 6.0) + "s" }
+    if name == "attack" { return fmt2(v * v * 4.0) + "s" }
+    if name == "pre" { return sel(v < 0.01, "off", fmt2(v) + "bt") }
+    if name == "seed" { return num_str(round(v * 1000.0)) }
+    if name == "width" { return num_str(round(v * 160.0)) + "%" }
+    return ""
+}
+
+# a knob with the instrument's own readouts where they mean something
+fn cn_knob(t, cx, cy, name, label, key, tip) {
+    bind v = gr_get(t, name)
+    bind rd = cn_read(name, v)
+    bind nv = ds_knob("cn" + name, cx, cy, 14.0, label, v, ds_col(key), sel(rd == "", gr_read(name, v), rd), tip)
+    if u_has(nv) { gr_set(t, name, nv) }
+}
+
+# a curve of the effect over its length (daw_inst_plot "env" or "pitch")
+fn cn_curve(t, what, x, y, w, h, key, tip) {
+    bind pk = daw_inst_plot(t, what, 64.0)
+    bind hts = []
+    bind i = 0.0
+    while i < len(pk) {
+        bind hts = list_push(hts, clampf(list_get(pk, i), 0.0, 1.0))
+        bind i = i + 1.0
+    }
+    ds_area(x, y, w, h, hts, ds_col(key), 45.0, 6.0, tip)
+}
+
+fn cinema_panel(x, y, w, h) {
+    g_rect(x, y, w, h, 0.0)
+    bind t = st_get("sel_t", 0.0)
+    if !u_down() { st_set("gr_drag", "") }
+    bind cw = min(w - 32.0, 1180.0)
+    bind x0 = x + 16.0 + (w - 32.0 - cw) * 0.5
+    bind off = st_get("cn_scroll", 0.0)
+    u_clip(x, y, w, h)
+    bind yy = y + 18.0 - off
+    bind y_start = yy
+    bind col = ki_col("cinema")
+    # header: name plate, presets (with what each one is), random, plugin
+    ds_frame(x0, yy + 4.0, 118.0, 64.0, col, "")
+    ds_word(x0 + 14.0, yy + 14.0, 18.0, "LING", col, false)
+    ds_word(x0 + 14.0, yy + 40.0, 14.0, "cinema", col, true)
+    bind pcw = min(300.0, cw - 138.0 - 210.0 - 70.0)
+    preset_chooser(t, "cn_pc", x0 + 138.0, yy + 14.0, pcw)
+    bind desc = daw_inst_info(t, "preset")
+    if desc != "" { th_wrap(x0 + 138.0, yy + 46.0, cw - 138.0 - 210.0, 11.0, C_TEXT_DIM, desc, 2.0) }
+    if fxp_btn(x0 + 152.0 + pcw, yy + 18.0, "rand", ds_col("bind"), "A new random effect from one of the presets") {
+        daw_undo_push()
+        daw_inst_random(t, floor(time_now() * 1000.0) % 100000.0)
+    }
+    plugin_chooser(t, "cn_pl", x0 + cw - 196.0, yy + 16.0, 196.0)
+    bind yy = yy + 92.0
+    # the engine, and what it does over its length
+    ds_frame(x0, yy, cw, 150.0, col, "engine")
+    bind names = cn_engines()
+    bind es = 14.0
+    while es > 8.0 && ds_selector_w(es, names) > cw - 24.0 { bind es = es - 1.0 }
+    gr_select(t, x0 + 12.0, yy + 18.0, es, "engine", names, "mod", "The effect each note plays: riser, downlifter (fall), impact (hit), whoosh, sub drop, braam, reverse swell, laser, glitch burst, tape stop or ambience")
+    bind pw = floor((cw - 36.0) * 0.5)
+    g_text(x0 + 12.0, yy + 46.0, 10.0, C_TEXT_DIM, "loudness over the length")
+    cn_curve(t, "env", x0 + 12.0, yy + 60.0, pw, 76.0, "call", "How loud the effect is over its length")
+    g_text(x0 + 24.0 + pw, yy + 46.0, 10.0, C_TEXT_DIM, "pitch over the length (middle = the note)")
+    cn_curve(t, "pitch", x0 + 24.0 + pw, yy + 60.0, pw, 76.0, "lit", "Where the pitch goes over the length: up for a riser, down for a fall or a drop")
+    bind yy = yy + 168.0
+    bind colw = floor((cw - 32.0) / 3.0)
+    bind cx1 = x0 + colw + 16.0
+    bind cx2 = x0 + (colw + 16.0) * 2.0
+    # shape: length and the rise / fall
+    ds_frame(x0, yy, colw, 170.0, ds_col("ctl"), "shape")
+    cn_knob(t, x0 + 34.0, yy + 50.0, "length", "len", "ctl", "How long the effect lasts, in beats at the song's tempo (with 'note' on: as long as the note is held)")
+    gr_switch(t, x0 + 74.0, yy + 36.0, "sync", "note", "ctl", "On: the effect lasts as long as the note (a riser peaks where the note ends). Off: the length knob, in beats")
+    cn_knob(t, x0 + 34.0, yy + 120.0, "amount", "amt", "lit", "How far the pitch rises or falls (up to four octaves); the impact's knock, the laser's zap")
+    cn_knob(t, x0 + 90.0, yy + 120.0, "curve", "curve", "ctl", "The shape: low = even, high = the change crowds into the end of a rise (the start of a fall)")
+    gr_switch(t, x0 + 130.0, yy + 106.0, "shepard", "shepard", "lit", "An endless Shepard tone for the riser and the downlifter: it keeps rising (falling) and never arrives")
+    # tone
+    ds_frame(cx1, yy, colw, 170.0, ds_col("func"), "tone")
+    cn_knob(t, cx1 + 34.0, yy + 50.0, "bright", "brite", "func", "Brightness: how high the sweeps, filters and noise reach")
+    cn_knob(t, cx1 + 90.0, yy + 50.0, "noise", "noise", "func", "Noise against tone: the noise sweep against the pitched part (in the ambience: the wind against the drone)")
+    cn_knob(t, cx1 + 146.0, yy + 50.0, "grit", "grit", "asm", "Saturation, and past half way fewer bits")
+    cn_knob(t, cx1 + 34.0, yy + 120.0, "detune", "det", "func", "Detune of the stacked oscillators (braam, ambience, risers)")
+    cn_knob(t, cx1 + 90.0, yy + 120.0, "motion", "move", "ctl", "Movement: the riser's flutter, the laser's repeats, the glitch's step speed, the ambience's drift")
+    cn_knob(t, cx1 + 146.0, yy + 120.0, "seed", "seed", "ctl", "Another seed, another glitch burst (the same seed plays the same burst)")
+    # out
+    ds_frame(cx2, yy, colw, 170.0, ds_col("call"), "out")
+    cn_knob(t, cx2 + 34.0, yy + 50.0, "attack", "atk", "call", "Fade in (the ambience's slow swell)")
+    cn_knob(t, cx2 + 90.0, yy + 50.0, "release", "rel", "call", "Fade out once the note is let go (risers, braams and the ambience stop with the note)")
+    cn_knob(t, cx2 + 146.0, yy + 50.0, "level", "lvl", "call", "Output level")
+    cn_knob(t, cx2 + 34.0, yy + 120.0, "space", "space", "call", "The hall: how much of it, how big and how long")
+    cn_knob(t, cx2 + 90.0, yy + 120.0, "width", "width", "call", "Stereo width")
+    bind yy = yy + 188.0
+    # the impact's layers, the air / soundscape
+    ds_frame(x0, yy, floor(cw * 0.5) - 8.0, 110.0, ds_col("asm"), "hit")
+    cn_knob(t, x0 + 34.0, yy + 60.0, "sub", "sub", "asm", "The impact's sub boom (and the braam's sub)")
+    cn_knob(t, x0 + 90.0, yy + 60.0, "crack", "crack", "asm", "The impact's noise crack (the sub drop's click)")
+    cn_knob(t, x0 + 146.0, yy + 60.0, "metal", "metal", "asm", "The metallic layer: the impact's ring, the reverse cymbal's partials")
+    cn_knob(t, x0 + 202.0, yy + 60.0, "pre", "pre", "asm", "A reverse swell before the hit, up to a beat long: the hit lands that much after the note starts")
+    cn_knob(t, x0 + 258.0, yy + 60.0, "tail", "tail", "asm", "The impact's tail (and how long the hall rings)")
+    bind ax = x0 + floor(cw * 0.5) + 8.0
+    ds_frame(ax, yy, floor(cw * 0.5) - 8.0, 110.0, ds_col("mod"), "air")
+    cn_knob(t, ax + 34.0, yy + 60.0, "doppler", "dopp", "mod", "The whoosh's travel across the stereo field")
+    cn_knob(t, ax + 90.0, yy + 60.0, "wind", "wind", "mod", "The ambience's wind: noise in gusts through a wandering band-pass")
+    cn_knob(t, ax + 146.0, yy + 60.0, "shimmer", "shim", "mod", "The ambience's shimmer: grains an octave, a twelfth and two octaves up")
+    cn_knob(t, ax + 202.0, yy + 60.0, "density", "dens", "mod", "How many grains (ambience) or how many steps sound (glitch)")
+    bind yy = yy + 128.0
+    g_text_fit(x0, yy, cw, 10.0, C_TEXT_DIM, "Each note plays one effect, pitched by the key. Engine: " + daw_inst_info(t, "engine") + ". Risers, braams and ambience stop with the note; hits, whooshes, lasers and glitches play out.")
+    bind yy = yy + 30.0
+    u_unclip()
+    st_set("cn_scroll", u_scroll_y("cn_sb", x, y, w - 1.0, h, yy - y_start + 36.0, off))
+}

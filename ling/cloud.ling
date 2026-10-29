@@ -14,24 +14,23 @@ fn cl_base() {
 
 # a string / boolean field of a small JSON reply ("" / false when it is not there)
 fn cl_json_str(body, key) {
-    bind at = str_find(body, "\"" + key + "\":\"")
-    if at < 0.0 { return "" }
-    bind rest = str_slice(body, at + str_len(key) + 4.0, str_len(body))
+    # split, never index: str_find counts bytes and str_slice characters, so slicing at a found position garbles names with
+    # wide characters (Ling【Admin】). The value runs to the first quote that is not escaped (a piece ending in a backslash).
+    bind parts = str_split(body, "\"" + key + "\":\"")
+    if len(parts) < 2.0 { return "" }
+    bind pieces = str_split(list_get(parts, 1), "\"")
     bind out = ""
     bind i = 0.0
-    bind n = str_len(rest)
     bind more = true
-    while more && i < n {
-        bind c = str_slice(rest, i, i + 1.0)
-        if c == "\\" && i + 1.0 < n {
-            bind out = out + str_slice(rest, i + 1.0, i + 2.0)
-            bind i = i + 2.0
-        } else if c == "\"" {
-            bind more = false
+    while more && i < len(pieces) {
+        bind pc = list_get(pieces, i)
+        if str_ends_with(pc, "\\") {
+            bind out = out + str_replace(pc, "\\", "") + "\""
         } else {
-            bind out = out + c
-            bind i = i + 1.0
+            bind out = out + pc
+            bind more = false
         }
+        bind i = i + 1.0
     }
     return out
 }
@@ -45,6 +44,19 @@ fn cl_join(items, sep) {
         bind i = i + 1.0
     }
     return out
+}
+
+fn cl_slug_ok(s) {
+    if s == "" || str_len(s) > 60.0 { return false }
+    # whatever is left after taking out the letters, digits and dashes makes it no slug
+    bind rest = s
+    bind ok = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "-"]
+    bind i = 0.0
+    while i < len(ok) {
+        bind rest = str_replace(rest, list_get(ok, i), "")
+        bind i = i + 1.0
+    }
+    return rest == ""
 }
 
 fn cl_signed_in() { return st_get("cl_token", "") != "" }
@@ -79,8 +91,14 @@ fn cl_fill() {
     st_set("cl_desc", desc)
     st_set("cl_lyrics", daw_cloud_lyrics())
     st_set("cl_note", "Saved from LingStationX")
-    st_set("cl_slug", daw_meta_get("cloud.slug"))
-    st_set("cl_newver", sel(daw_meta_get("cloud.slug") == "", 0.0, 1.0))
+    # the project it was saved to before - only a real slug (a-z, 0-9, -, up to 60): anything else is forgotten
+    bind slug = daw_meta_get("cloud.slug")
+    if !cl_slug_ok(slug) {
+        if slug != "" { daw_meta_set("cloud.slug", "") }
+        bind slug = ""
+    }
+    st_set("cl_slug", slug)
+    st_set("cl_newver", sel(slug == "", 0.0, 1.0))
 }
 
 fn cloud_open() {
@@ -176,7 +194,7 @@ fn cloud_tick() {
     }
     if job == "upload" {
         bind slug = cl_json_str(body, "slug")
-        if slug != "" {
+        if cl_slug_ok(slug) {
             daw_meta_set("cloud.slug", slug)
             st_set("cl_slug", slug)
             st_set("cl_newver", 1.0)

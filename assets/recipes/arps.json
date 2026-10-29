@@ -1,0 +1,354 @@
+{
+ "family": "Arps and plucks",
+ "recipes": [
+  {
+   "id": "bright_pluck",
+   "name": "Bright Pluck",
+   "role": "arp",
+   "genres": [
+    "house",
+    "future bass",
+    "trance"
+   ],
+   "styles": [
+    "progressive house",
+    "melodic dubstep"
+   ],
+   "tags": [
+    "pluck"
+   ],
+   "mood": {
+    "valence": 0.6,
+    "energy": 0.75
+   },
+   "description": "A bright, short pluck: a filter envelope snaps open and shut, with an eighth-note echo and a small room.",
+   "inspired_by": "plucks: unison saw, fast filter envelope (fast attack, short decay) on cutoff",
+   "techniques": [
+    "All the movement is the filter envelope (fenv high, no sustain)",
+    "Hooks of 1/8 and 1/16 notes over the chord tones"
+   ],
+   "instrument": "prism",
+   "params": {
+    "a wave": 0.2857,
+    "a uni": 0.5,
+    "a det": 0.3,
+    "a sprd": 0.8,
+    "b wave": 0.4286,
+    "b lvl": 0.3,
+    "ftype": 0.25,
+    "cut": 0.35,
+    "res": 0.25,
+    "fenv": 0.85,
+    "flt a": 0.0,
+    "flt d": 0.3,
+    "flt s": 0.0,
+    "amp a": 0.0,
+    "amp d": 0.35,
+    "amp s": 0.0,
+    "amp r": 0.2,
+    "drift": 0.0,
+    "glide": 0.0,
+    "width": 0.6,
+    "mono lo": 0.6,
+    "air": 0.3,
+    "dl mix": 0.25,
+    "dl time": 0.4286,
+    "dl fb": 0.4,
+    "rv mix": 0.25,
+    "rv size": 0.6
+   },
+   "fx_chain": [
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.3,
+      "attack": 0.02,
+      "hold": 0.03,
+      "release": 0.2
+     },
+     "why": "light pump"
+    }
+   ],
+   "automation": [
+    {
+     "target": "flt d",
+     "sections": [
+      "build"
+     ],
+     "shape": "ramp",
+     "range": [
+      0.25,
+      0.45
+     ],
+     "why": "the decay lengthens as the build rises"
+    }
+   ],
+   "composition": {
+    "mode": "pattern",
+    "register": [
+     60,
+     84
+    ],
+    "gate": 0.6,
+    "voicing": "triad",
+    "arp": {
+     "order": "updown",
+     "octaves": 1
+    },
+    "patterns": [
+     {
+      "steps": "n.n.nn.n.nn.n.n.",
+      "grid": "1/16"
+     },
+     {
+      "steps": "n.nn.n.nn.n.nn..",
+      "grid": "1/16"
+     }
+    ],
+    "pitch": {
+     "vibrato": false
+    },
+    "rhythm": "1/8 and 1/16 hooks",
+    "note_lengths": "1/16-1/8",
+    "voicing_notes": "chord tones, one at a time"
+   },
+   "mix": {
+    "level_db": -12,
+    "width": 0.6,
+    "mono_below_hz": 200,
+    "sidechain": {
+     "depth": 0.3,
+     "attack": 0.02,
+     "hold": 0.03,
+     "release": 0.2
+    },
+    "reverb": 0.25,
+    "delay": 0.25,
+    "delay_beats": 0.75,
+    "pan": 0
+   },
+   "sources": [
+    "https://www.productionmusiclive.com/blogs/news/1-2-5-how-to-make-a-chord-stab-in-serum-sound-design-tutorial"
+   ],
+   "notes": "guess values; Radio Pluck_Arp / Progressive_Pluck presets are close."
+  },
+  {
+   "id": "pluck_arp_16th",
+   "name": "16th Pluck Arp",
+   "role": "arp",
+   "genres": [
+    "trance",
+    "house",
+    "future bass"
+   ],
+   "styles": [
+    "progressive house"
+   ],
+   "tags": [
+    "pluck",
+    "arp"
+   ],
+   "mood": {
+    "valence": 0.5,
+    "energy": 0.75
+   },
+   "priority": 0.5,
+   "description": "A square pluck running 1/16 up and down the chord tones over two octaves, with an echo and a light duck.",
+   "inspired_by": "classic 1/16 arps on a short pluck with dotted delay",
+   "techniques": [
+    "The arpeggio is written in the notes (tempo-locked), not by an arpeggiator",
+    "A filter envelope plucks every note"
+   ],
+   "instrument": "prism",
+   "params": {
+    "a wave": 0.4286,
+    "a uni": 0.3333,
+    "a det": 0.2,
+    "ftype": 0.25,
+    "cut": 0.4,
+    "res": 0.3,
+    "fenv": 0.8,
+    "flt a": 0.0,
+    "flt d": 0.2,
+    "flt s": 0.0,
+    "amp a": 0.0,
+    "amp d": 0.25,
+    "amp s": 0.0,
+    "amp r": 0.15,
+    "drift": 0.0,
+    "glide": 0.0,
+    "width": 0.6,
+    "mono lo": 0.6,
+    "dl mix": 0.25,
+    "dl time": 0.4286,
+    "dl fb": 0.4,
+    "rv mix": 0.2
+   },
+   "fx_chain": [
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.35,
+      "attack": 0.02,
+      "hold": 0.03,
+      "release": 0.2
+     },
+     "why": "pump"
+    }
+   ],
+   "automation": [
+    {
+     "target": "cut",
+     "sections": [
+      "build"
+     ],
+     "shape": "ramp_exp",
+     "range": [
+      0.3,
+      0.6
+     ],
+     "why": "rises with the roll"
+    }
+   ],
+   "composition": {
+    "mode": "pattern",
+    "register": [
+     60,
+     88
+    ],
+    "gate": 0.5,
+    "voicing": "triad",
+    "arp": {
+     "order": "updown",
+     "octaves": 2
+    },
+    "patterns": [
+     {
+      "steps": "nnnnnnnnnnnnnnnn",
+      "grid": "1/16"
+     }
+    ],
+    "pitch": {
+     "vibrato": false
+    },
+    "rhythm": "1/16 up and down the chord tones",
+    "note_lengths": "1/16",
+    "voicing_notes": "the current chord's tones, two octaves"
+   },
+   "mix": {
+    "level_db": -15,
+    "width": 0.6,
+    "mono_below_hz": 200,
+    "sidechain": {
+     "depth": 0.35,
+     "attack": 0.02,
+     "hold": 0.03,
+     "release": 0.2
+    },
+    "reverb": 0.2,
+    "delay": 0.25,
+    "delay_beats": 0.75,
+    "pan": 0
+   },
+   "sources": [
+    "https://www.productionmusiclive.com/blogs/news/1-2-5-how-to-make-a-chord-stab-in-serum-sound-design-tutorial"
+   ],
+   "notes": "[inference]; square wave a wave 0.4286."
+  },
+  {
+   "id": "chip_arp_porter",
+   "name": "Game-Sound Arp",
+   "role": "arp",
+   "genres": [
+    "future bass",
+    "chiptune",
+    "pop",
+    "hyperpop"
+   ],
+   "styles": [
+    "nu disco",
+    "game"
+   ],
+   "tags": [
+    "chip",
+    "arp",
+    "game"
+   ],
+   "mood": {
+    "valence": 0.7,
+    "energy": 0.7
+   },
+   "description": "A plain pulse arpeggio in 1/8 triplets: the game-console sound of nostalgic future bass and nu disco.",
+   "inspired_by": "Porter Robinson Worlds-era GM / game-console palette; square/pulse arps",
+   "techniques": [
+    "A pulse wave, no unison, no filter movement",
+    "Broken triads in 1/8 triplets"
+   ],
+   "instrument": "prism",
+   "params": {
+    "a wave": 0.5714,
+    "a uni": 0.0,
+    "b lvl": 0.0,
+    "ftype": 0.0,
+    "cut": 0.8,
+    "res": 0.0,
+    "fenv": 0.5,
+    "amp a": 0.0,
+    "amp d": 0.3,
+    "amp s": 0.3,
+    "amp r": 0.15,
+    "drift": 0.0,
+    "glide": 0.0,
+    "width": 0.4,
+    "rv mix": 0.25,
+    "dl mix": 0.2,
+    "dl time": 0.4286
+   },
+   "fx_chain": [],
+   "automation": [],
+   "composition": {
+    "mode": "pattern",
+    "register": [
+     64,
+     96
+    ],
+    "gate": 0.6,
+    "voicing": "triad",
+    "arp": {
+     "order": "up",
+     "octaves": 2
+    },
+    "patterns": [
+     {
+      "steps": "nnnnnnnnnnnn",
+      "grid": "1/8T"
+     },
+     {
+      "steps": "nnnnnnnnnnnnnnnn",
+      "grid": "1/16"
+     }
+    ],
+    "pitch": {
+     "vibrato": false
+    },
+    "rhythm": "1/8 triplets or 1/16",
+    "note_lengths": "1/16",
+    "voicing_notes": "broken triads"
+   },
+   "mix": {
+    "level_db": -16,
+    "pan": 0.15,
+    "width": 0.4,
+    "mono_below_hz": 200,
+    "reverb": 0.25,
+    "delay": 0.2,
+    "delay_beats": 0.75
+   },
+   "sources": [
+    "https://equipboard.com/porter-robinson",
+    "https://en.wikipedia.org/wiki/Worlds_(Porter_Robinson_album)"
+   ],
+   "notes": "The DAW also has Ling Chip ('chip') and GM patches; Prism pulse used here because its param names are verified. [inference]"
+  }
+ ]
+}

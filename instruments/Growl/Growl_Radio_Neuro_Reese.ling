@@ -1,0 +1,8 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# five detuned saws with a faint comb, formant pushed up for a vocal edge, OTT-squashed and wide
+name = "Radio Neuro Reese"
+type = growl
+glid=0.0000 table=0.0000 uni=0.3333 detn=0.7000 cut=0.4000 res=0.3500 drv=0.5000
+comb=0.1500 c_fb=0.8500 sub=0.5500 sub_sat=0.3000 mb_drv=0.4500 mb_xo=0.3500
+formant=0.6200 ott=0.4500 s_width=0.8000 mono_lo=0.7500 air=0.3000 tilt=0.5500
+wide=0.3000 verb=0.1000 out=0.9350

@@ -380,6 +380,79 @@ fn sv_load(slot, r) {
     }
 }
 
+# The page drawn from its geometry alone (no picture from the engine: LingOS): paper, staves, bar lines,
+# clefs, track names and noteheads, kept inside the view by hand (the primitives ignore the clip rectangle).
+fn sv_draw_geo(g, s, ix, iy, vx, vy, vw, vh) {
+    bind pw = list_get(g, 0) * s
+    bind ph = list_get(g, 1) * s
+    bind px0 = max(ix, vx)
+    bind py0 = max(iy, vy)
+    bind px1 = min(ix + pw, vx + vw)
+    bind py1 = min(iy + ph, vy + vh)
+    if px1 <= px0 || py1 <= py0 { return 0.0 }
+    px_rect(px0, py0, px1 - px0, py1 - py0, 1710618.0)
+    bind i = 3.0
+    bind k = 0.0
+    bind nsys = list_get(g, 2)
+    while k < nsys {
+        bind tr = list_get(g, i)
+        bind b0 = list_get(g, i + 1.0)
+        bind b1 = list_get(g, i + 2.0)
+        bind x0 = ix + list_get(g, i + 3.0) * s
+        bind bw = list_get(g, i + 4.0) * s
+        bind sy0 = iy + list_get(g, i + 5.0) * s
+        bind nst = list_get(g, i + 7.0)
+        bind bars = (b1 - b0) / 4.0
+        bind xe = x0 + bars * bw
+        if sy0 - 16.0 * s >= vy && sy0 < vy + vh {
+            g_text(x0, sy0 - 14.0 * s, max(9.0, 11.0 * s), C_TEXT_DIM, daw_track_name(tr) + "   bar " + num_str(floor(b0 / 4.0) + 1.0))
+        }
+        bind st = 0.0
+        while st < nst {
+            bind j = i + 8.0 + st * 3.0
+            bind clef = list_get(g, j)
+            bind yb = iy + list_get(g, j + 1.0) * s
+            bind step = list_get(g, j + 2.0) * s
+            bind ln = 0.0
+            while ln < 5.0 {
+                bind ly = yb - ln * 2.0 * step
+                if ly >= vy && ly < vy + vh { px_rect(max(x0 - 20.0 * s, vx), ly, min(xe, vx + vw) - max(x0 - 20.0 * s, vx), 1.0, 10135464.0) }
+                bind ln = ln + 1.0
+            }
+            bind bl = 0.0
+            while bl <= bars {
+                bind bx = x0 + bl * bw
+                bind ya = max(yb - 8.0 * step, vy)
+                bind yz = min(yb, vy + vh)
+                if bx >= vx && bx < vx + vw && yz > ya { px_rect(bx, ya, sel(bl == bars, 2.0, 1.0), yz - ya, 10135464.0) }
+                bind bl = bl + 1.0
+            }
+            bind cy = yb - 8.0 * step
+            if cy >= vy && yb < vy + vh {
+                g_text(x0 - 18.0 * s, cy, max(10.0, 16.0 * s), C_TEXT, sel(clef == 0.0, "G", sel(clef == 1.0, "F", "x")))
+            }
+            bind st = st + 1.0
+        }
+        bind i = i + 8.0 + nst * 3.0
+        bind k = k + 1.0
+    }
+    bind n0 = sv_n0(g)
+    bind nn = list_get(g, n0)
+    bind q = 0.0
+    bind r = max(2.5, 4.5 * s)
+    while q < nn {
+        bind b = n0 + 1.0 + q * 5.0
+        bind nx = ix + list_get(g, b + 3.0) * s
+        bind ny = iy + list_get(g, b + 4.0) * s
+        if nx >= vx + r && nx < vx + vw - r && ny >= vy + r && ny < vy + vh - r {
+            px_disc(nx, ny, r, c_track(list_get(g, b)))
+            px_rect(nx + r - 1.0, ny - 7.0 * r, 1.0, 7.0 * r, c_track(list_get(g, b)))
+        }
+        bind q = q + 1.0
+    }
+    return 0.0
+}
+
 # playhead, selection ring and the note ghost over one page at (ix, iy) drawn at scale s
 fn sv_overlay(g, s, ix, iy, vx, vy, vw, vh, pos, mx, my, hot_page) {
     bind cx = ix
@@ -537,6 +610,10 @@ fn sheet_view(x, y, w, h) {
             while pgi < sel(two, 2.0, 1.0) {
                 bind ix = ix0 + pgi * (pw + gap)
                 bind img = st_get("sv_img" + num_str(pgi), 0.0 - 1.0)
+                bind g = daw_sheet_geo(opts, pg + pgi)
+                if !(img >= 0.0) && len(g) > 4.0 {
+                    sv_draw_geo(g, s, ix, iy, ax, ty, aw, vh)
+                }
                 if img >= 0.0 {
                     # a shadow under the page, cut to the view by hand (the primitives ignore the clip rectangle)
                     bind sx0 = max(ix - 3.0, ax)
@@ -546,7 +623,6 @@ fn sheet_view(x, y, w, h) {
                     if sx1 > sx0 && sy1 > sy0 { px_rect(sx0, sy0, sx1 - sx0, sy1 - sy0, 0.0, 0.5) }
                     image_draw(img, ix, iy, pw, ph, ax, ty, aw, vh)
                 }
-                bind g = daw_sheet_geo(opts, pg + pgi)
                 if len(g) > 4.0 {
                     sv_overlay(g, s, ix, iy, ax, ty, aw, vh, pos, mx, my, in_view)
                     if in_view && u_pressed() && mx >= ix && mx < ix + pw && my >= iy && my < iy + ph && st_get("blk", 0.0) < 0.5 { sv_click(g, s, ix, iy, mx, my) }

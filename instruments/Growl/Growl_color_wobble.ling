@@ -1,0 +1,11 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# color-bass chord stack that wobbles in triplet-ish half-beat sweeps
+name = "color wobble"
+type = growl
+table=0.000 uni=0.667 detn=0.300 cut=0.350 res=0.350 drv=0.400 comb=0.250 c_tune=0.750
+c_fb=0.800 wide=0.500 sub=0.500 l1_len=0.000 l1_int=1.000 l1_loop=1.000 l1_trig=1.000
+l1_p0=0.000 l1_p1=0.038 l1_p2=0.146 l1_p3=0.309 l1_p4=0.500 l1_p5=0.691 l1_p6=0.854 l1_p7=0.962
+l1_p8=1.000 l1_p9=0.962 l1_p10=0.854 l1_p11=0.691 l1_p12=0.500 l1_p13=0.309 l1_p14=0.146
+l1_p15=0.038 m_l1c=1.000
+fx OTT depth=0.600
+fx Imager width=0.650

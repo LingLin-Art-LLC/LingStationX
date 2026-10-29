@@ -4,7 +4,7 @@
 [spirit]
 name = "ling-station"
 kind = "ui"
-version = "2030.1.3"
+version = "2030.1.4"
 entry = "ling/main.ling"
 icon = "assets/icon.png"
 description = "LingStationX: a DAW in Ling with a piano roll, arranger, performance view, theory-aware score fixing, Qwen instrument choice, Prism / Growl / Synth X / Membrane instruments and Ling-design-system effect windows"
@@ -17,11 +17,16 @@ license = "Apache-2.0 OR MIT"
 # Desktop builds (win / lin / mac) get the portable launcher: the exe runs ling/main.ling on the interpreter from the folder next to it
 # (the program's modules `use` each other by relative path, so the ling/ folder is copied whole by `includes`).
 portable = "ling"
+# Build targets (`ling build .` with no --platform builds these; `lingfu publish` has the build farm build them):
+#   win = Windows x86-64, mac = macOS (on a Mac, or the farm once it has a macOS SDK), lin = Linux x86-64,
+#   kernel = LingOS x86-64 (a bootable kernel + .iso that starts straight into LingStationX), rpi = LingOS on the Raspberry Pi 5.
+#   (also understood: lingos-x86_64, rpi5 / lingos-pi5)
+targets = ["win", "mac", "lin", "kernel", "rpi"]
 # LingOS (lingos: a ring-3 app; rpi: the Pi 5 kernel) compile ling/main.ling into the image and embed only what it reads at start.
 entry_os = "ling/main.ling"
 # the x86-64 LingOS kernel (`--platform kernel`) draws on a framebuffer
 graphics = true
-includes_os = ["assets/font.ttf", "assets/fonts/Daemon.otf", "assets/fonts/Chesilin.ttf", "assets/templates/Anthem of Ling Country/project.json"]
+includes_os = ["assets/font.ttf", "assets/fonts/DaemonSans.ttf", "assets/fonts/Daemon.otf", "assets/fonts/Chesilin.ttf", "assets/templates/Anthem of Ling Country/project.json"]
 includes = ["ling/*.ling", "scripts/*.ling", "assets/font.ttf", "assets/icon.png", "assets/startup.wav", "assets/fonts/*", "library/midi/*", "assets/soundfonts/*.sf2", "assets/templates/*/project.json", "instruments/*.ling", "instruments/*/*.ling"]
 
 [author]

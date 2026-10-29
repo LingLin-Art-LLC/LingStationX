@@ -1,0 +1,11 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# the SID sawtooth through the low-pass filter with vibrato - soaring
+name = "SID Saw Lead"
+type = chip
+chip=0.2500
+wave=0.4000
+vib=0.3000
+vib_delay=0.2500
+cutoff=0.7200
+res=0.3500
+filter=0.3330

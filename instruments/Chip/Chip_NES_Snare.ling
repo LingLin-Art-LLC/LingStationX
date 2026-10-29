@@ -1,0 +1,13 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# noise with a fast decay and a short square body
+name = "NES Snare"
+type = chip
+wave=0.6000
+amp_d=0.2800
+amp_s=0.0000
+amp_r=0.0500
+m_rate=0.1400
+v_len=0.2500
+v_s1=0.6000
+v_s2=0.3000
+v_s3=0.0000

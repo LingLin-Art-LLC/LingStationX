@@ -1,0 +1,7 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# the stepped 2A03 triangle - round, buzzy bass
+name = "NES Triangle Bass"
+type = chip
+wave=0.2000
+amp_s=1.0000
+amp_r=0.0500

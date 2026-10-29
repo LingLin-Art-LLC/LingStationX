@@ -385,7 +385,13 @@ fn modal_lyricfit() {
         text_set("")
         st_set("text_owner", "lf_field")
     }
-    if u_button("lf_qwen", x + 218.0, y + 56.0, 250.0, 24.0, "Qwen: clean up and split into syllables", sel(busy, C_SEL, 0.0)) { lf_ai_start() }
+    if u_button("lf_qwen", x + 218.0, y + 56.0, 180.0, 24.0, "Qwen: clean up + split", sel(busy, C_SEL, 0.0)) { lf_ai_start() }
+    if u_button("lf_write", x + 404.0, y + 56.0, 64.0, 24.0, sel(wr_busy() && st_get("wr_key", "") == "lf_text", "...", "Write"), 0.0) {
+        bind topic = sel(str_len(st_get("lf_text", "")) < 80.0, st_get("lf_text", ""), "")
+        if topic == "" { bind topic = st_get("as_prompt", "") }
+        wr_start("lyrics", "lf_text", "lf_field", "lf_msg", wr_clip_lyrics_prompt(t, c, topic, "en"))
+    }
+    if u_hot(x + 404.0, y + 56.0, 64.0, 24.0) { u_tip("Qwen writes new lyrics that fit these notes: a line per phrase, a syllable per note (a short text in the box is the topic)") }
     if u_button("lf_split", x + 474.0, y + 56.0, 210.0, 24.0, "Split into syllables (built in)", 0.0) {
         st_set("lf_text", str_replace(daw_lyrf_prepare(st_get("lf_text", "")), " / ", "\n"))
         st_set("lf_msg", "")

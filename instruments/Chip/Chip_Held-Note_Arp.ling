@@ -1,0 +1,11 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# hold a chord, hear it as a tempo-synced arpeggio of exactly those notes
+name = "Held-Note Arp"
+type = chip
+chip=1.0000
+amp_s=0.7500
+arp=1.0000
+arp_speed=0.4000
+sync=1.0000
+echo=0.2500
+poly=0.0000

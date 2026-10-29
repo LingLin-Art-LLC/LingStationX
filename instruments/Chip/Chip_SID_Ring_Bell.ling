@@ -1,0 +1,11 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# a triangle ring-modulated into a metallic bell
+name = "SID Ring Bell"
+type = chip
+chip=0.2500
+wave=0.2000
+amp_d=0.6000
+amp_s=0.0000
+amp_r=0.5000
+ring=0.8000
+echo=0.2500

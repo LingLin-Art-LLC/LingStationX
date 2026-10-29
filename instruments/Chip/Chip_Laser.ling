@@ -1,0 +1,12 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# a fast falling square sweep with a ring-modulated edge - pew
+name = "Laser"
+type = chip
+duty=0.0000
+amp_d=0.2500
+amp_s=0.0000
+amp_r=0.0500
+sweep=0.0400
+sweep_time=0.3000
+ring=0.4000
+poly=0.0000

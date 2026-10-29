@@ -1,0 +1,10 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# a humming Shepard rise with a fast flutter - something is pulling
+name = "Tractor Beam"
+type = cinema
+curve=0.0000
+noise=0.1000
+grit=0.3500
+space=0.4000
+shepard=1.0000
+motion=0.9000

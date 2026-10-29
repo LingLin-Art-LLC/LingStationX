@@ -1,0 +1,12 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# white noise falling from the air to the lows and fading out after the drop hits
+name = "Noise Downlifter"
+type = cinema
+engine=0.1000
+length=0.5710
+sync=0.0000
+curve=0.4000
+bright=0.7000
+noise=1.0000
+space=0.4000
+motion=0.0000

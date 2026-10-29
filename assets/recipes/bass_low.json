@@ -1,0 +1,760 @@
+{
+ "family": "Reese, wobble, sub, 808 and other basses",
+ "recipes": [
+  {
+   "id": "reese_neuro",
+   "name": "Neuro Reese",
+   "role": "bass",
+   "genres": [
+    "drum and bass",
+    "dubstep"
+   ],
+   "styles": [
+    "neurofunk",
+    "dnb",
+    "reese",
+    "liquid"
+   ],
+   "tags": [
+    "reese",
+    "detuned"
+   ],
+   "mood": {
+    "valence": -0.5,
+    "energy": 0.8
+   },
+   "priority": 0.5,
+   "description": "Two detuned saws through a ladder filter, split drive and a slow phaser: the rolling reese under drum and bass.",
+   "inspired_by": "Noisia-style reese: two detuned saws in phase, ladder low-pass, multiband distortion, notch sweep",
+   "techniques": [
+    "Two saws a few cents apart beat against each other (the reese)",
+    "Split Drive dirties only the mids; below the split the bass stays clean and mono",
+    "A slow phaser and a filter that rises and falls over two bars keep long notes moving"
+   ],
+   "instrument": "prism",
+   "params": {
+    "a wave": 0.2857,
+    "a uni": 0.1667,
+    "a det": 0.4,
+    "a sprd": 0.0,
+    "a lvl": 0.75,
+    "b wave": 0.2857,
+    "b uni": 0.0,
+    "b fine": 0.47,
+    "b lvl": 0.7,
+    "sub": 0.3,
+    "fmodel": 1.0,
+    "lad drv": 0.4,
+    "ftype": 0.25,
+    "cut": 0.42,
+    "res": 0.25,
+    "fenv": 0.6,
+    "flt d": 0.5,
+    "flt s": 0.4,
+    "amp a": 0.01,
+    "amp s": 0.9,
+    "amp r": 0.15,
+    "osc rst": 1.0,
+    "vsat": 0.5,
+    "warm": 0.4,
+    "clip": 0.35,
+    "glide": 0.0,
+    "drift": 0.0,
+    "width": 0.6,
+    "mono lo": 1.0,
+    "rv mix": 0.0
+   },
+   "fx_chain": [
+    {
+     "effect": "Split Drive",
+     "params": {
+      "split": 0.45,
+      "drive": 0.6,
+      "mode": 0.33,
+      "tone": 0.6,
+      "mix": 1.0,
+      "mono low": 1.0
+     },
+     "why": "mid/high distortion, lows untouched (Noisia: 'always multiband')"
+    },
+    {
+     "effect": "Phaser",
+     "params": {
+      "stages": 0.6,
+      "rate": 0.15,
+      "depth": 0.6,
+      "center": 0.4,
+      "feedback": 0.5,
+      "stereo": 0.4,
+      "mix": 0.3
+     },
+     "why": "reese character / notch movement"
+    },
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.4,
+      "attack": 0.05,
+      "hold": 0.08,
+      "release": 0.15
+     },
+     "why": "kick ducking"
+    }
+   ],
+   "automation": [
+    {
+     "target": "cut",
+     "sections": [
+      "drop"
+     ],
+     "shape": "triangle",
+     "range": [
+      0.36,
+      0.5
+     ],
+     "period": 8,
+     "why": "a slow 2-bar rise and fall"
+    },
+    {
+     "target": "fx:Phaser.center",
+     "sections": [
+      "drop"
+     ],
+     "shape": "sine",
+     "range": [
+      0.3,
+      0.6
+     ],
+     "period": 8,
+     "why": "the notches drift"
+    }
+   ],
+   "composition": {
+    "mode": "pattern",
+    "register": [
+     28,
+     43
+    ],
+    "gate": 0.97,
+    "voicing": "single",
+    "patterns": [
+     {
+      "steps": "x---------------",
+      "grid": "1/16",
+      "phases": [
+       "drop",
+       "mid",
+       "build"
+      ]
+     },
+     {
+      "steps": "x-------x---o---",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     },
+     {
+      "steps": "x-.o-.x-.o-.x-o-",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     }
+    ],
+    "pitch": {
+     "slides": 0.25,
+     "slide_max": 5,
+     "glide_ms": 90,
+     "vibrato": false
+    },
+    "rhythm": "long notes under the breaks, a rolling 1/8 pattern now and then",
+    "note_lengths": "1/2 to 2 bars",
+    "voicing_notes": "single notes"
+   },
+   "mix": {
+    "level_db": -6,
+    "mono_below_hz": 120,
+    "sidechain": {
+     "depth": 0.35
+    },
+    "pan": 0
+   },
+   "sources": [
+    "https://dnbforum.com/threads/how-is-the-reese-effect-done.185969/",
+    "https://futureproofmusicschool.com/blog/reese-bass-sound-design-everything-you-need-to-know",
+    "https://www.izotope.com/en/learn/noisia"
+   ],
+   "notes": "b fine 0.47: the dnbforum recipe says one saw ~ -50 cents; Prism fine range unknown here - tune by ear (guess). osc rst=1 resets phases (Radio Reese uses 2.0, values >0.5 = on)."
+  },
+  {
+   "id": "wobble_triplet",
+   "name": "Triplet Wobble",
+   "role": "bass",
+   "genres": [
+    "dubstep"
+   ],
+   "styles": [
+    "brostep",
+    "wobble"
+   ],
+   "tags": [
+    "wobble",
+    "triplet",
+    "lfo"
+   ],
+   "mood": {
+    "valence": -0.4,
+    "energy": 0.9
+   },
+   "priority": 0.5,
+   "description": "The wobble: a held note whose filter is opened and closed by a tempo-synced LFO, the rhythm written as LFO-rate changes per beat.",
+   "inspired_by": "classic LFO wobble: rich oscillator, low-pass, LFO on cutoff at synced (often triplet) rates, rate changed per beat",
+   "techniques": [
+    "LFO 1 into the cutoff (x l1cut), synced to the tempo",
+    "The rhythm is the rate pattern: 1/4, 1/8, 1/8 triplet and 1/16 per beat",
+    "Drive and OTT after the filter"
+   ],
+   "instrument": "prism",
+   "params": {
+    "a wave": 0.2857,
+    "a uni": 0.3333,
+    "a det": 0.2,
+    "b wave": 0.4286,
+    "b lvl": 0.5,
+    "b oct": 0.5,
+    "sub": 0.15,
+    "ftype": 0.25,
+    "cut": 0.42,
+    "res": 0.5,
+    "drive": 0.4,
+    "fenv": 0.5,
+    "amp a": 0.005,
+    "amp s": 1.0,
+    "amp r": 0.08,
+    "l1 shp": 0.25,
+    "glide": 0.0,
+    "drift": 0.0,
+    "x l1cut": 0.85,
+    "fmodel": 1.0,
+    "lad drv": 0.4,
+    "mono lo": 0.48,
+    "vsat": 0.4,
+    "l1 div": 0.3125
+   },
+   "fx_chain": [
+    {
+     "effect": "Drive",
+     "params": {
+      "amount": 0.4,
+      "mix": 1.0
+     },
+     "why": "harmonics after the filter"
+    },
+    {
+     "effect": "OTT",
+     "params": {
+      "depth": 0.4
+     },
+     "why": "brostep sheen"
+    },
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.45,
+      "attack": 0.05,
+      "hold": 0.1,
+      "release": 0.18
+     },
+     "why": "kick ducking"
+    }
+   ],
+   "automation": [
+    {
+     "target": "l1 sync",
+     "sections": [
+      "drop"
+     ],
+     "shape": "steps",
+     "period": 1,
+     "steps": [
+      0.82,
+      0.82,
+      0.7,
+      0.7,
+      0.82,
+      0.94,
+      0.45,
+      0.94
+     ],
+     "why": "the wobble rate per beat"
+    }
+   ],
+   "composition": {
+    "mode": "pattern",
+    "register": [
+     28,
+     43
+    ],
+    "gate": 1.0,
+    "voicing": "single",
+    "patterns": [
+     {
+      "steps": "x---------------",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     },
+     {
+      "steps": "x-------x-------",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     }
+    ],
+    "pitch": {
+     "vibrato": false
+    },
+    "rhythm": "held 1-2 bar notes; the rhythm is the LFO rate",
+    "note_lengths": "a bar or two",
+    "voicing_notes": "single notes"
+   },
+   "mix": {
+    "level_db": -6,
+    "mono_below_hz": 120,
+    "sidechain": {},
+    "pan": 0
+   },
+   "sources": [
+    "https://musicradar.com/how-to/lfo-wobble-bass",
+    "https://forum.djtechtools.com/t/anybody-know-how-to-make-a-repetitive-wobble-bass/69195"
+   ],
+   "notes": "l1 div = 1/8T (Prism note-value LFO). l1 shp 0.25 = triangle (smoother); 0.5 = saw/ramp (sharper). x l1cut 0.85 = +0.7 depth (guess)."
+  },
+  {
+   "id": "future_bass_saw_bass",
+   "name": "Future Bass Saw Bass",
+   "role": "bass",
+   "genres": [
+    "future bass"
+   ],
+   "styles": [
+    "melodic dubstep",
+    "kawaii"
+   ],
+   "tags": [
+    "saw",
+    "bass"
+   ],
+   "mood": {
+    "valence": 0.5,
+    "energy": 0.8
+   },
+   "description": "A warm saw bass that follows the chord stabs on the off-beats and jumps octaves, ducked deep under the kick.",
+   "inspired_by": "plain detuned saw following chord roots under supersaw chords",
+   "techniques": [
+    "Plays the roots in the stab rhythm (off-beat 1/8 syncopation)",
+    "Octave jumps keep it bouncing; the deep duck makes it pump"
+   ],
+   "instrument": "prism",
+   "params": {
+    "a wave": 0.2857,
+    "a uni": 0.3333,
+    "a det": 0.25,
+    "a sprd": 0.3,
+    "a lvl": 0.8,
+    "sub": 0.35,
+    "ftype": 0.25,
+    "cut": 0.45,
+    "res": 0.15,
+    "fenv": 0.6,
+    "flt d": 0.4,
+    "flt s": 0.4,
+    "amp a": 0.005,
+    "amp d": 0.4,
+    "amp s": 0.9,
+    "amp r": 0.1,
+    "glide": 0.0,
+    "drift": 0.0,
+    "fmodel": 1.0,
+    "warm": 0.3,
+    "mono lo": 0.48,
+    "rv mix": 0.0
+   },
+   "fx_chain": [
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.6,
+      "attack": 0.03,
+      "hold": 0.05,
+      "release": 0.3,
+      "curve": 0.4
+     },
+     "why": "pumping with the kick is part of the genre"
+    }
+   ],
+   "automation": [
+    {
+     "target": "cut",
+     "sections": [
+      "build"
+     ],
+     "shape": "ramp_exp",
+     "range": [
+      0.3,
+      0.5
+     ],
+     "why": "closed in the build, open on the drop"
+    }
+   ],
+   "composition": {
+    "mode": "pattern",
+    "register": [
+     28,
+     45
+    ],
+    "gate": 0.85,
+    "voicing": "single",
+    "patterns": [
+     {
+      "steps": "x-.^-.x.--x.^-..",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     },
+     {
+      "steps": "x-.x-.^.x-..^-x.",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     }
+    ],
+    "pitch": {
+     "vibrato": false
+    },
+    "rhythm": "off-beat 1/8 syncopation with the chord stabs",
+    "note_lengths": "1/8-1/2",
+    "voicing_notes": "roots, with octave jumps"
+   },
+   "mix": {
+    "level_db": -7,
+    "mono_below_hz": 120,
+    "sidechain": {},
+    "pan": 0
+   },
+   "sources": [
+    "https://www.loopmasters.com/articles/4372-How-To-Make-A-Future-Bass-Drop-A-Future-Bass-Production-Tutorial"
+   ],
+   "notes": "[inference] for the role; values are guesses."
+  },
+  {
+   "id": "clean_sub",
+   "name": "Clean Sine Sub",
+   "role": "bass",
+   "genres": [
+    "dubstep",
+    "future bass",
+    "drum and bass",
+    "trap",
+    "house",
+    "trance",
+    "hyperpop",
+    "garage",
+    "breakbeat",
+    "hardstyle",
+    "techno"
+   ],
+   "styles": [
+    "riddim",
+    "dnb"
+   ],
+   "tags": [
+    "sub",
+    "sine"
+   ],
+   "mood": {
+    "valence": 0.0,
+    "energy": 0.7
+   },
+   "priority": 1.0,
+   "description": "A clean, mono sine sub under the mid bass: the low end that never distorts or moves in the stereo field.",
+   "inspired_by": "Virtual Riot: a clean sine sub under the distorted mid bass, grouped; sub low-passed ~125 Hz",
+   "techniques": [
+    "A plain sine, filtered so nothing above ~300 Hz comes from it",
+    "Same note-ons and lengths as the mid bass so the envelopes match",
+    "Mono, ducked hard and fast under the kick"
+   ],
+   "instrument": "prism",
+   "params": {
+    "a wave": 0.0,
+    "a uni": 0.0,
+    "a lvl": 0.9,
+    "b lvl": 0.0,
+    "sub": 0.0,
+    "ftype": 0.0,
+    "cut": 0.4,
+    "res": 0.0,
+    "drive": 0.0,
+    "fenv": 0.5,
+    "amp a": 0.005,
+    "amp d": 0.4,
+    "amp s": 1.0,
+    "amp r": 0.06,
+    "glide": 0.0,
+    "drift": 0.0,
+    "warm": 0.15,
+    "width": 0.0,
+    "mono lo": 1.0,
+    "rv mix": 0.0
+   },
+   "fx_chain": [
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.55,
+      "attack": 0.02,
+      "hold": 0.03,
+      "release": 0.12
+     },
+     "why": "duck under the kick: fast attack, 50-100 ms release"
+    }
+   ],
+   "automation": [],
+   "composition": {
+    "mode": "mirror",
+    "register": [
+     24,
+     40
+    ],
+    "gate": 0.95,
+    "voicing": "single",
+    "pitch": {
+     "vibrato": false
+    },
+    "rhythm": "mirrors the part's rhythm on the chord roots",
+    "note_lengths": "as the mid bass",
+    "voicing_notes": "roots"
+   },
+   "mix": {
+    "level_db": -8,
+    "width": 0.0,
+    "mono_below_hz": 400,
+    "sidechain": {},
+    "pan": 0
+   },
+   "sources": [
+    "https://slamacademy.com/blog/virtual-riot-masterclass",
+    "https://musictech.com/tutorials/weekend-workshop-sculpt-sub-bass/",
+    "https://www.edmprod.com/how-to-make-riddim/",
+    "https://blog.dubspot.com/electronic-music-theory-analyzing-dubstep-basslines-datsiks-3-fist-style"
+   ],
+   "notes": "cut 0.4 ~ 330 Hz with lp12 - keeps a sine clean (guess)."
+  },
+  {
+   "id": "growl_808",
+   "name": "Distorted 808",
+   "role": "bass",
+   "genres": [
+    "trap",
+    "future bass",
+    "hyperpop"
+   ],
+   "styles": [
+    "hybrid trap",
+    "808"
+   ],
+   "tags": [
+    "808",
+    "sub",
+    "distorted"
+   ],
+   "mood": {
+    "valence": -0.3,
+    "energy": 0.85
+   },
+   "description": "A distorted 808: sub with a pitch-envelope knock on each note, saturated, sliding between the notes written legato.",
+   "inspired_by": "808: sine with a pitch envelope knock, a distorted copy for harmonics, small glide",
+   "techniques": [
+    "The knock is the patch's own pitch envelope (penv) - designed, not an automation",
+    "Slides only between overlapping notes (the 808 glide)",
+    "Sparse, long notes landing with the kick"
+   ],
+   "instrument": "growl",
+   "params": {
+    "table": 0.0,
+    "pos": 0.0,
+    "ftype": 0.0,
+    "cut": 0.45,
+    "res": 0.1,
+    "drv": 0.35,
+    "shaper": 0.0,
+    "sub": 1.0,
+    "glid": 0.15,
+    "amp a": 0.0,
+    "amp d": 0.7,
+    "amp s": 0.0,
+    "amp r": 0.2,
+    "penv": 0.6,
+    "pdec": 0.15,
+    "sub oct": 1.0,
+    "sub sat": 0.6,
+    "mono lo": 1.0,
+    "out": 0.9
+   },
+   "fx_chain": [
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.4,
+      "attack": 0.02,
+      "hold": 0.03,
+      "release": 0.12
+     },
+     "why": "duck from the kick if both are long"
+    }
+   ],
+   "automation": [],
+   "composition": {
+    "mode": "pattern",
+    "register": [
+     24,
+     40
+    ],
+    "gate": 0.95,
+    "voicing": "single",
+    "patterns": [
+     {
+      "steps": "x-------.....o--",
+      "grid": "1/16"
+     },
+     {
+      "steps": "x-----------x---",
+      "grid": "1/16"
+     },
+     {
+      "steps": "x-----o-----^---",
+      "grid": "1/16"
+     }
+    ],
+    "pitch": {
+     "slides": 0.3,
+     "slide_max": 12,
+     "glide_ms": 80,
+     "vibrato": false,
+     "designed": "a pitch-envelope knock at the start of every note"
+    },
+    "rhythm": "sparse, long notes with the kick",
+    "note_lengths": "1/4 to a bar",
+    "voicing_notes": "roots and octaves"
+   },
+   "mix": {
+    "level_db": -6,
+    "width": 0.0,
+    "mono_below_hz": 400,
+    "sidechain": {
+     "depth": 0.35,
+     "attack": 0.02,
+     "hold": 0.03,
+     "release": 0.12
+    },
+    "pan": 0
+   },
+   "sources": [
+    "https://www.ampedstudio.com/blog/secrets-of-808-bass/",
+    "https://violetrecording.com/how-to-design-an-808/"
+   ],
+   "notes": "penv 0.6 = +9.6 st start (±48 around 0.5); table saw at low cut + sub on note (sub oct 1) - check balance; guess."
+  },
+  {
+   "id": "zap_pluck_bass",
+   "name": "Zap Pluck Bass",
+   "role": "bass",
+   "genres": [
+    "dubstep",
+    "future bass"
+   ],
+   "styles": [
+    "electro"
+   ],
+   "tags": [
+    "zap",
+    "pluck"
+   ],
+   "mood": {
+    "valence": 0.0,
+    "energy": 0.85
+   },
+   "priority": -1.0,
+   "description": "A short bass pluck with a fast falling pitch envelope (the zap): fills between growl phrases.",
+   "inspired_by": "pitch-envelope plucks/zaps (fast pitch drop at note start)",
+   "techniques": [
+    "The zap is the patch's pitch envelope falling two octaves onto the note",
+    "1/16 stabs as fills"
+   ],
+   "instrument": "growl",
+   "params": {
+    "table": 0.0,
+    "ftype": 0.0,
+    "cut": 0.55,
+    "res": 0.3,
+    "drv": 0.4,
+    "sub": 0.6,
+    "amp a": 0.0,
+    "amp d": 0.3,
+    "amp s": 0.0,
+    "amp r": 0.08,
+    "env a": 0.0,
+    "env d": 0.25,
+    "env s": 0.0,
+    "penv": 0.75,
+    "pdec": 0.1,
+    "ott": 0.4,
+    "mono lo": 0.48,
+    "m envc": 0.75,
+    "out": 0.85
+   },
+   "fx_chain": [],
+   "automation": [],
+   "composition": {
+    "mode": "pattern",
+    "register": [
+     33,
+     52
+    ],
+    "gate": 0.5,
+    "voicing": "single",
+    "patterns": [
+     {
+      "steps": "x.x.o.x.xox.o.x.",
+      "grid": "1/16"
+     },
+     {
+      "steps": "x..o..x.o.x.oo..",
+      "grid": "1/16"
+     }
+    ],
+    "pitch": {
+     "vibrato": false,
+     "designed": "a falling pitch-envelope zap on every note"
+    },
+    "rhythm": "1/16 stabs",
+    "note_lengths": "1/16",
+    "voicing_notes": "single notes"
+   },
+   "mix": {
+    "level_db": -9,
+    "mono_below_hz": 120,
+    "pan": 0
+   },
+   "sources": [
+    "https://www.productionmusiclive.com/blogs/news/1-2-5-how-to-make-a-chord-stab-in-serum-sound-design-tutorial"
+   ],
+   "notes": "penv 0.75 = +24 st falling to the note; guess."
+  }
+ ]
+}

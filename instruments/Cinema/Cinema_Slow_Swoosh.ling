@@ -1,0 +1,11 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# a long, airy swoosh that swells and passes
+name = "Slow Swoosh"
+type = cinema
+engine=0.3000
+length=0.5710
+sync=0.0000
+curve=0.6000
+bright=0.5000
+noise=0.9000
+space=0.4500

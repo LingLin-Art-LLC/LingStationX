@@ -1,0 +1,11 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# five-voice saw stack into a resonant comb that sweeps two octaves on a beat-long sine: the glassy spectral bass
+name = "spectral comb"
+type = growl
+table=0.000 pos=0.000 uni=0.333 detn=0.250 sub=0.500 cut=0.780 res=0.150 drv=0.350 comb=0.700
+c_fb=0.930 c_damp=0.100 fshift=0.522 l2_len=0.200 l2_int=1.000 l2_loop=1.000 l2_trig=1.000
+l2_p0=0.000 l2_p1=0.038 l2_p2=0.146 l2_p3=0.309 l2_p4=0.500 l2_p5=0.691 l2_p6=0.854 l2_p7=0.962
+l2_p8=1.000 l2_p9=0.962 l2_p10=0.854 l2_p11=0.691 l2_p12=0.500 l2_p13=0.309 l2_p14=0.146
+l2_p15=0.038 m_l2k=1.000 m_l2c=0.625
+fx OTT depth=0.600
+fx Imager width=0.600

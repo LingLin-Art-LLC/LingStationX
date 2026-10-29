@@ -1,0 +1,14 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# mostly wind: gusts of noise through a wandering band-pass over a faint drone
+name = "Wind Field"
+type = cinema
+engine=1.0000
+bright=0.5000
+noise=0.9000
+space=0.5000
+width=1.0000
+motion=0.6000
+shimmer=0.1000
+wind=1.0000
+attack=0.5000
+release=0.6000

@@ -1,0 +1,12 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# a low boom and a long rumbling noise tail - distant thunder
+name = "Thunder Hit"
+type = cinema
+engine=0.2000
+bright=0.1500
+grit=0.3000
+space=0.7000
+sub=0.8000
+crack=0.3500
+metal=0.0000
+tail=0.9500

@@ -1,0 +1,11 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# a bright steel pan for island levels
+name = "SNES Steel Drum"
+type = chip
+chip=0.7500
+wave=1.0000
+amp_d=0.6000
+amp_s=0.0000
+amp_r=0.3000
+echo=0.2500
+sample=0.8571

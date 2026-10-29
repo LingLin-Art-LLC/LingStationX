@@ -1,0 +1,7 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# talk sequencer and a 120 Hz shift: a robot voice that is not on any pitch
+name = "robot shifter"
+type = growl
+table=0.667 pos=0.600 talk=0.600 t_rate=0.750 fshift=0.622 cut=0.700 res=0.300 drv=0.350
+sub=0.400
+fx OTT depth=0.450

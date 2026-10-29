@@ -1,0 +1,12 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# a slow power-down: the machine dies
+name = "Power Down"
+type = cinema
+engine=0.9000
+length=0.5710
+sync=0.0000
+curve=0.1500
+bright=0.4000
+noise=0.3000
+grit=0.3000
+space=0.3000

@@ -1,0 +1,186 @@
+# Ling Chip panel (dsp/chip.rs): NES / C64 SID / Game Boy / SNES sounds, the arpeggiator, the four step sequences, sweeps and the
+# sample channel, drawn in the Ling design system. The knobs and selectors are the Growl panel's (gr_knob / gr_select / gr_switch:
+# any instrument, by parameter name).
+
+fn ch_read(name, v) {
+    if name == "sweep" {
+        bind x = (v - 0.5) * 2.0
+        return sel(x >= 0.0, "+", "-") + num_str(round(abs(x) * abs(x) * 96.0)) + "st/s"
+    }
+    if name == "sweep time" { return sel(v > 0.99, "hold", num_str(round((0.01 + v * v * 3.0) * 1000.0)) + "ms") }
+    if name == "sroot" { return fxp_note(24.0 + v * 72.0) }
+    return ""
+}
+
+# a knob with the chip's own readouts where they mean something
+fn ch_knob(t, cx, cy, name, label, key, tip) {
+    bind v = gr_get(t, name)
+    bind rd = ch_read(name, v)
+    bind nv = ds_knob("ck" + name, cx, cy, 14.0, label, v, ds_col(key), sel(rd == "", gr_read(name, v), rd), tip)
+    if u_has(nv) { gr_set(t, name, nv) }
+}
+
+# a 16-step sequence: drag across the bars; its length (0 = off) and loop point
+fn ch_macro(t, m, title, x, y, w, col, tip) {
+    bind bw = (w - 150.0) / 16.0
+    bind bh = 52.0
+    bind bx = x + 140.0
+    ds_word(x, y + 4.0, 10.0, title, col, false)
+    ch_knob(t, x + 22.0, y + 38.0, m + " len", "len", "ctl", "How many steps play (0 = this sequence is off)")
+    ch_knob(t, x + 82.0, y + 38.0, m + " loop", "loop", "ctl", "The step the sequence loops back to while the note is held")
+    bind nlen = round(gr_get(t, m + " len") * 16.0)
+    bind hot = u_hot(bx, y, w - 150.0, bh)
+    if hot { u_tip(tip) }
+    if hot && u_pressed() { st_set("ch_drag", m) }
+    if st_get("ch_drag", "") == m {
+        if u_down() {
+            bind i = clampf(floor((u_mx() - bx) / bw), 0.0, 15.0)
+            gr_set(t, m + " s" + num_str(i), clampf(1.0 - (u_my() - y) / bh, 0.0, 1.0))
+        } else { st_set("ch_drag", "") }
+    }
+    bind i = 0.0
+    while i < 16.0 {
+        bind v = gr_get(t, m + " s" + num_str(i))
+        bind on = i < nlen
+        bind cx = bx + i * bw
+        px_outline(cx + 1.0, y, bw - 2.0, bh, sel(on, col, ds_col("ink")), sel(on, 0.6, 0.25))
+        # arp and pitch sequences are centred at the middle (no change)
+        if m == "a" || m == "p" {
+            bind mid = y + bh * 0.5
+            bind top = y + bh - (bh - 2.0) * v
+            g_rect(cx + 2.0, min(mid, top), bw - 4.0, max(1.0, abs(mid - top)), c_mix(C_BG_DEEP, sel(on, col, ds_col("ink")), sel(on, 0.7, 0.3)))
+        } else if v > 0.01 {
+            ds_cross(cx + 2.0, y + bh - 1.0 - (bh - 2.0) * v, bw - 4.0, (bh - 2.0) * v, sel(on, col, ds_col("ink")), 3.0, sel(on, 0.65, 0.25))
+        }
+        bind i = i + 1.0
+    }
+}
+
+# your own sample into the sample channel: copied into the project's samples folder first (once the project is saved; a new project
+# copies it when it is saved), so the project carries it and refers to it relatively
+fn ch_load_sample(t) {
+    bind p = dlg_open("A sample for Ling Chip", "wav,flac,ogg,mp3,wv,aif,aiff", st_get("smp_dir", ""))
+    if p == "" { return 0.0 }
+    st_set("smp_dir", fs_parent(p))
+    bind dst = p
+    if daw_project_path() != "" {
+        bind dir = fs_join(fs_parent(daw_project_path()), "samples")
+        fs_mkdir(dir)
+        bind dst = fs_join(dir, path_base(p))
+        if !file_exists(dst) { fs_copy(p, dst) }
+    }
+    daw_undo_push()
+    bind ok = list_get(daw_inst_command(t, "load", dst), 0)
+    st_set("status", sel(ok > 0.5, "Ling Chip plays " + path_base(dst) + sel(dst != p, " (copied into the project's samples folder)", ""), "Could not read " + path_base(p)))
+}
+
+fn chip_panel(x, y, w, h) {
+    g_rect(x, y, w, h, 0.0)
+    bind t = st_get("sel_t", 0.0)
+    if !u_down() { st_set("gr_drag", "") }
+    bind cw = min(w - 32.0, 1180.0)
+    bind x0 = x + 16.0 + (w - 32.0 - cw) * 0.5
+    bind off = st_get("ch_scroll", 0.0)
+    u_clip(x, y, w, h)
+    bind yy = y + 18.0 - off
+    bind y_start = yy
+    bind col = ki_col("chip")
+    # header: name plate, presets (with what each one is), random, plugin
+    ds_frame(x0, yy + 4.0, 118.0, 64.0, col, "")
+    ds_word(x0 + 14.0, yy + 14.0, 18.0, "LING", col, false)
+    ds_word(x0 + 14.0, yy + 40.0, 14.0, "chip", col, true)
+    preset_chooser(t, "ch_pc", x0 + 138.0, yy + 14.0, 300.0)
+    bind desc = daw_inst_info(t, "preset")
+    if desc != "" { th_wrap(x0 + 138.0, yy + 46.0, cw - 138.0 - 210.0, 11.0, C_TEXT_DIM, desc, 2.0) }
+    if fxp_btn(x0 + 452.0, yy + 18.0, "rand", ds_col("bind"), "A new random chip sound from one of the presets") {
+        daw_undo_push()
+        daw_inst_random(t, floor(time_now() * 1000.0) % 100000.0)
+    }
+    plugin_chooser(t, "ch_pl", x0 + cw - 196.0, yy + 16.0, 196.0)
+    bind yy = yy + 92.0
+    # chip, wave and tone
+    bind colw = floor((cw - 32.0) / 3.0)
+    ds_frame(x0, yy, colw, 196.0, ds_col("asm"), "chip")
+    gr_select(t, x0 + 12.0, yy + 18.0, 14.0, "chip", ["nes", "sid", "gb", "snes", "free"], "asm", "The chip: NES and Game Boy quantize volume and duty and add the console's filters; SID has any pulse width and the filter; SNES plays samples")
+    gr_select(t, x0 + 12.0, yy + 44.0, 14.0, "wave", ["pls", "tri", "saw", "nse", "mtl", "smp"], "asm", "Pulse, triangle, saw, noise, metallic (short) noise, or the sample")
+    bind pk = daw_inst_plot(t, "wave", 64.0)
+    bind hts = []
+    bind i = 0.0
+    while i < len(pk) {
+        bind hts = list_push(hts, clampf(list_get(pk, i) * 0.5 + 0.5, 0.0, 1.0))
+        bind i = i + 1.0
+    }
+    ds_area(x0 + 12.0, yy + 72.0, colw - 24.0, 40.0, hts, ds_col("asm"), 45.0, 6.0, "One cycle of the wave")
+    ch_knob(t, x0 + 34.0, yy + 146.0, "duty", "duty", "asm", "Pulse width (12.5 / 25 / 50 / 75 % on the NES and Game Boy)")
+    ch_knob(t, x0 + 88.0, yy + 146.0, "pwm", "pwm", "asm", "Pulse-width modulation depth (the SID's moving pulse)")
+    ch_knob(t, x0 + 142.0, yy + 146.0, "pwm rate", "rate", "asm", "Pulse-width modulation speed")
+    ch_knob(t, x0 + 196.0, yy + 146.0, "ring", "ring", "asm", "Ring modulation against a fifth: metallic, bell-like")
+    ch_knob(t, x0 + 250.0, yy + 146.0, "noise", "noise", "asm", "Noise mixed into a pulse / triangle / saw")
+    # envelope and pitch
+    bind cx1 = x0 + colw + 16.0
+    ds_frame(cx1, yy, colw, 196.0, ds_col("ctl"), "pitch")
+    ch_knob(t, cx1 + 34.0, yy + 50.0, "sweep", "sweep", "func", "Pitch sweep: up (power-ups, lasers) or down (drops, explosions), in semitones a second")
+    ch_knob(t, cx1 + 90.0, yy + 50.0, "sweep time", "time", "func", "How long the sweep runs (far right = all the note)")
+    ch_knob(t, cx1 + 146.0, yy + 50.0, "glide", "glide", "ctl", "Glide between notes (mono)")
+    ch_knob(t, cx1 + 34.0, yy + 120.0, "vib", "vib", "lit", "Vibrato depth")
+    ch_knob(t, cx1 + 90.0, yy + 120.0, "vib rate", "rate", "lit", "Vibrato speed")
+    ch_knob(t, cx1 + 146.0, yy + 120.0, "vib delay", "delay", "lit", "Vibrato fades in after this long - the classic delayed vibrato")
+    ch_knob(t, cx1 + 202.0, yy + 120.0, "detune", "det", "lit", "A slight detune between voices")
+    bind cx2 = x0 + (colw + 16.0) * 2.0
+    ds_frame(cx2, yy, colw, 196.0, ds_col("call"), "amp")
+    ch_knob(t, cx2 + 34.0, yy + 50.0, "amp a", "a", "call", "Attack")
+    ch_knob(t, cx2 + 90.0, yy + 50.0, "amp d", "d", "call", "Decay")
+    ch_knob(t, cx2 + 146.0, yy + 50.0, "amp s", "s", "call", "Sustain level")
+    ch_knob(t, cx2 + 202.0, yy + 50.0, "amp r", "r", "call", "Release")
+    ch_knob(t, cx2 + 34.0, yy + 120.0, "level", "level", "call", "Output level")
+    ch_knob(t, cx2 + 90.0, yy + 120.0, "width", "width", "call", "Voices spread left and right")
+    gr_switch(t, cx2 + 130.0, yy + 112.0, "poly", "poly", "call", "Poly: chords on several voices. Off: one chip channel (held notes arpeggiate in 'held' mode, glide works)")
+    bind yy = yy + 214.0
+    # arpeggiator, filter / lo-fi, echo
+    ds_frame(x0, yy, colw, 170.0, ds_col("mod"), "arp")
+    gr_select(t, x0 + 12.0, yy + 18.0, 13.0, "arp", ["off", "up", "dn", "u/d", "rnd", "held"], "mod", "Arpeggio: up, down, up-down, random, or the held notes in order (mono)")
+    gr_select(t, x0 + 12.0, yy + 44.0, 13.0, "arp shape", ["maj", "min", "5th", "oct", "sus", "M7", "m7", "dim", "ad9"], "mod", "The chord a single note becomes")
+    ch_knob(t, x0 + 34.0, yy + 112.0, "arp speed", "speed", "mod", "Steps of 1-8 chip ticks, or 1/16 to 1/2 beat with sync")
+    gr_select(t, x0 + 70.0, yy + 100.0, 13.0, "arp oct", ["1", "2", "3"], "mod", "Octaves the arpeggio climbs through")
+    gr_switch(t, x0 + 170.0, yy + 100.0, "sync", "sync", "mod", "Arpeggio steps follow the song's tempo instead of the chip's 50 / 60 Hz ticks")
+    ds_frame(cx1, yy, colw, 170.0, ds_col("func"), "tone")
+    gr_select(t, cx1 + 12.0, yy + 18.0, 13.0, "filter", ["off", "lp", "bp", "hp"], "func", "The SID filter")
+    ch_knob(t, cx1 + 34.0, yy + 90.0, "cutoff", "cut", "func", "Filter cutoff")
+    ch_knob(t, cx1 + 90.0, yy + 90.0, "res", "res", "func", "Filter resonance")
+    ch_knob(t, cx1 + 146.0, yy + 90.0, "bits", "bits", "func", "Bit reduction: 16 bits down to 3")
+    ch_knob(t, cx1 + 202.0, yy + 90.0, "rate", "rate", "func", "Sample-rate reduction: crunchy aliasing")
+    ds_frame(cx2, yy, colw, 170.0, ds_col("call"), "echo")
+    ch_knob(t, cx2 + 34.0, yy + 70.0, "echo", "mix", "call", "The SNES echo: a ping-pong delay with a darkened repeat")
+    ch_knob(t, cx2 + 90.0, yy + 70.0, "echo time", "time", "call", "Echo time")
+    ch_knob(t, cx2 + 146.0, yy + 70.0, "echo fb", "fdbk", "call", "Echo feedback")
+    ch_knob(t, cx2 + 34.0, yy + 135.0, "m rate", "seq", "ctl", "Sequence speed: chip ticks per step")
+    bind yy = yy + 188.0
+    # the four sequences
+    ds_frame(x0, yy, cw, 300.0, ds_col("ctl"), "sequences")
+    ch_macro(t, "v", "volume", x0 + 12.0, yy + 20.0, cw - 24.0, ds_col("call"), "Volume per step (top = full)")
+    ch_macro(t, "a", "arpeggio", x0 + 12.0, yy + 90.0, cw - 24.0, ds_col("mod"), "Semitones per step (middle = the note, up to two octaves either way)")
+    ch_macro(t, "d", "duty", x0 + 12.0, yy + 160.0, cw - 24.0, ds_col("asm"), "Pulse width per step (12.5 / 25 / 50 / 75 % on the NES)")
+    ch_macro(t, "p", "pitch", x0 + 12.0, yy + 230.0, cw - 24.0, ds_col("lit"), "Fine pitch per step (middle = in tune, +-2 semitones)")
+    bind yy = yy + 318.0
+    # the sample channel
+    ds_frame(x0, yy, cw, 90.0, ds_col("bind"), "sample")
+    bind names = str_split(daw_inst_info(t, "samples"), "\n")
+    bind ownf = daw_inst_info(t, "file")
+    g_text(x0 + 12.0, yy + 22.0, 12.0, C_TEXT, "Playing: " + sel(daw_inst_info(t, "sample") == "", "(none)", daw_inst_info(t, "sample")) + sel(ownf != "", "  (your own)", ""))
+    if len(names) > 0.5 && list_get(names, 0) != "" {
+        bind cur = round(gr_get(t, "sample") * max(1.0, len(names) - 1.0))
+        bind ns = u_combo("ch_smp_c", x0 + 12.0, yy + 46.0, 220.0, 24.0, names, cur)
+        if ns >= 0.0 {
+            daw_inst_command(t, "unload", "")
+            gr_set(t, "sample", ns / max(1.0, len(names) - 1.0))
+            gr_set(t, "wave", 1.0)
+        }
+    }
+    if u_button("ch_load", x0 + 244.0, yy + 46.0, 150.0, 24.0, "Load your own...", 0.0) { ch_load_sample(t) }
+    if ownf != "" && u_button("ch_unload", x0 + 400.0, yy + 46.0, 120.0, 24.0, "Built-in ones", 0.0) { daw_inst_command(t, "unload", "") }
+    ch_knob(t, x0 + 560.0, yy + 52.0, "sroot", "root", "bind", "The note the sample was recorded at")
+    gr_switch(t, x0 + 600.0, yy + 40.0, "sloop", "loop", "bind", "Loop the whole sample (sustained sounds)")
+    bind yy = yy + 108.0
+    u_unclip()
+    st_set("ch_scroll", u_scroll_y("ch_sb", x, y, w - 1.0, h, yy - y_start + 36.0, off))
+}

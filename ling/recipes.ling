@@ -1,0 +1,210 @@
+# Sound Recipes: EDM production sounds as data the DAW can act on (engine: ling-daw recipes.rs, api/recipe_api.rs, daw_recipe_*).
+# Browse them by role and genre, read how each one is made (the techniques, why every effect is in its chain, how it is played,
+# the mix) and put one on the selected track - its sound only, or its sound and its way of playing (the clip's notes rewritten:
+# register, rhythm pattern, voicing, a riddim's switching set on sibling tracks). Recipes are JSON files in assets/recipes/ (shipped)
+# and recipes/ (your own); Reload reads them again.
+#
+# state: rc_t the target track, rc_role / rc_genre the filters, rc_id the recipe shown, rc_list the cached list (6 fields a recipe)
+
+fn recipes_open(t) {
+    st_set("rc_t", t)
+    st_set("rc_list", daw_recipe_list("", ""))
+    st_set("rc_genres", daw_recipe_genres())
+    st_set("rc_msg", "")
+    st_set("rc_dscroll", 0.0)
+    st_set("rc_scroll", 0.0)
+    # the role filter follows the track's name (a "Growl Bass" opens on the basses)
+    if t >= 0.0 && t < daw_track_count() { st_set("rc_role", recipes_role_of(daw_track_name(t))) }
+    if st_get("rc_id", "") == "" && len(st_get("rc_list", [])) > 5.5 { recipes_pick(list_get(st_get("rc_list", []), 0.0)) }
+    modal_open("recipes")
+}
+
+fn recipes_pick(id) {
+    st_set("rc_id", id)
+    st_set("rc_info", daw_recipe_info(id))
+    st_set("rc_dscroll", 0.0)
+}
+
+# the roles a track name suggests (to open the window on the right role)
+fn recipes_role_of(name) {
+    bind n = str_lower(name)
+    bind roles = ["bass", "lead", "chord", "pad", "arp", "pluck", "riser", "stab"]
+    bind map = [1.0, 2.0, 3.0, 4.0, 5.0, 5.0, 6.0, 3.0]
+    bind i = 0.0
+    while i < len(roles) {
+        if str_find(n, list_get(roles, i)) >= 0.0 { return list_get(map, i) }
+        bind i = i + 1.0
+    }
+    return 0.0
+}
+
+fn recipes_apply(t, id, rewrite) {
+    if t < 0.0 || t >= daw_track_count() { return "Select a track first." }
+    if daw_track_kind(t) == "audio" { return "That is an audio track: a recipe needs an instrument track." }
+    daw_undo_push()
+    bind r = ""
+    if rewrite {
+        bind hc = roll_clip()
+        bind c = sel(list_get(hc, 0) == t && list_get(hc, 1) >= 0.0, list_get(hc, 1), 0.0 - 1.0)
+        bind r = daw_recipe_apply_part(t, c, id, floor(time_now() * 10.0) % 100000.0)
+    } else {
+        bind r = daw_recipe_apply(t, id, floor(time_now() * 10.0) % 100000.0)
+    }
+    st_set("status", r + " (Ctrl+Z undoes)")
+    on_tracks_changed()
+    return r
+}
+
+fn modal_recipes() {
+    win_begin("Sound Recipes", 900.0, 640.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    bind t = st_get("rc_t", st_get("sel_t", 0.0 - 1.0))
+    bind lx = x + 16.0
+    bind col = ds_col("mod")
+    ds_word(lx, y + 2.0, 12.0, "RECIPES", col, true)
+    # (sel evaluates both branches: no track calls on a missing track)
+    bind tl = "No track selected: pick one in the Arranger"
+    if t >= 0.0 && t < daw_track_count() { bind tl = "For track: " + daw_track_name(t) + " (" + daw_track_kind(t) + ")" }
+    g_text_fit(lx + 104.0, y + 4.0, 460.0, 12.0, C_TEXT_DIM, tl)
+    # filters: role and genre
+    bind roles = ["all", "bass", "lead", "chord", "pad", "arp", "fx"]
+    bind ri = ds_selector("rc_role_s", lx, y + 32.0, 10.0, roles, st_get("rc_role", 0.0), col, "Show the recipes for a role")
+    if ri >= 0.0 {
+        st_set("rc_role", ri)
+        st_set("rc_scroll", 0.0)
+    }
+    bind gl = ["All genres"]
+    bind gs = st_get("rc_genres", [])
+    bind k = 0.0
+    while k < len(gs) {
+        bind gl = list_push(gl, list_get(gs, k))
+        bind k = k + 1.0
+    }
+    g_text(lx + 600.0, y + 33.0, 10.0, C_TEXT_DIM, "Genre")
+    bind gi = u_combo("rc_genre_c", lx + 646.0, y + 28.0, 222.0, 22.0, gl, st_get("rc_genre", 0.0))
+    if gi >= 0.0 {
+        st_set("rc_genre", gi)
+        st_set("rc_scroll", 0.0)
+    }
+    bind role = list_get(roles, st_get("rc_role", 0.0))
+    bind genre = sel(st_get("rc_genre", 0.0) > 0.5, list_get(gl, st_get("rc_genre", 0.0)), "")
+    # the list (6 fields a recipe: id, name, role, genres, instrument, summary)
+    bind all = st_get("rc_list", [])
+    bind vis = []
+    bind i = 0.0
+    while i * 6.0 + 5.0 < len(all) {
+        bind okr = role == "all" || list_get(all, i * 6.0 + 2.0) == role
+        bind okg = genre == "" || str_find(", " + list_get(all, i * 6.0 + 3.0) + ",", ", " + genre + ",") >= 0.0
+        if okr && okg { bind vis = list_push(vis, i) }
+        bind i = i + 1.0
+    }
+    bind top = y + 60.0
+    bind lh = 440.0
+    bind lw = 290.0
+    g_rrect(lx - 8.0, top, lw, lh, 4.0, C_BG_DEEP)
+    bind rowh = 36.0
+    bind off = u_scroll_y("rc_sb", lx - 8.0, top, lw, lh, len(vis) * rowh + 8.0, st_get("rc_scroll", 0.0))
+    st_set("rc_scroll", off)
+    u_clip(lx - 8.0, top, lw, lh)
+    bind j = 0.0
+    while j < len(vis) {
+        bind ix = list_get(vis, j) * 6.0
+        bind id = list_get(all, ix)
+        bind ry = top + 4.0 + j * rowh - off
+        if ry > top - rowh && ry < top + lh {
+            bind on = st_get("rc_id", "") == id
+            bind kc = ki_col(list_get(all, ix + 4.0))
+            bind hot = u_hot(lx - 4.0, ry, lw - 18.0, rowh - 4.0) && u_hot(lx - 8.0, top, lw, lh)
+            px_rect(lx - 4.0, ry, lw - 18.0, rowh - 4.0, c_mix(C_BG_DEEP, kc, sel(on, 0.28, sel(hot, 0.14, 0.04))))
+            px_rect(lx - 4.0, ry, 4.0, rowh - 4.0, kc)
+            g_text_fit(lx + 6.0, ry + 4.0, lw - 34.0, 12.0, sel(on, C_TEXT_STRONG, C_TEXT), list_get(all, ix + 1.0))
+            g_text_fit(lx + 6.0, ry + 19.0, lw - 34.0, 10.0, C_TEXT_DIM, list_get(all, ix + 2.0) + " · " + list_get(all, ix + 4.0) + " · " + list_get(all, ix + 3.0))
+            if hot && u_pressed() { recipes_pick(id) }
+        }
+        bind j = j + 1.0
+    }
+    u_unclip()
+    if len(vis) < 0.5 { g_text(lx, top + 10.0, 11.0, C_TEXT_DIM, "No recipe for that role and genre.") }
+    g_text(lx - 4.0, top + lh + 6.0, 10.0, C_TEXT_DIM, num_str(len(vis)) + " of " + num_str(floor(len(all) / 6.0)) + " recipes")
+    # the recipe: what it is, how it is made, why each effect, how it is played, the mix
+    bind dx = lx + lw + 8.0
+    bind dw = x + 900.0 - 16.0 - dx
+    g_rrect(dx - 6.0, top, dw + 6.0, lh, 4.0, C_BG_DEEP)
+    bind info = st_get("rc_info", [])
+    if len(info) > 13.5 {
+        bind doff = st_get("rc_dscroll", 0.0)
+        u_clip(dx - 6.0, top, dw + 6.0, lh)
+        bind cy = top + 8.0 - doff
+        bind tw = dw - 24.0
+        g_text_fit(dx + 4.0, cy, tw, 15.0, C_TEXT_STRONG, list_get(info, 0.0))
+        bind cy = cy + 22.0
+        g_text_fit(dx + 4.0, cy, tw, 10.0, ki_col(list_get(info, 10.0)), list_get(info, 1.0) + " · " + list_get(info, 10.0) + " · " + list_get(info, 2.0) + sel(list_get(info, 3.0) == "", "", " · styles: " + list_get(info, 3.0)))
+        bind cy = cy + 18.0
+        bind n = th_wrap(dx + 4.0, cy, tw, 11.0, C_TEXT, list_get(info, 5.0), 12.0)
+        bind cy = cy + n * 14.0 + 4.0
+        bind n = th_wrap(dx + 4.0, cy, tw, 10.0, C_TEXT_DIM, "Inspired by (a technique / genre style, not an artist's preset): " + list_get(info, 4.0), 6.0)
+        bind cy = cy + n * 13.0 + 10.0
+        bind heads = ["HOW IT IS MADE", "THE EFFECT CHAIN, IN ORDER", "HOW IT IS PLAYED", "THE MIX"]
+        bind idx = [6.0, 7.0, 8.0, 9.0]
+        bind h = 0.0
+        while h < 4.0 {
+            bind body = list_get(info, list_get(idx, h))
+            if body != "" {
+                ds_word(dx + 4.0, cy, 9.0, list_get(heads, h), col, false)
+                bind cy = cy + 16.0
+                bind lines = str_split(body, "\n")
+                bind q = 0.0
+                while q < len(lines) {
+                    bind ln = list_get(lines, q)
+                    bind pre = sel(h == 0.0, "- ", "")
+                    bind n = th_wrap(dx + 12.0, cy, tw - 8.0, 10.0, C_TEXT, pre + ln, 8.0)
+                    bind cy = cy + n * 13.0 + 3.0
+                    bind q = q + 1.0
+                }
+                bind cy = cy + 8.0
+            }
+            bind h = h + 1.0
+        }
+        if list_get(info, 11.0) != "" {
+            ds_word(dx + 4.0, cy, 9.0, "NOTES", col, false)
+            bind cy = cy + 16.0
+            bind n = th_wrap(dx + 12.0, cy, tw - 8.0, 10.0, C_TEXT_DIM, list_get(info, 11.0), 10.0)
+            bind cy = cy + n * 13.0 + 8.0
+        }
+        bind n = th_wrap(dx + 12.0, cy, tw - 8.0, 9.0, C_TEXT_DIM, "Sources: " + str_replace(list_get(info, 12.0), "\n", "  ") + "  (file: " + list_get(info, 13.0) + ")", 8.0)
+        bind cy = cy + n * 12.0 + 8.0
+        u_unclip()
+        bind content = cy + doff - top
+        bind nd = u_scroll_y("rc_dsb", dx - 6.0, top, dw + 6.0, lh, content, doff)
+        st_set("rc_dscroll", nd)
+    } else {
+        g_text(dx + 4.0, top + 10.0, 11.0, C_TEXT_DIM, "Pick a recipe on the left.")
+    }
+    # apply
+    bind by = top + lh + 26.0
+    bind id = st_get("rc_id", "")
+    bind hc = roll_clip()
+    bind has_clip = list_get(hc, 0) == t && list_get(hc, 1) >= 0.0
+    bind can = id != "" && t >= 0.0 && t < daw_track_count()
+    if u_button("rc_apply", lx - 8.0, by, 170.0, 28.0, "Apply sound to track", sel(can, C_SEL, 0.0)) && can {
+        st_set("rc_msg", recipes_apply(t, id, false))
+    }
+    if u_hot(lx - 8.0, by, 170.0, 28.0) { u_tip("The recipe's instrument, effect chain, mix, duck under the kick and automation; the notes stay") }
+    bind wl = sel(has_clip, "Apply + rewrite the clip", "Apply + rewrite the part")
+    if u_button("rc_part", lx + 170.0, by, 200.0, 28.0, wl, 0.0) && can {
+        st_set("rc_msg", recipes_apply(t, id, true))
+    }
+    if u_hot(lx + 170.0, by, 200.0, 28.0) { u_tip(sel(has_clip, "Also rewrite the selected clip's notes the recipe's way: register, rhythm, note lengths, voicing, sound switching", "Also rewrite every MIDI clip of the track the recipe's way (select a clip to rewrite only that one)")) }
+    if u_button("rc_reload", lx + 378.0, by, 90.0, 28.0, "Reload", 0.0) {
+        daw_recipe_reload()
+        st_set("rc_list", daw_recipe_list("", ""))
+        st_set("rc_genres", daw_recipe_genres())
+        if id != "" { recipes_pick(id) }
+        bind pr = daw_recipe_problems()
+        if len(pr) > 0.5 { st_set("rc_msg", num_str(len(pr)) + " problem(s): " + list_get(pr, 0.0)) } else { st_set("rc_msg", daw_status()) }
+    }
+    if u_hot(lx + 378.0, by, 90.0, 28.0) { u_tip("Read the recipe files again (assets/recipes and your own recipes/ folder); problems are reported, never fatal") }
+    if u_button("rc_close", x + 900.0 - 16.0 - 90.0, by, 90.0, 28.0, "Close", 0.0) { modal_close() }
+    if st_get("rc_msg", "") != "" { th_wrap(lx - 8.0, by + 36.0, 868.0, 10.0, C_TEXT, st_get("rc_msg", ""), 3.0) }
+}

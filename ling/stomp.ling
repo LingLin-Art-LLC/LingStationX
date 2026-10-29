@@ -187,7 +187,8 @@ fn rig_window(t, f) {
     bind owner = sel(t < 0.0, "master", daw_track_name(t))
     ki_icon(fx, px + 40.0, py + 34.0, 40.0)
     ds_word(px + 70.0, py + 16.0, 18.0, "RINGSTORM", ds_col("lit"), false)
-    g_text(px + 72.0, py + 40.0, 10.0, C_TEXT_DIM, "on " + owner + "  -  wire pedals into chains, lanes and racks")
+    # fitted to end before the knobs (they start at px + 360 + 230 + 140 - 16)
+    g_text_fit(px + 72.0, py + 40.0, 640.0, 10.0, C_TEXT_DIM, "on " + owner + "  -  wire pedals into chains, lanes and racks")
     bind hx = px + pw - 34.0
     ds_tile(hx, py + 14.0, 22.0, "x", ds_col("asm"), false)
     if u_hot(hx, py + 14.0, 22.0, 22.0) {
@@ -337,7 +338,17 @@ fn rig_window(t, f) {
     u_unclip()
     # the pedal shelf: add one
     bind cat = daw_rig_catalog(t, f)
-    bind sy = py + ph - 62.0
+    # count the rows the pedals wrap to (more at a larger text size), so a third row moves the shelf up instead of off the window
+    bind nrow = 1.0
+    bind sx = px + 60.0
+    bind ci = 0.0
+    while ci < len(cat) {
+        bind kw = g_text_w(11.0, list_get(list_get(cat, ci), 0)) + 16.0
+        if sx + kw > px + pw - 16.0 { bind sx = px + 60.0 bind nrow = nrow + 1.0 }
+        bind sx = sx + kw + 6.0
+        bind ci = ci + 1.0
+    }
+    bind sy = py + ph - 62.0 - max(0.0, nrow - 2.0) * 24.0
     ds_word(px + 14.0, sy + 6.0, 9.0, "ADD", ds_col("bind"), false)
     bind sx = px + 60.0
     bind ci = 0.0

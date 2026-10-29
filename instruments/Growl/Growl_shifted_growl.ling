@@ -1,0 +1,12 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# vox-table growl through the frequency shifter, lane 2 swinging the shift: inharmonic, talking, alive
+name = "shifted growl"
+type = growl
+table=0.667 pos=0.300 ftype=1.000 vow=0.400 res=0.500 fshift=0.561 drv=0.450 sub=0.550
+l1_len=0.200 l1_int=1.000 l1_loop=1.000 l1_trig=1.000 l1_p0=0.000 l1_p1=0.125 l1_p2=0.250
+l1_p3=0.375 l1_p4=0.500 l1_p5=0.625 l1_p6=0.750 l1_p7=0.875 l1_p8=1.000 l1_p9=0.875
+l1_p10=0.750 l1_p11=0.625 l1_p12=0.500 l1_p13=0.375 l1_p14=0.250 l1_p15=0.125 l2_len=0.400
+l2_int=1.000 l2_loop=1.000 l2_trig=0.000 l2_p0=0.000 l2_p1=0.038 l2_p2=0.146 l2_p3=0.309
+l2_p4=0.500 l2_p5=0.691 l2_p6=0.854 l2_p7=0.962 l2_p8=1.000 l2_p9=0.962 l2_p10=0.854
+l2_p11=0.691 l2_p12=0.500 l2_p13=0.309 l2_p14=0.146 l2_p15=0.038 m_l1v=1.000 m_l2s=0.750
+fx OTT depth=0.550

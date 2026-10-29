@@ -1,0 +1,13 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# a pulse bass with a resonant low-pass - the C64 squelch
+name = "SID Filter Bass"
+type = chip
+chip=0.2500
+duty=0.3000
+amp_d=0.3500
+amp_s=0.5000
+glide=0.1500
+cutoff=0.4500
+res=0.7000
+filter=0.3330
+poly=0.0000

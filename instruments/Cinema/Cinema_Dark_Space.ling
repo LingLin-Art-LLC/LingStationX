@@ -1,0 +1,15 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# a low, dark void: a deep drone, distant wind and no shimmer
+name = "Dark Space"
+type = cinema
+engine=1.0000
+bright=0.1500
+noise=0.3000
+space=0.8000
+width=0.9000
+motion=0.2000
+detune=0.6000
+shimmer=0.0000
+wind=0.5000
+attack=0.6000
+release=0.6500

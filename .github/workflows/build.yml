@@ -31,8 +31,9 @@ jobs:
           - { os: windows-latest, target: win }
           - { os: ubuntu-latest, target: lin }
           - { os: macos-latest, target: mac }   # Apple Silicon
-          - { os: macos-13, target: mac }       # Intel
+          - { os: macos-15-intel, target: mac, optional: true }   # Intel
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.optional == true }}
     steps:
       - uses: actions/checkout@v4
         with: { path: LingStationX }
@@ -41,6 +42,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: "ling -> target" }
+      - name: Inno Setup (the Windows installer) and Pillow (its icon)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          python -m pip install pillow
       - name: Linux packages (minifb wants X11 / Wayland headers, cpal ALSA, ling-mic udev)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libxkbcommon-dev libwayland-dev xorg-dev
@@ -54,7 +61,7 @@ jobs:
         working-directory: ling
       # llm: the in-process language model, Whisper and the native RVC engine on the CPU (CUDA needs the toolkit on the machine)
       - name: Build LingStationX (${{ matrix.target }})
-        run: python tools/build.py ${{ matrix.target }} --features llm
+        run: python tools/build.py ${{ matrix.target }} --features llm --installers
         working-directory: LingStationX
       - uses: actions/upload-artifact@v4
         with:
@@ -62,6 +69,7 @@ jobs:
           path: |
             LingStationX/dist/LingStationX-*.zip
             LingStationX/dist/LingStationX-*.tar.gz
+            LingStationX/dist/installers/*
 
   web:
     runs-on: ubuntu-latest
@@ -135,7 +143,7 @@ jobs:
       - name: Collect the files to publish
         run: |
           mkdir -p publish
-          find artifacts -type f \( -name '*.zip' -o -name '*.tar.gz' -o -name '*.iso' -o -name '*-boot.img' -o -name 'kernel8.img' -o -name 'config.txt' \) -exec cp {} publish/ \;
+          find artifacts -type f \( -name '*.zip' -o -name '*.tar.gz' -o -name '*.exe' -o -name '*.dmg' -o -name '*.deb' -o -name '*.iso' -o -name '*-boot.img' -o -name 'kernel8.img' -o -name 'config.txt' \) -exec cp {} publish/ \;
           if [ -d artifacts/LingStationX-web ]; then (cd artifacts/LingStationX-web && zip -qr "../../publish/LingStationX-${GITHUB_REF_NAME#v}-web-preview.zip" .); fi
           ls -la publish
       - uses: softprops/action-gh-release@v2

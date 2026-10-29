@@ -1,0 +1,15 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# a slowly evolving drone of drifting, detuned layers, soft wind and a shimmer of high grains - hold the note
+name = "Ambient Drift"
+type = cinema
+engine=1.0000
+bright=0.4500
+space=0.7000
+width=0.9000
+motion=0.3500
+detune=0.4500
+density=0.4000
+shimmer=0.3500
+wind=0.3500
+attack=0.5500
+release=0.6000

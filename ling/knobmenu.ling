@@ -21,6 +21,24 @@ fn kn_join(parts, from) {
 # work out what knob `id` controls; stores it in kb_* and returns true when it can be automated / reset
 fn kn_resolve(id) {
     st_set("kb_kind", "")
+    if str_starts_with(id, "fxw") {
+        # "fxwet" = the dry/wet of the effect shown in the effect window, "fxws<track|m>_<effect>" = the slider of a mixer row
+        bind t = st_get("fx_view_t", 0.0)
+        bind f = st_get("fx_view_i", 0.0)
+        if id != "fxwet" {
+            bind parts = str_split(str_slice(id, 4.0, str_len(id) - 4.0), "_")
+            bind tt = list_get(parts, 0)
+            bind t = sel(tt == "m", 0.0 - 1.0, to_number(tt))
+            bind f = to_number(list_get(parts, 1))
+        }
+        st_set("kb_kind", "fxwet")
+        st_set("kb_t", t)
+        st_set("kb_f", f)
+        st_set("kb_pi", 0.0 - 1.0)
+        st_set("kb_p", "fx" + num_str(f) + ".wet")
+        st_set("kb_nm", daw_fx_name(t, f) + " dry/wet")
+        return true
+    }
     if str_starts_with(id, "fxk") {
         bind t = st_get("fx_view_t", 0.0)
         bind f = st_get("fx_view_i", 0.0)
@@ -58,6 +76,7 @@ fn kn_resolve(id) {
 
 fn kn_value() {
     bind t = st_get("kb_t", 0.0)
+    if st_get("kb_kind", "") == "fxwet" { return daw_fx_wet(t, st_get("kb_f", 0.0)) }
     if st_get("kb_kind", "") == "fx" {
         bind ps = daw_fx_params(t, st_get("kb_f", 0.0))
         bind i = st_get("kb_pi", 0.0) * 2.0 + 1.0
@@ -68,6 +87,7 @@ fn kn_value() {
 
 fn kn_default() {
     bind t = st_get("kb_t", 0.0)
+    if st_get("kb_kind", "") == "fxwet" { return 1.0 }
     if st_get("kb_kind", "") == "fx" { return daw_fx_default(t, st_get("kb_f", 0.0), st_get("kb_pi", 0.0)) }
     return daw_inst_default(t, st_get("kb_p", ""))
 }
@@ -75,6 +95,10 @@ fn kn_default() {
 fn kn_put(v) {
     bind t = st_get("kb_t", 0.0)
     bind x = clampf(v, 0.0, 1.0)
+    if st_get("kb_kind", "") == "fxwet" {
+        daw_fx_set_wet(t, st_get("kb_f", 0.0), x)
+        return 0.0
+    }
     if st_get("kb_kind", "") == "fx" { daw_fx_set(t, st_get("kb_f", 0.0), st_get("kb_pi", 0.0), x) }
     else { daw_inst_set(t, st_get("kb_p", ""), x) }
 }

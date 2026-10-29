@@ -1,0 +1,348 @@
+# The Project Agent: talk to the project. Select a clip or a track (or nothing, for the whole song), say what you want - "add a harmony",
+# "give it a bassline", "make this patch grittier", "redo the instrumentation", "make it sound more dubstep" - and the agent turns it
+# into steps the app already has (engine: ling-daw agent.rs / redesign.rs, daw_song_agent_* / daw_song_redesign / daw_song_tweak).
+# Qwen chooses the steps when it is on; otherwise (or when its answer is no use) the words are read directly. The conversation is kept
+# in the project ("agent.log"), and one Ctrl+Z takes back everything a request did.
+#
+# state: ag_state 0 idle, 1 asking the model, 2 the model is writing, 3 running steps; ag_steps [tool, arg, ...]; ag_i the next step
+
+fn agent_open() {
+    st_set("ag_msg", "")
+    modal_open("agent")
+}
+
+# the conversation: "u|text" / "a|text" lines in the project
+fn agent_log() { return daw_meta_get("agent.log") }
+fn agent_say(who, text) {
+    bind l = agent_log()
+    bind line = who + "|" + str_replace(text, "\n", " ")
+    daw_meta_set("agent.log", sel(l == "", line, l + "\n" + line))
+}
+
+# what is selected, in words (for the model and the window)
+fn agent_context() {
+    bind hc = roll_clip()
+    bind t = st_get("sel_t", 0.0 - 1.0)
+    if t < 0.0 || t >= daw_track_count() { return "Nothing selected: the whole song" }
+    bind s = "Track '" + daw_track_name(t) + "' (" + daw_track_kind(t) + ")"
+    if list_get(hc, 1) >= 0.0 && list_get(hc, 0) == t { bind s = s + ", clip '" + daw_clip_name(t, list_get(hc, 1)) + "'" }
+    return s
+}
+
+fn agent_send(text) {
+    bind req = str_trim(text)
+    if req == "" || st_get("ag_state", 0.0) > 0.5 { return 0.0 }
+    agent_say("u", req)
+    st_set("ag_req", req)
+    st_set("ag_prompt", "")
+    if ai_enabled() && st_get("ag_model", 1.0) > 0.5 {
+        st_set("ag_state", 1.0)
+        st_set("ag_wait", 0.0)
+    } else {
+        agent_plan("")
+    }
+}
+
+# the steps: the model's plan when it named real tools, else the words read directly
+fn agent_plan(reply) {
+    bind req = st_get("ag_req", "")
+    bind steps = []
+    if reply != "" { bind steps = daw_song_agent_parse(reply) }
+    if len(steps) < 1.5 {
+        bind hc = roll_clip()
+        bind has_track = st_get("sel_t", 0.0 - 1.0) >= 0.0 && st_get("sel_t", 0.0) < daw_track_count()
+        bind steps = daw_song_agent_route(req, sel(list_get(hc, 1) >= 0.0, 1.0, 0.0), sel(has_track, 1.0, 0.0))
+    }
+    if len(steps) < 1.5 {
+        agent_say("a", "I did not find an edit in that. Try: add a harmony, add a bassline, make this patch grittier, redo the instrumentation, make it sound more dubstep, riddim it, make the bass a riddim growl, list recipes, automate a build, set the tempo to 140 bpm, repeat the second chorus, add an 8 bar build before the drop, drop the bass out of the second verse, layer sixths below the melody, longer release and more drive, filter sweep up over the build.")
+        st_set("ag_state", 0.0)
+        return 0.0
+    }
+    daw_undo_push()
+    st_set("ag_steps", steps)
+    st_set("ag_i", 0.0)
+    st_set("ag_state", 3.0)
+    st_set("ag_done", [])
+}
+
+# every frame (main.ling jobs_tick)
+fn agent_tick() {
+    bind state = st_get("ag_state", 0.0)
+    if state < 0.5 { return 0.0 }
+    if state < 1.5 {
+        if st_get("ag_wait", 0.0) < 1.5 { st_set("ag_wait", st_get("ag_wait", 0.0) + 1.0) return 0.0 }
+        bind h = ai_load()
+        if h < 0.0 { agent_plan("") return 0.0 }
+        bind user = agent_context() + "\nRequest: " + st_get("ag_req", "")
+        bind job = llm_generate_start(h, daw_song_agent_system(), "<|user|>\n" + user + "\n", 200.0, 0.2, 0.9)
+        if job == "" { agent_plan("") return 0.0 }
+        st_set("ag_job", job)
+        st_set("ag_state", 2.0)
+        return 0.0
+    }
+    if state < 2.5 {
+        bind part = llm_generate_poll(st_get("ag_job", ""))
+        if llm_generate_done(st_get("ag_job", "")) {
+            println("[agent] model: ", part)
+            agent_plan(part)
+        }
+        return 0.0
+    }
+    # one step a frame, so the window keeps drawing between them
+    bind steps = st_get("ag_steps", [])
+    bind i = st_get("ag_i", 0.0)
+    if i * 2.0 >= len(steps) {
+        st_set("ag_state", 0.0)
+        on_tracks_changed()
+        return 0.0
+    }
+    bind r = agent_run(list_get(steps, i * 2.0), list_get(steps, i * 2.0 + 1.0))
+    agent_say("a", r)
+    st_set("ag_i", i + 1.0)
+}
+
+# the track a step works on: the selected one, or the first that fits
+fn agent_track(kind) {
+    bind t = st_get("sel_t", 0.0 - 1.0)
+    if t >= 0.0 && t < daw_track_count() && (kind == "" || daw_track_kind(t) == kind) { return t }
+    bind k = 0.0
+    while k < daw_track_count() {
+        if daw_track_kind(k) == kind { return k }
+        bind k = k + 1.0
+    }
+    return sel(kind == "", sel(t >= 0.0 && t < daw_track_count(), t, 0.0 - 1.0), 0.0 - 1.0)
+}
+
+fn agent_run(tool, arg) {
+    bind seed = floor(time_now() * 100.0) % 100000.0
+    if tool == "undo" {
+        daw_undo()
+        daw_undo()
+        return "Undone."
+    }
+    if tool == "tempo" {
+        bind bpm = to_number(str_replace(arg, "%", ""))
+        if str_ends_with(arg, "%") { bind bpm = daw_bpm() * (1.0 + to_number(str_replace(arg, "%", "")) / 100.0) }
+        daw_set_bpm(clampf(round(bpm), 40.0, 240.0))
+        return "Tempo " + num_str(round(daw_bpm())) + " bpm."
+    }
+    if tool == "feel" {
+        return feel_apply(arg, 0.75, 0.0, 0.0, st_get("ag_req", ""))
+    }
+    if tool == "tunecheck" {
+        do_action("edit.tunecheck")
+        return st_get("status", "")
+    }
+    if tool == "mix" {
+        do_action("mix.open")
+        return "Opened AI Mix & Master."
+    }
+    if tool == "restyle" {
+        # every instrument track: a preset and a chain for the genre; basses in bass music get the Growl skin in their drops
+        daw_meta_set("ai.genre", arg)
+        bind n = 0.0
+        bind k = 0.0
+        while k < daw_track_count() {
+            bind kd = daw_track_kind(k)
+            if kd != "audio" && kd != "drums" && kd != "voice" {
+                daw_song_redesign(k, "", "", arg + " " + st_get("ag_req", ""), 1.0, seed + k, arg, 0.0)
+                bind n = n + 1.0
+            }
+            bind k = k + 1.0
+        }
+        return "Restyled " + num_str(n) + " tracks as " + arg + ": a fitting preset, reshaped, and a " + arg + " effect chain on each (Ctrl+Z undoes it all)."
+    }
+    if tool == "redesign" || tool == "tweak" {
+        bind t = agent_track("")
+        if t < 0.0 { return "Select a track first (click its name)." }
+        if daw_track_kind(t) == "audio" { return "That is an audio track: select an instrument track." }
+        if tool == "tweak" { return daw_song_tweak(t, arg, 1.0) }
+        return daw_song_redesign(t, "", "", arg, 1.0, seed, "", 0.0)
+    }
+    if tool == "recipe" {
+        # a sound recipe (recipes.rs): the engine reads the words - which part, which recipe, list them, rewrite the notes or not
+        return daw_recipe_agent(st_get("sel_t", 0.0 - 1.0), sel(str_trim(arg) == "", st_get("ag_req", ""), arg))
+    }
+    if tool == "skin" {
+        bind t = agent_track("growl")
+        if t < 0.0 { return "There is no Ling Growl track to skin." }
+        return daw_artic_skin(t, arg, 0.75, 0.45, seed)
+    }
+    if tool == "automate" {
+        bind t = agent_track("")
+        if t < 0.0 { return "Select a track first." }
+        st_set("ar_prompt", arg)
+        st_set("ar_model", 0.0)
+        artic_start("single", t)
+        return "Automating " + daw_track_name(t) + " (" + arg + ")."
+    }
+    # the arrangement, layers, named synth parameters, automation by words, a part in a section: the engine reads the words itself
+    # (daw_arrx_* in ling-daw api/arrange_api.rs; pitch parameters are never touched unless the words ask for pitch)
+    if str_find("|repeat_section|remove_section|swap_sections|move_section|resize_section|add_build|add_breakdown|section_tempo|drum_feel|layer|synth|shape|part|", "|" + tool + "|") >= 0.0 {
+        bind ch = roll_clip()
+        bind words = sel(str_trim(arg) == "", st_get("ag_req", ""), arg)
+        return daw_arrx_run(tool, words, st_get("sel_t", 0.0 - 1.0), list_get(ch, 0), list_get(ch, 1), seed)
+    }
+    # the rest work on the selected clip
+    bind hc = roll_clip()
+    bind t = list_get(hc, 0)
+    bind c = list_get(hc, 1)
+    if c < 0.0 { return "Select a clip first (click it in the Arranger) for " + tool + "." }
+    if daw_clip_get(t, c, "audio") > 0.5 { return "That is an audio clip: " + tool + " needs a MIDI clip." }
+    if tool == "harmony" {
+        bind n = hm_run(t, c, arg, 0.0, 0.0)
+        return sel(n > 0.5, "Added a harmony: " + num_str(n) + " notes on a new track.", "Nothing to harmonize in that clip.")
+    }
+    if tool == "decorate" {
+        do_action("edit.decorate")
+        return "Decorated the clip: " + st_get("status", "")
+    }
+    if tool == "variations" {
+        do_action("edit.variations")
+        return "Wrote variations: " + st_get("status", "")
+    }
+    if tool == "accompany" { return agent_accompany(t, c, arg) }
+    return "I do not know how to " + tool + " yet."
+}
+
+# a new part on a new track over the selected clip: bass, chords, pad, arp or a counter melody, in the clip's key and chords
+fn agent_accompany(t, c, arg) {
+    bind part = list_get(str_split(arg, " "), 0)
+    if part == "drums" { return "Drums: use the Pattern tab of the Piano Roll on a drum track for now." }
+    bind roles = ["bass", "rolling bass", "chords", "stab chord", "pad", "warm pad", "arp", "arp", "melody", "synth lead"]
+    bind role = "synth lead"
+    bind i = 0.0
+    while i < len(roles) {
+        if list_get(roles, i) == part { bind role = list_get(roles, i + 1.0) }
+        bind i = i + 2.0
+    }
+    bind start = daw_clip_get(t, c, "start")
+    bind len0 = daw_clip_get(t, c, "len")
+    bind nt = daw_track_add("prism", "")
+    if nt < 0.0 { return "Could not add a track." }
+    daw_track_set_name(nt, str_upper(str_slice(part, 0.0, 1.0)) + str_slice(part, 1.0, str_len(part) - 1.0) + " (agent)")
+    bind nc = daw_clip_add_midi(nt, start, len0)
+    # the source clip's key and chords lead the new part
+    bind spec = daw_th_spec(arg, "", "", t, c)
+    bind n = daw_th_generate(nt, nc, spec, 0.0, 0.0)
+    daw_song_redesign(nt, "", role, st_get("ag_req", ""), 0.6, floor(time_now() * 10.0), "", 0.0)
+    return "Added a " + part + " part (" + num_str(n) + " notes) on a new track, with a " + role + " sound."
+}
+
+fn modal_agent() {
+    win_begin("Project Agent", 760.0, 600.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    bind w = 728.0
+    bind lx = x + 16.0
+    ds_word(lx, y + 2.0, 12.0, "AGENT", ds_col("mod"), true)
+    g_text_fit(lx + 90.0, y + 4.0, w - 90.0, 12.0, C_TEXT_DIM, agent_context())
+    # the conversation, newest at the bottom
+    bind lines = str_split(agent_log(), "\n")
+    bind top = y + 30.0
+    bind h = 380.0
+    g_rrect(lx, top, w, h, 4.0, C_BG_DEEP)
+    u_clip(lx + 2.0, top + 2.0, w - 4.0, h - 4.0)
+    bind yy = top + h - 8.0
+    bind i = len(lines) - 1.0
+    while i >= 0.0 && yy > top {
+        bind ln = list_get(lines, i)
+        if ln != "" {
+            bind who = str_slice(ln, 0.0, 1.0)
+            bind txt = str_slice(ln, 2.0, str_len(ln) - 2.0)
+            bind hh = g_text_wrap(-9999.0, -9999.0, w - 40.0, 12.0, 0.0, txt)
+            bind yy = yy - hh - 8.0
+            if who == "u" {
+                g_rrect(lx + 120.0, yy - 3.0, w - 130.0, hh + 4.0, 4.0, c_mix(C_BG_DEEP, C_BLUE, 0.25))
+                g_text_wrap(lx + 128.0, yy, w - 146.0, 12.0, C_TEXT_STRONG, txt)
+            } else {
+                g_text_wrap(lx + 10.0, yy, w - 140.0, 12.0, C_TEXT, txt)
+            }
+        }
+        bind i = i - 1.0
+    }
+    u_unclip()
+    if len(lines) < 1.5 && agent_log() == "" {
+        th_wrap(lx + 20.0, top + 20.0, w - 40.0, 12.0, C_TEXT_DIM, "Tell the project what to do. Select a clip or a track first to work on it, or nothing for the whole song. Every request is one undo step.", 6.0)
+    }
+    # suggestions
+    bind sug = ["Add a harmony", "Add a bassline", "Add accompaniment", "Make this patch grittier", "Redo the instrumentation", "Make it sound more dubstep", "Riddim it", "Automate a build", "Repeat the chorus", "Add a build before the drop", "Layer thirds", "Longer release", "Filter sweep up", "Half-time drums"]
+    bind sx = lx
+    bind sy = top + h + 8.0
+    bind k = 0.0
+    while k < len(sug) {
+        bind sw = g_text_w(11.0, list_get(sug, k)) + 16.0
+        if sx + sw > lx + w { bind sx = lx bind sy = sy + 24.0 }
+        if u_button("ag_sug" + num_str(k), sx, sy, sw, 20.0, list_get(sug, k), 0.0) { agent_send(list_get(sug, k)) }
+        bind sx = sx + sw + 6.0
+        bind k = k + 1.0
+    }
+    # the prompt
+    bind py = y + 500.0
+    bind pv = u_textfield("ag_prompt_f", lx, py, w - 100.0, 26.0, st_get("ag_prompt", ""))
+    if st_get("focus", "") == "ag_prompt_f" { st_set("ag_prompt", pv) }
+    bind go = u_button("ag_send", lx + w - 92.0, py, 92.0, 26.0, sel(st_get("ag_state", 0.0) > 0.5, "Working...", "Send"), C_SEL)
+    if go || (st_get("focus", "") == "ag_prompt_f" && key_pressed("enter")) {
+        agent_send(st_get("ag_prompt", ""))
+        text_set("")
+    }
+    if ai_enabled() {
+        if u_check("ag_model_c", lx, py + 34.0, "Let Qwen read the request (otherwise the words are read directly)", st_get("ag_model", 1.0) > 0.5) { st_set("ag_model", 1.0 - st_get("ag_model", 1.0)) }
+    }
+    if u_button("ag_clear", lx + w - 92.0, py + 32.0, 92.0, 22.0, "Clear log", 0.0) { daw_meta_set("agent.log", "") }
+}
+
+# ── Redesign: redo a track's instrumentation and sound design ──────────────────────────────────────────────────────────
+fn redesign_open(t) {
+    st_set("rd_t", t)
+    st_set("rd_role", daw_track_name(t))
+    if st_has("rd_words") < 0.5 { st_set("rd_words", "") }
+    st_set("rd_msg", "")
+    modal_open("redesign")
+}
+
+fn redesign_go(t) {
+    daw_undo_push()
+    bind plugins = ["", "growl", "prism", "pluck", "synth"]
+    bind r = daw_song_redesign(t, list_get(plugins, st_get("rd_plugin", 0.0)), st_get("rd_role", ""), st_get("rd_words", ""), st_get("rd_amt", 1.0), floor(time_now() * 100.0), "", st_get("rd_design", 0.0))
+    st_set("rd_msg", r)
+    st_set("status", r + " (Ctrl+Z undoes)")
+    on_tracks_changed()
+}
+
+fn modal_redesign() {
+    win_begin("Redo Instrumentation & Sound Design", 640.0, 400.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    bind t = st_get("rd_t", 0.0)
+    bind lx = x + 16.0
+    g_text(lx, y + 6.0, 12.0, C_TEXT, "Track: " + daw_track_name(t) + "  (" + daw_track_kind(t) + ")")
+    g_text(lx, y + 40.0, 12.0, C_TEXT_DIM, "Plugin")
+    bind pnames = ["Keep this plugin", "Ling Growl", "Ling Prism", "Pluck", "Synth (GM)"]
+    bind np = u_combo("rd_plugin_c", lx + 110.0, y + 36.0, 220.0, 22.0, pnames, st_get("rd_plugin", 0.0))
+    if np >= 0.0 { st_set("rd_plugin", np) }
+    g_text(lx, y + 74.0, 12.0, C_TEXT_DIM, "The part")
+    bind rv = u_textfield("rd_role_f", lx + 110.0, y + 70.0, 260.0, 22.0, st_get("rd_role", ""))
+    if st_get("focus", "") == "rd_role_f" { st_set("rd_role", rv) }
+    g_text(lx + 380.0, y + 74.0, 10.0, C_TEXT_DIM, "growl bass, warm pad, pluck, lead ...")
+    g_text(lx, y + 108.0, 12.0, C_TEXT_DIM, "Sound")
+    bind wv = u_textfield("rd_words_f", lx + 110.0, y + 104.0, 498.0, 22.0, st_get("rd_words", ""))
+    if st_get("focus", "") == "rd_words_f" { st_set("rd_words", wv) }
+    g_text(lx + 110.0, y + 130.0, 10.0, C_TEXT_DIM, "e.g. darker and grittier, wide and spacey, punchy dubstep, a bit brighter")
+    g_text(lx, y + 160.0, 12.0, C_TEXT_DIM, "How far")
+    bind av = u_hslider("rd_amt_s", lx + 110.0, y + 156.0, 200.0, 20.0, st_get("rd_amt", 1.0), 0.0, 1.0, C_GREEN)
+    if u_has(av) { st_set("rd_amt", av) }
+    g_text(lx, y + 190.0, 12.0, C_TEXT_DIM, "Effects")
+    bind dv = u_hslider("rd_des_s", lx + 110.0, y + 186.0, 200.0, 20.0, st_get("rd_design", 0.0), 0.0, 1.0, C_GREEN)
+    if u_has(dv) { st_set("rd_design", dv) }
+    g_text(lx + 320.0, y + 190.0, 10.0, C_TEXT_DIM, sel(st_get("rd_design", 0.0) < 0.02, "the genre's own amount", num_str(round(st_get("rd_design", 0.0) * 100.0)) + "% sound design"))
+    th_wrap(lx, y + 220.0, 608.0, 10.0, C_TEXT_DIM, "A preset of the plugin that fits the part, its parameters moved by the words (drive, filter, space, envelopes - never the pitch or the levels), and a fresh effect chain for the style that follows the song's sections. The track's effects are replaced; Ctrl+Z brings everything back.", 4.0)
+    if u_button("rd_go", lx, y + 290.0, 150.0, 30.0, "Redesign", C_SEL) { redesign_go(t) }
+    if u_button("rd_again", lx + 160.0, y + 290.0, 150.0, 30.0, "Undo and try another", 0.0) {
+        daw_undo()
+        redesign_go(t)
+    }
+    if u_button("rd_save", lx + 320.0, y + 290.0, 150.0, 30.0, "Save as preset", 0.0) { user_preset_save(t, daw_track_name(t) + " custom") }
+    if u_button("rd_close", lx + 528.0, y + 290.0, 80.0, 30.0, "Close", 0.0) { modal_close() }
+    if st_get("rd_msg", "") != "" { th_wrap(lx, y + 330.0, 608.0, 11.0, C_TEXT, st_get("rd_msg", ""), 3.0) }
+}

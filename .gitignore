@@ -27,3 +27,9 @@ license.lsxlicense
 
 autosave_untitled.json
 recover.txt
+
+# SingTTS singing model (research tier: trained on non-commercial singing data - not for the release)
+models/singtts/
+
+# personal voice-training data (GBs)
+vocal_dataset/

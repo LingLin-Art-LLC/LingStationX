@@ -4,8 +4,10 @@
 
 fn pr_names_scale() { return ["12 tet", "19 edo", "22 edo", "24 edo (quarter tones)", "31 edo", "17 edo", "53 edo", "just 5-limit", "pythagorean", "quarter-comma meantone", "bohlen-pierce (13 per tritave)", "slendro", "pelog", "harmonic series 8-16", "custom 12 (hand tuned)", "whole tone"] }
 fn pr_src() { return ["m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "l1", "l2", "vel", "key", "whl"] }
-fn pr_dst() { return ["pit", "awv", "awp", "alv", "bwv", "bwp", "blv", "amt", "cut", "res", "drv", "cmb", "sub", "nos", "pan", "det", "bpt", "amp", "hum", "spr"] }
-fn pr_dst_names() { return ["pitch", "osc A wave", "osc A warp", "osc A level", "osc B wave", "osc B warp", "osc B level", "mix amount", "cutoff", "resonance", "drive", "comb", "sub", "noise", "pan", "unison detune", "osc B pitch", "amp level", "hum", "stereo spread"] }
+fn pr_dst() { return ["pit", "awv", "awp", "alv", "bwv", "bwp", "blv", "amt", "cut", "res", "drv", "cmb", "sub", "nos", "pan", "det", "bpt", "amp", "hum", "spr", "l1r", "l2r", "rvw", "dlw"] }
+fn pr_dst_names() { return ["pitch", "osc A wave", "osc A warp", "osc A level", "osc B wave", "osc B warp", "osc B level", "mix amount", "cutoff", "resonance", "drive", "comb", "sub", "noise", "pan", "unison detune", "osc B pitch", "amp level", "hum", "stereo spread", "LFO 1 rate", "LFO 2 rate", "reverb wet", "delay wet"] }
+# matrix columns the engine has (24 with the global destinations, 20 in an older build)
+fn pr_ndst(t) { return sel(daw_inst_get(t, "x m1dlw") >= 0.0, 24.0, 20.0) }
 
 # readouts that are not plain percentages
 fn pr_read(name, v) {
@@ -182,7 +184,7 @@ fn prism_header(t, x, y, w) {
     pr_dice(t, rx + 116.0, y + 44.0, "env", "Randomize the envelope you are editing", "mseg")
     pr_dice(t, rx + 174.0, y + 44.0, "derive", "Derive: describe this sound to Qwen and get a similar but different one", "derive")
     pr_knob(t, rx + 250.0 + 40.0, y + 32.0, 15.0, "out", "out", "call", "Output level")
-    pr_knob(t, rx + 250.0 + 104.0, y + 32.0, 15.0, "tempo", "bpm", "ctl", "Tempo for the delay and the LFO-free effects")
+    pr_knob(t, rx + 250.0 + 104.0, y + 32.0, 15.0, "tempo", "bpm", "ctl", "Tempo for the delay and the tempo-synced LFOs")
     bind mx = rx + 250.0 + 150.0
     bind lv = m_level(daw_track_get(t, "meter_l"))
     bind rv = m_level(daw_track_get(t, "meter_r"))
@@ -213,18 +215,22 @@ fn prism_osc(t, x, y, w, which) {
     bind p = sel(which == "a", "a ", "b ")
     ds_frame(x, y, w, 214.0, ds_col("asm"), "osc " + which)
     bind pk = daw_inst_plot(t, sel(which == "a", "wave", "wave_b"), 96.0)
-    ds_area(x + 12.0, y + 16.0, w - 24.0, 46.0, pr_plot_list(pk), ds_col("asm"), sel(which == "a", 45.0, 135.0), 6.0, "One cycle of the oscillator at the current wave and warp")
+    ds_area(x + 12.0, y + 16.0, w - 24.0 - sel(daw_inst_get(t, p + "xuni") >= 0.0, 66.0, 0.0), 46.0, pr_plot_list(pk), ds_col("asm"), sel(which == "a", 45.0, 135.0), 6.0, "One cycle of the oscillator at the current wave and warp")
     bind kx = x + 34.0
     bind sp = (w - 50.0) / 5.0
     pr_knob(t, kx, y + 90.0, 13.0, p + "wave", "wave", "asm", "Wave: morphs through sine, triangle, saw, square, pulse, organ, bell and spectral")
     pr_knob(t, kx + sp, y + 90.0, 13.0, p + "warp", "warp", "asm", "Warp: bends the cycle for pulse-width and skew colours")
-    pr_knob(t, kx + sp * 2.0, y + 90.0, 13.0, p + "uni", "uni", "asm", "Unison voices, 1 to 7")
+    pr_knob(t, kx + sp * 2.0, y + 90.0, 13.0, p + "uni", "uni", "asm", "Unison voices, 1 to 7 (+uni adds up to 9 more)")
     pr_knob(t, kx + sp * 3.0, y + 90.0, 13.0, p + "det", "det", "asm", "Unison detune")
     pr_knob(t, kx + sp * 4.0, y + 90.0, 13.0, p + "lvl", "lvl", "asm", "Level")
     pr_knob(t, kx, y + 156.0, 13.0, p + "sprd", "sprd", "asm", "Stereo spread of the unison voices")
     pr_knob(t, kx + sp, y + 156.0, 13.0, p + "oct", "oct", "asm", "Octave")
     if which == "b" { pr_knob(t, kx + sp * 2.0, y + 156.0, 13.0, "b semi", "semi", "asm", "Semitones, up to two octaves either way") }
     pr_knob(t, kx + sp * sel(which == "b", 3.0, 2.0), y + 156.0, 13.0, p + "fine", "fine", "asm", "Fine tune in cents")
+    if daw_inst_get(t, p + "xuni") >= 0.0 {
+        pr_knob(t, kx + sp * sel(which == "b", 4.0, 3.0), y + 156.0, 13.0, p + "xuni", "+uni", "asm", "More unison: up to 9 voices on top of uni (16 in all). Past 7 voices the notes share an oscillator budget, so fewer notes sound at once and the cost stays where a 7-voice patch was")
+        gr_switch(t, x + w - 64.0, y + 24.0, p + "user", "own", "lit", sel(which == "a", "Osc A plays your own wavetable (the wavetable strip: resample a clip, a file or a note); wave scans its frames", "Osc B plays your own wavetable too; wave scans its frames"))
+    }
 }
 
 fn prism_mix(t, x, y, w) {
@@ -302,15 +308,44 @@ fn prism_env(t, x, y, w, pre, title) {
     }
 }
 
+# ── pro: voice (start phase, ladder filter, saturation, velocity, unison blend) and output (warmth, air, width, mono bass, clip) ──
+fn prism_voice(t, x, y, w) {
+    ds_frame(x, y, w, 130.0, ds_col("func"), "voice")
+    ds_word(x + 12.0, y + 17.0, 9.0, "start", ds_col("asm"), false)
+    gr_select(t, x + 84.0, y + 14.0, 10.0, "osc rst", ["free", "zero", "spread"], "asm", "Oscillator start phase: free = a random start for every note, zero = every note starts the same (tight, punchy), spread = even phases across the unison voices")
+    bind lad = gr_get(t, "fmodel") > 0.5
+    bind rr = ds_switch("prlad", x + w - 120.0, y + 14.0, 14.0, "ladder", lad, ds_col("func"), "Filter model: the lp12 / lp24 types become a four-pole Moog-style ladder that saturates and screams")
+    if rr >= 0.0 { gr_set(t, "fmodel", rr) }
+    bind kx = x + 34.0
+    bind sp = (w - 50.0) / 4.0
+    pr_knob(t, kx, y + 80.0, 13.0, "lad drv", "ldr", "func", "Ladder drive: how hard the signal pushes into the ladder's saturation (needs the ladder switch)")
+    pr_knob(t, kx + sp, y + 80.0, 13.0, "vsat", "vsat", "func", "Voice saturation after the filter, anti-aliased (0 = off)")
+    pr_knob(t, kx + sp * 2.0, y + 80.0, 13.0, "vel cut", "v>cut", "call", "Velocity to cutoff: harder notes are brighter (right) or darker (left); centre = none")
+    pr_knob(t, kx + sp * 3.0, y + 80.0, 13.0, "blend", "blend", "asm", "Unison blend: the centre voice against the detuned ones; centre = equal")
+}
+
+fn prism_out(t, x, y, w) {
+    ds_frame(x, y, w, 130.0, ds_col("call"), "output")
+    bind kx = x + 34.0
+    bind sp = (w - 50.0) / 5.0
+    pr_knob(t, kx, y + 62.0, 13.0, "warm", "warm", "call", "Warmth: tape-style saturation with a gentle high roll-off (0 = off)")
+    pr_knob(t, kx + sp, y + 62.0, 13.0, "air", "air", "call", "Air: a high shelf at 8 kHz for sheen (0 = off)")
+    pr_knob(t, kx + sp * 2.0, y + 62.0, 13.0, "width", "width", "call", "Stereo width of the finished sound: 0 mono, centre as it is, 100 twice as wide")
+    pr_knob(t, kx + sp * 3.0, y + 62.0, 13.0, "mono lo", "mono", "call", "Bass in mono: the stereo image below this corner is folded to the centre (0 = off)")
+    pr_knob(t, kx + sp * 4.0, y + 62.0, 13.0, "clip", "clip", "call", "Glue clip: a soft clipper on the voice sum, before the effects (0 = off)")
+}
+
 # ── LFOs and performance ─────────────────────────────────────────────────────
 fn prism_lfo(t, x, y, w) {
     ds_frame(x, y, w, 120.0, ds_col("ctl"), "lfo")
     bind l = 1.0
     while l <= 2.0 {
-        bind ry = y + 14.0 + (l - 1.0) * 52.0
+        bind ry = y + 12.0 + (l - 1.0) * 58.0
         ds_word(x + 12.0, ry + 4.0, 11.0, "l" + num_str(l), ds_col("ctl"), false)
         gr_select(t, x + 44.0, ry + 4.0, 9.0, "l" + num_str(l) + " shp", ["sin", "tri", "saw", "sqr", "s&h"], "ctl", "LFO shape")
-        pr_knob(t, x + w - 34.0, ry + 20.0, 12.0, "l" + num_str(l) + " rate", "rate", "ctl", "LFO speed")
+        pr_knob(t, x + w - 34.0, ry + 20.0, 12.0, "l" + num_str(l) + " rate", "rate", "ctl", "LFO speed (free running)")
+        pr_knob(t, x + 30.0, ry + 28.0, 8.0, "l" + num_str(l) + " sync", "sync", "ctl", "Tempo sync: locks the LFO to a note value of the tempo (2 bars to 1/16, triplets); free = the rate knob rules")
+        if daw_inst_get(t, "l" + num_str(l) + " div") >= 0.0 { gr_div_stepper(t, "prd" + num_str(l), x + 56.0, ry + 26.0, "l" + num_str(l) + " div", "sync", ds_col("ctl"), "LFO note value: every straight, triplet (T) and dotted (.) value from 1/32 to 4 bars; wins over sync and rate") }
         bind l = l + 1.0
     }
 }
@@ -483,27 +518,28 @@ fn prism_mseg(t, x, y, w) {
 fn prism_matrix(t, x, y, w) {
     bind yc = ds_col("bind")
     ds_frame(x, y, w, 270.0, yc, "matrix")
-    bind cwid = min(21.0, (w - 70.0) / 20.0)
+    bind nd = pr_ndst(t)
+    bind cwid = min(21.0, (w - 70.0) / nd)
     bind gx = x + 46.0
     bind d = 0.0
-    while d < 20.0 {
+    while d < nd {
         ds_tile(gx + d * cwid, y + 14.0, cwid - 2.0, str_slice(list_get(pr_dst(), d), 0.0, 1.0), ds_col("ink"), false)
         if u_hot(gx + d * cwid, y + 14.0, cwid - 2.0, cwid - 2.0) { u_tip("destination: " + list_get(pr_dst_names(), d)) }
         bind d = d + 1.0
     }
-    if st_get("pr_mnames_built", 0.0) < 0.5 {
+    if st_get("pr_mnames_built", 0.0) != nd {
         bind mn = []
         bind ss = 0.0
         while ss < 13.0 {
             bind dd = 0.0
-            while dd < 20.0 {
+            while dd < nd {
                 bind mn = list_push(mn, "x " + list_get(pr_src(), ss) + list_get(pr_dst(), dd))
                 bind dd = dd + 1.0
             }
             bind ss = ss + 1.0
         }
         st_set("pr_mnames", mn)
-        st_set("pr_mnames_built", 1.0)
+        st_set("pr_mnames_built", nd)
     }
     bind mvals = daw_inst_get_many(t, st_get("pr_mnames", []))
     bind s = 0.0
@@ -511,9 +547,9 @@ fn prism_matrix(t, x, y, w) {
         bind ry = y + 34.0 + s * 17.0
         ds_word(x + 8.0, ry + 2.0, 11.0, list_get(pr_src(), s), yc, false)
         bind d = 0.0
-        while d < 20.0 {
+        while d < nd {
             bind nm = "x " + list_get(pr_src(), s) + list_get(pr_dst(), d)
-            bind amt = (list_get(mvals, s * 20.0 + d) - 0.5) * 2.0
+            bind amt = (list_get(mvals, s * nd + d) - 0.5) * 2.0
             bind cx = gx + d * cwid
             bind id = "prx" + num_str(s) + "_" + num_str(d)
             if abs(amt) < 0.004 {
@@ -595,6 +631,8 @@ fn prism_panel(x, y, w, h) {
     bind y_start = yy
     bind yy = yy + prism_header(t, x0, yy, cw) + 18.0
     bind colw = sel(narrow, cw, floor((cw - 32.0) / 3.0))
+    # the user wavetable (when the engine has it)
+    if daw_inst_get(t, "a user") >= 0.0 { bind yy = yy + wt_strip(t, x0, yy, cw, "prism") + 18.0 }
     # sources
     if narrow {
         prism_osc(t, x0, yy, colw, "a")
@@ -622,6 +660,18 @@ fn prism_panel(x, y, w, h) {
         prism_env(t, x0 + colw + 16.0, yy, colw, "amp", "amp")
         prism_env(t, x0 + (colw + 16.0) * 2.0, yy, colw, "flt", "filter env")
         bind yy = yy + 232.0
+    }
+    # pro: voice and output
+    if narrow {
+        prism_voice(t, x0, yy, colw)
+        bind yy = yy + 148.0
+        prism_out(t, x0, yy, colw)
+        bind yy = yy + 148.0
+    } else {
+        bind hw = floor((cw - 16.0) * 0.5)
+        prism_voice(t, x0, yy, hw)
+        prism_out(t, x0 + hw + 16.0, yy, cw - hw - 16.0)
+        bind yy = yy + 148.0
     }
     # modulation: envelope editor + matrix
     if narrow {

@@ -1,0 +1,145 @@
+# Weekly build: every Monday (and on demand) builds LingStationX for Windows, Linux and macOS with their installers and publishes them as a
+# pre-release "weekly-YYYYMMDD" (the six newest are kept). Windows gets a setup.exe, macOS a .dmg per architecture, Linux a .deb plus the
+# portable .tar.gz with install.sh; every platform also gets its portable archive, and a SHA256SUMS file lists them all.
+# The release notes are the commits since the previous weekly build. When the repository has the secrets SITE_URL and NEWSLETTER_KEY the
+# notes are also sent to the studio site's newsletter queue (/api/newsletter/item), where the next issue picks them up as "new features".
+#
+# The Ling compiler is checked out next to this repo as tools/build.py expects (../ling): the branch named below must be pushed to GitHub with
+# the engine changes this LingStationX needs.
+name: Weekly build
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"      # Mondays 03:17 UTC
+  workflow_dispatch:
+    inputs:
+      ling_ref: { description: "branch / tag of taellinglin/ling to build with", default: "lingstationx" }
+      publish: { description: "publish the pre-release (off = build only)", type: boolean, default: true }
+
+env:
+  CARGO_TERM_COLOR: always
+  LING_REF: ${{ inputs.ling_ref || 'lingstationx' }}
+
+permissions:
+  contents: write
+
+jobs:
+  stamp:
+    runs-on: ubuntu-latest
+    outputs:
+      id: ${{ steps.s.outputs.id }}
+    steps:
+      - id: s
+        run: echo "id=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+
+  desktop:
+    needs: stamp
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, target: win, label: windows-x64 }
+          - { os: ubuntu-latest, target: lin, label: linux-x64 }
+          - { os: macos-latest, target: mac, label: macos-arm64 }          # Apple Silicon
+          - { os: macos-15-intel, target: mac, label: macos-x64, optional: true }   # Intel
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.optional == true }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: LingStationX }
+      - uses: actions/checkout@v4
+        with: { repository: taellinglin/ling, ref: "${{ env.LING_REF }}", path: ling }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: "ling -> target" }
+      - name: Linux packages (minifb wants X11 / Wayland headers, cpal ALSA, ling-mic udev)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libxkbcommon-dev libwayland-dev xorg-dev
+      - name: Inno Setup (the Windows installer) and Pillow (its icon)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          python -m pip install pillow
+      # the ling-kernel workspace member needs LingOS-only sibling crates that the desktop builds never use
+      - name: Workspace without the LingOS kernel crate
+        shell: bash
+        run: perl -i -ne 'print unless /"crates\/ling-kernel",/' ling/Cargo.toml
+      - name: Build the Ling compiler
+        run: cargo build --release --bin ling --bin lingc
+        working-directory: ling
+      - name: Build LingStationX and its installer (${{ matrix.target }})
+        shell: bash
+        run: python tools/build.py ${{ matrix.target }} --features llm --installers --build-id ${{ needs.stamp.outputs.id }}
+        working-directory: LingStationX
+      - name: Gather
+        shell: bash
+        run: |
+          mkdir -p out
+          cp LingStationX/dist/installers/* out/ 2>/dev/null || true
+          cp LingStationX/dist/LingStationX-*.zip LingStationX/dist/LingStationX-*.tar.gz out/ 2>/dev/null || true
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weekly-${{ matrix.label }}
+          path: out/*
+          if-no-files-found: error
+
+  publish:
+    if: always() && needs.desktop.result != 'cancelled' && (github.event_name == 'schedule' || inputs.publish)
+    needs: [stamp, desktop]
+    runs-on: ubuntu-latest
+    env:
+      SITE_URL: ${{ secrets.SITE_URL }}
+      NEWSLETTER_KEY: ${{ secrets.NEWSLETTER_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/download-artifact@v4
+        with: { path: artifacts, pattern: "weekly-*", merge-multiple: true }
+      - name: Checksums and notes
+        id: notes
+        shell: bash
+        run: |
+          set -e
+          ID='${{ needs.stamp.outputs.id }}'
+          cd artifacts && ls -la && sha256sum * > SHA256SUMS && cd ..
+          prev=$(git tag --list 'weekly-*' --sort=-creatordate | head -n 1 || true)
+          {
+            echo "## LingStationX weekly build $ID"
+            echo
+            echo "A pre-release built automatically every Monday from the current source."
+            echo
+            echo "### Install"
+            echo "- **Windows**: run \`LingStationX-*-windows-x64-setup.exe\` (per user, no admin rights)."
+            echo "- **macOS**: open the \`.dmg\` for your Mac (\`arm64\` = Apple Silicon, \`x64\` = Intel) and drag LingStationX to Applications. Not notarized: the first launch is right-click > Open."
+            echo "- **Linux**: \`sudo apt install ./lingstationx_*_amd64.deb\` (Debian / Ubuntu), or unpack the \`.tar.gz\` and run \`./install.sh\`."
+            echo
+            echo "### What changed"
+            if [ -n "$prev" ]; then git log --pretty='- %s' "$prev"..HEAD | head -n 60; else git log --pretty='- %s' -n 30; fi
+            echo
+            echo "The Qwen / Whisper models are not bundled: Settings > AI points at a .gguf, or put the models next to the program."
+          } > notes.md
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+          cat notes.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: weekly-${{ steps.notes.outputs.id }}
+          name: LingStationX weekly ${{ steps.notes.outputs.id }}
+          body_path: notes.md
+          prerelease: true
+          files: artifacts/*
+      - name: Keep the six newest weekly builds
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        run: |
+          gh release list --limit 100 --json tagName,createdAt -q '.[] | select(.tagName | startswith("weekly-")) | .tagName' \
+            | tail -n +7 | while read -r t; do gh release delete "$t" --cleanup-tag --yes; done
+      - name: Tell the newsletter
+        if: ${{ env.SITE_URL != '' && env.NEWSLETTER_KEY != '' }}
+        run: |
+          curl -fsS --max-time 30 -X POST "$SITE_URL/api/newsletter/item" \
+            -H "Authorization: Bearer $NEWSLETTER_KEY" \
+            --data-urlencode "kind=release" \
+            --data-urlencode "title=LingStationX weekly build ${{ steps.notes.outputs.id }}" \
+            --data-urlencode "link=https://github.com/${{ github.repository }}/releases/tag/weekly-${{ steps.notes.outputs.id }}" \
+            --data-urlencode "body@notes.md" || echo "newsletter hook failed (the build is published)"

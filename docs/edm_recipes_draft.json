@@ -1,0 +1,3395 @@
+[
+ {
+  "id": "riddim_gate_a",
+  "name": "Riddim Gate A (square fold)",
+  "role": "bass",
+  "genres": [
+   "riddim",
+   "dubstep"
+  ],
+  "inspired_by": "Subtronics-style riddim: a short, gated, folded mid bass that is percussion as much as pitch; sound A of a switching set",
+  "instrument": "growl",
+  "params": {
+   "table": 0.0,
+   "pos": 1.0,
+   "fold": 0.3,
+   "asym": 0.2,
+   "ftype": 0.0,
+   "cut": 0.5,
+   "res": 0.25,
+   "drv": 0.5,
+   "shaper": 1.0,
+   "sub": 0.7,
+   "glid": 0.0,
+   "amp a": 0.02,
+   "amp d": 0.3,
+   "amp s": 0.8,
+   "amp r": 0.08,
+   "wide": 0.15,
+   "verb": 0.0,
+   "dely": 0.0,
+   "sub sat": 0.5,
+   "mb drv": 0.6,
+   "mb xo": 0.4,
+   "ott": 0.5,
+   "s width": 0.6,
+   "mono lo": 0.48,
+   "air": 0.25,
+   "tilt": 0.55,
+   "l1 len": 0.4,
+   "l1 int": 0.0,
+   "l1 loop": 1.0,
+   "l1 trig": 1.0,
+   "l1 p0": 1,
+   "l1 p1": 1,
+   "l1 p2": 1,
+   "l1 p3": 0,
+   "l1 p4": 0,
+   "l1 p5": 0,
+   "l1 p6": 1,
+   "l1 p7": 1,
+   "l1 p8": 0,
+   "l1 p9": 0,
+   "l1 p10": 0,
+   "l1 p11": 0,
+   "l1 p12": 1,
+   "l1 p13": 0,
+   "l1 p14": 1,
+   "l1 p15": 1,
+   "l2 len": 0.2,
+   "l2 int": 1.0,
+   "l2 loop": 1.0,
+   "l2 trig": 1.0,
+   "l2 p0": 0.0,
+   "l2 p1": 0.0381,
+   "l2 p2": 0.1464,
+   "l2 p3": 0.3087,
+   "l2 p4": 0.5,
+   "l2 p5": 0.6913,
+   "l2 p6": 0.8536,
+   "l2 p7": 0.9619,
+   "l2 p8": 1.0,
+   "l2 p9": 0.9619,
+   "l2 p10": 0.8536,
+   "l2 p11": 0.6913,
+   "l2 p12": 0.5,
+   "l2 p13": 0.3087,
+   "l2 p14": 0.1464,
+   "l2 p15": 0.0381,
+   "m l1a": 1.0,
+   "m l2c": 0.625,
+   "out": 0.9
+  },
+  "fx_chain": [
+   {
+    "effect": "Ducker",
+    "params": {
+     "depth": 0.45,
+     "attack": 0.05,
+     "hold": 0.1,
+     "release": 0.18,
+     "curve": 0.35,
+     "mix": 1.0
+    },
+    "why": "sub and mid duck under the kick (keyed by the drum track's notes)"
+   }
+  ],
+  "automation": [
+   {
+    "param": "cut",
+    "section": "drop",
+    "shape": "per-hit pluck via l2 (built in); slow rise 0.45->0.6 over each 8 bars",
+    "sync": "2-beat lane",
+    "range": [
+     0.45,
+     0.62
+    ]
+   },
+   {
+    "param": "fold",
+    "section": "drop B",
+    "shape": "step up at the half-drop",
+    "range": [
+     0.3,
+     0.45
+    ]
+   }
+  ],
+  "composition": {
+   "register_midi": [
+    31,
+    43
+   ],
+   "rhythm": "half-time 140-145 BPM; hits on the lane gate (tresillo-like 3+3+2 feel), rests let the kick (1, 3) and snare (2, 4 of the half-time bar) through",
+   "note_lengths": "1/16 to 1/4, mostly 1/8; one held 1/2 note per 2 bars",
+   "chord_voicing": "single notes, root and b2/5th/octave moves in a minor key",
+   "switching": "alternate with riddim_wonk_b / riddim_crunch_c every 1-2 bars (A A B A | A C B C); keep the same sub",
+   "pitch_use": "none except an occasional 1-2 semitone chirp on an accent"
+  },
+  "mix": {
+   "level_db": -6,
+   "pan": 0,
+   "width": "s width 0.6 above the corner",
+   "mono_below_hz": 120,
+   "sidechain": "Ducker depth 0.45 (~13 dB) from kick",
+   "reverb": 0,
+   "delay": 0
+  },
+  "sources": [
+   "https://www.edmprod.com/how-to-make-riddim/",
+   "https://www.izotope.com/en/learn/noisia",
+   "https://www.armadamusic.com/university/music-production-articles/how-to-mix-your-kick-and-bass-5-must-know-methods",
+   "https://blog.dubspot.com/electronic-music-theory-analyzing-dubstep-basslines-datsiks-3-fist-style"
+  ],
+  "notes": "Values follow Growl_Radio_Riddim_Growl.ling; switching set is an implementation of EDMProd's 'replace one hit with a different preset'. Guess: Ducker values."
+ },
+ {
+  "id": "riddim_wonk_b",
+  "name": "Riddim Wonk B (vowel)",
+  "role": "bass",
+  "genres": [
+   "riddim",
+   "dubstep"
+  ],
+  "inspired_by": "riddim 'wonk': a vowel/formant moving bass used as the second sound of a switching pattern",
+  "instrument": "growl",
+  "params": {
+   "table": 0.6667,
+   "pos": 0.4,
+   "ftype": 1.0,
+   "vow": 0.3,
+   "cut": 0.55,
+   "res": 0.45,
+   "drv": 0.45,
+   "shaper": 0.0,
+   "sub": 0.7,
+   "amp a": 0.02,
+   "amp d": 0.35,
+   "amp s": 0.7,
+   "amp r": 0.08,
+   "formant": 0.6,
+   "ott": 0.5,
+   "mb drv": 0.5,
+   "mb xo": 0.4,
+   "mono lo": 0.48,
+   "sub sat": 0.4,
+   "l1 len": 0.2,
+   "l1 int": 0.5,
+   "l1 loop": 1.0,
+   "l1 trig": 1.0,
+   "l1 p0": 0.0,
+   "l1 p1": 0.0667,
+   "l1 p2": 0.1333,
+   "l1 p3": 0.2,
+   "l1 p4": 0.2667,
+   "l1 p5": 0.3333,
+   "l1 p6": 0.4,
+   "l1 p7": 0.4667,
+   "l1 p8": 0.5333,
+   "l1 p9": 0.6,
+   "l1 p10": 0.6667,
+   "l1 p11": 0.7333,
+   "l1 p12": 0.8,
+   "l1 p13": 0.8667,
+   "l1 p14": 0.9333,
+   "l1 p15": 1.0,
+   "m l1v": 0.875,
+   "m l1w": 0.75,
+   "out": 0.9
+  },
+  "fx_chain": [
+   {
+    "effect": "Phaser",
+    "params": {
+     "stages": 0.5,
+     "rate": 0.25,
+     "depth": 0.6,
+     "center": 0.45,
+     "feedback": 0.6,
+     "stereo": 0.3,
+     "mix": 0.35
+    },
+    "why": "riddim phaser motion on the resampled-style bass"
+   },
+   {
+    "effect": "Ducker",
+    "params": {
+     "depth": 0.45,
+     "attack": 0.05,
+     "hold": 0.1,
+     "release": 0.18
+    },
+    "why": "kick ducking"
+   }
+  ],
+  "automation": [
+   {
+    "param": "formant",
+    "section": "drop",
+    "shape": "step per bar 0.45/0.6/0.7",
+    "sync": "bar",
+    "range": [
+     0.45,
+     0.7
+    ]
+   }
+  ],
+  "composition": {
+   "register_midi": [
+    31,
+    43
+   ],
+   "rhythm": "answers riddim_gate_a: plays bar 2 and 4 of each 4-bar call",
+   "note_lengths": "1/8 and dotted 1/8",
+   "chord_voicing": "single notes",
+   "switching": "B in an A-B-A-C pattern",
+   "pitch_use": "none"
+  },
+  "mix": {
+   "level_db": -6,
+   "pan": 0,
+   "mono_below_hz": 120,
+   "sidechain": "same as A",
+   "reverb": 0,
+   "delay": 0
+  },
+  "sources": [
+   "https://www.edmprod.com/how-to-make-riddim/",
+   "https://slamacademy.com/blog/virtual-riot-masterclass",
+   "https://edmprod.teachable.com/courses/1135170"
+  ],
+  "notes": "Guess: the phaser amount; A-B-A-C phrasing from the Virtual Riot masterclass recap."
+ },
+ {
+  "id": "riddim_crunch_c",
+  "name": "Riddim Crunch C (crushed noise)",
+  "role": "bass",
+  "genres": [
+   "riddim",
+   "tearout"
+  ],
+  "inspired_by": "the third, dirtiest sound in a riddim switch: noise-shaper distortion + OTT (EDMProd's Roar + OTT chain)",
+  "instrument": "growl",
+  "params": {
+   "table": 1.0,
+   "pos": 0.6,
+   "ftype": 0.25,
+   "cut": 0.55,
+   "res": 0.35,
+   "drv": 0.7,
+   "shaper": 0.5,
+   "fold": 0.45,
+   "crush": 0.25,
+   "asym": 0.35,
+   "nois": 0.15,
+   "sub": 0.7,
+   "amp a": 0.02,
+   "amp d": 0.25,
+   "amp s": 0.5,
+   "amp r": 0.06,
+   "ott": 0.7,
+   "mb drv": 0.7,
+   "mb xo": 0.42,
+   "mono lo": 0.48,
+   "sub sat": 0.5,
+   "out": 0.85
+  },
+  "fx_chain": [
+   {
+    "effect": "OTT",
+    "params": {
+     "depth": 0.5,
+     "time": 0.3,
+     "upward": 0.6,
+     "downward": 0.8
+    },
+    "why": "second OTT pass for crunch (VR uses up to three in series)"
+   },
+   {
+    "effect": "Ducker",
+    "params": {
+     "depth": 0.45,
+     "attack": 0.05,
+     "hold": 0.1,
+     "release": 0.18
+    },
+    "why": "kick ducking"
+   }
+  ],
+  "automation": [
+   {
+    "param": "crush",
+    "section": "last 2 bars of drop",
+    "shape": "ramp up",
+    "range": [
+     0.25,
+     0.5
+    ]
+   }
+  ],
+  "composition": {
+   "register_midi": [
+    31,
+    43
+   ],
+   "rhythm": "the 'C' twist bar: 1/16 stabs into a rest",
+   "note_lengths": "1/16-1/8",
+   "chord_voicing": "single",
+   "switching": "C in A-B-A-C",
+   "pitch_use": "a falling penv zap on the last hit is OK"
+  },
+  "mix": {
+   "level_db": -7,
+   "pan": 0,
+   "mono_below_hz": 120,
+   "sidechain": "same as A",
+   "reverb": 0,
+   "delay": 0
+  },
+  "sources": [
+   "https://www.edmprod.com/how-to-make-riddim/",
+   "https://slamacademy.com/blog/virtual-riot-masterclass"
+  ],
+  "notes": "Guess: all numeric values; check peak after two OTTs."
+ },
+ {
+  "id": "vr_bandpass_ott_growl",
+  "name": "Band-pass OTT Growl",
+  "role": "bass",
+  "genres": [
+   "dubstep",
+   "brostep",
+   "colour bass"
+  ],
+  "inspired_by": "Virtual Riot masterclass chain: saw -> tight band-pass ~1 kHz -> OTT x3 -> frequency shifter/resonator grit -> noise",
+  "instrument": "growl",
+  "params": {
+   "table": 0.0,
+   "pos": 0.0,
+   "ftype": 0.25,
+   "cut": 0.55,
+   "res": 0.4,
+   "drv": 0.4,
+   "shaper": 0.0,
+   "nois": 0.1,
+   "sub": 0.7,
+   "amp a": 0.02,
+   "amp d": 0.5,
+   "amp s": 0.9,
+   "amp r": 0.1,
+   "fshift": 0.53,
+   "ott": 0.7,
+   "mono lo": 0.48,
+   "sub sat": 0.3,
+   "l1 len": 0.4,
+   "l1 int": 1.0,
+   "l1 loop": 1.0,
+   "l1 trig": 1.0,
+   "l1 p0": 0.0,
+   "l1 p1": 0.0381,
+   "l1 p2": 0.1464,
+   "l1 p3": 0.3087,
+   "l1 p4": 0.5,
+   "l1 p5": 0.6913,
+   "l1 p6": 0.8536,
+   "l1 p7": 0.9619,
+   "l1 p8": 1.0,
+   "l1 p9": 0.9619,
+   "l1 p10": 0.8536,
+   "l1 p11": 0.6913,
+   "l1 p12": 0.5,
+   "l1 p13": 0.3087,
+   "l1 p14": 0.1464,
+   "l1 p15": 0.0381,
+   "m l1c": 0.75,
+   "m l1d": 0.625,
+   "out": 0.85
+  },
+  "fx_chain": [
+   {
+    "effect": "OTT",
+    "params": {
+     "depth": 0.6,
+     "upward": 0.6,
+     "downward": 0.8
+    },
+    "why": "OTT #2"
+   },
+   {
+    "effect": "OTT",
+    "params": {
+     "depth": 0.4,
+     "upward": 0.5,
+     "downward": 0.7
+    },
+    "why": "OTT #3 - 'three is the sweet spot'"
+   },
+   {
+    "effect": "Freq Shifter",
+    "params": {
+     "shift": 0.55,
+     "fine": 0.5,
+     "mix": 0.3
+    },
+    "why": "aliasing-style inharmonic grit (Corpus / freq shift step)"
+   },
+   {
+    "effect": "Ducker",
+    "params": {
+     "depth": 0.45,
+     "attack": 0.05,
+     "hold": 0.1,
+     "release": 0.18
+    },
+    "why": "kick ducking"
+   }
+  ],
+  "automation": [
+   {
+    "param": "cut",
+    "section": "drop",
+    "shape": "lane 1 sine per 2 beats on cutoff (+2 matrix)",
+    "sync": "2 beats",
+    "range": "around 1 kHz +-1 octave"
+   }
+  ],
+  "composition": {
+   "register_midi": [
+    33,
+    48
+   ],
+   "rhythm": "half-time; 1/8 and 1/4 hits with gaps; call (2 bars) and response (2 bars)",
+   "note_lengths": "1/8-1/2",
+   "chord_voicing": "single",
+   "switching": "every 2 bars swap with a comb or FM growl",
+   "pitch_use": "none"
+  },
+  "mix": {
+   "level_db": -6,
+   "pan": 0,
+   "mono_below_hz": 120,
+   "sidechain": "Ducker",
+   "reverb": 0,
+   "delay": 0
+  },
+  "sources": [
+   "https://slamacademy.com/blog/virtual-riot-masterclass",
+   "https://www.arturia.com/stories/virtual-riot"
+  ],
+  "notes": "fshift 0.53 is a small shift (mapping is shift_hz(); guess). Freq Shifter is pitch-altering: the auto chain refuses it, a recipe must add it explicitly. Check the output peak after the three OTTs."
+ },
+ {
+  "id": "one_curve_growl",
+  "name": "One-Curve Growl",
+  "role": "bass",
+  "genres": [
+   "dubstep",
+   "melodic dubstep"
+  ],
+  "inspired_by": "Virtual Riot (Pigments): one downward function curve drives wavetable position, filter, resonance and LFO speed together; formant-ready table",
+  "instrument": "growl",
+  "params": {
+   "table": 0.3333,
+   "pos": 0.2,
+   "ftype": 0.25,
+   "cut": 0.5,
+   "res": 0.35,
+   "drv": 0.45,
+   "sub": 0.7,
+   "amp a": 0.02,
+   "amp d": 0.6,
+   "amp s": 0.9,
+   "amp r": 0.1,
+   "formant": 0.55,
+   "ott": 0.5,
+   "mb drv": 0.5,
+   "mb xo": 0.4,
+   "mono lo": 0.48,
+   "l1 len": 0.4,
+   "l1 int": 1.0,
+   "l1 loop": 0.0,
+   "l1 trig": 1.0,
+   "l1 p0": 1.0,
+   "l1 p1": 0.9333,
+   "l1 p2": 0.8667,
+   "l1 p3": 0.8,
+   "l1 p4": 0.7333,
+   "l1 p5": 0.6667,
+   "l1 p6": 0.6,
+   "l1 p7": 0.5333,
+   "l1 p8": 0.4667,
+   "l1 p9": 0.4,
+   "l1 p10": 0.3333,
+   "l1 p11": 0.2667,
+   "l1 p12": 0.2,
+   "l1 p13": 0.1333,
+   "l1 p14": 0.0667,
+   "l1 p15": 0.0,
+   "l2 len": 0.0,
+   "l2 int": 1.0,
+   "l2 loop": 1.0,
+   "l2 trig": 1.0,
+   "l2 p0": 0.0,
+   "l2 p1": 0.0381,
+   "l2 p2": 0.1464,
+   "l2 p3": 0.3087,
+   "l2 p4": 0.5,
+   "l2 p5": 0.6913,
+   "l2 p6": 0.8536,
+   "l2 p7": 0.9619,
+   "l2 p8": 1.0,
+   "l2 p9": 0.9619,
+   "l2 p10": 0.8536,
+   "l2 p11": 0.6913,
+   "l2 p12": 0.5,
+   "l2 p13": 0.3087,
+   "l2 p14": 0.1464,
+   "l2 p15": 0.0381,
+   "m l1w": 0.875,
+   "m l1c": 0.75,
+   "m l1q": 0.625,
+   "m l1r": 0.75,
+   "m l2d": 0.625,
+   "out": 0.85
+  },
+  "fx_chain": [
+   {
+    "effect": "Ducker",
+    "params": {
+     "depth": 0.4,
+     "attack": 0.05,
+     "hold": 0.1,
+     "release": 0.2
+    },
+    "why": "kick ducking"
+   }
+  ],
+  "automation": [
+   {
+    "param": "l1 len",
+    "section": "drop",
+    "shape": "0.4 (2 beats) in A, 0.2 (1 beat) in B for a faster curve",
+    "range": [
+     0.2,
+     0.4
+    ]
+   }
+  ],
+  "composition": {
+   "register_midi": [
+    33,
+    48
+   ],
+   "rhythm": "each note restarts the curve (trig), so long notes 'yawn' down; use 1/4 and 1/2 notes",
+   "note_lengths": "1/4-1/2",
+   "chord_voicing": "single",
+   "switching": "per 4 bars",
+   "pitch_use": "none"
+  },
+  "mix": {
+   "level_db": -6,
+   "pan": 0,
+   "mono_below_hz": 120,
+   "sidechain": "Ducker",
+   "reverb": 0,
+   "delay": 0
+  },
+  "sources": [
+   "https://www.arturia.com/stories/virtual-riot"
+  ],
+  "notes": "Matrix destination r modulates lane-1 rate only, so the curve (lane 1) also speeds itself up - an approximation of 'one curve drives the LFO speed'; lane 2 (drive wobble) is not sped up. Values are guesses."
+ },
+ {
+  "id": "fm_talk_growl",
+  "name": "FM Talking Growl",
+  "role": "bass",
+  "genres": [
+   "brostep",
+   "dubstep"
+  ],
+  "inspired_by": "Skrillex-era FM growl (FM8 two-operator from a saw) with vowel modulation",
+  "instrument": "growl",
+  "params": {
+   "table": 0.0,
+   "b wave": 0.0,
+   "b rat": 0.4286,
+   "b fm": 0.55,
+   "b lvl": 0.0,
+   "ftype": 0.0,
+   "cut": 0.6,
+   "res": 0.3,
+   "drv": 0.55,
+   "shaper": 0.0,
+   "sub": 0.7,
+   "amp a": 0.02,
+   "amp d": 0.5,
+   "amp s": 0.9,
+   "amp r": 0.1,
+   "talk": 0.7,
+   "t rate": 0.5,
+   "t glid": 0.6,
+   "t len": 0.5,
+   "t res": 0.6,
+   "t s0": 0.0,
+   "t s1": 0.25,
+   "t s2": 0.5,
+   "t s3": 1.0,
+   "t s4": 0.75,
+   "t s5": 0.5,
+   "t s6": 0.25,
+   "t s7": 0.0,
+   "t s8": 0.0,
+   "t s9": 0.25,
+   "t s10": 0.5,
+   "t s11": 1.0,
+   "t s12": 0.75,
+   "t s13": 0.5,
+   "t s14": 0.25,
+   "t s15": 0.0,
+   "ott": 0.4,
+   "mb drv": 0.5,
+   "mb xo": 0.4,
+   "mono lo": 0.48,
+   "l1 len": 0.2,
+   "l1 int": 1.0,
+   "l1 loop": 1.0,
+   "l1 trig": 1.0,
+   "l1 p0": 0.0,
+   "l1 p1": 0.0381,
+   "l1 p2": 0.1464,
+   "l1 p3": 0.3087,
+   "l1 p4": 0.5,
+   "l1 p5": 0.6913,
+   "l1 p6": 0.8536,
+   "l1 p7": 0.9619,
+   "l1 p8": 1.0,
+   "l1 p9": 0.9619,
+   "l1 p10": 0.8536,
+   "l1 p11": 0.6913,
+   "l1 p12": 0.5,
+   "l1 p13": 0.3087,
+   "l1 p14": 0.1464,
+   "l1 p15": 0.0381,
+   "m l1f": 0.75,
+   "m envf": 0.625,
+   "out": 0.85
+  },
+  "fx_chain": [
+   {
+    "effect": "Ducker",
+    "params": {
+     "depth": 0.45,
+     "attack": 0.05,
+     "hold": 0.1,
+     "release": 0.18
+    },
+    "why": "kick ducking"
+   }
+  ],
+  "automation": [
+   {
+    "param": "b fm",
+    "section": "drop",
+    "shape": "rises over 8 bars",
+    "range": [
+     0.45,
+     0.7
+    ]
+   }
+  ],
+  "composition": {
+   "register_midi": [
+    31,
+    46
+   ],
+   "rhythm": "1/8 gallops and held 1/2 notes so the vowels can talk",
+   "note_lengths": "1/8-1/2",
+   "chord_voicing": "single",
+   "switching": "per 2 bars with vr_bandpass_ott_growl",
+   "pitch_use": "glide only between legato notes"
+  },
+  "mix": {
+   "level_db": -6,
+   "pan": 0,
+   "mono_below_hz": 120,
+   "sidechain": "Ducker",
+   "reverb": 0,
+   "delay": 0
+  },
+  "sources": [
+   "https://www.musicradar.com/news/classic-interview-skrillex",
+   "https://blog.dubspot.com/sound-design-tutorial-native-instruments-komplete-fm8",
+   "https://forum.image-line.com/viewtopic.php?p=586340",
+   "https://attackmagazine.com/?p=99684"
+  ],
+  "notes": "b rat 0.4286 = ratio 2 (B_RATIOS index 3 of 0..7). 't len' scale and 't s' vowel mapping (A=0..U=1) per growl.rs header; t len value is a guess."
+ },
+ {
+  "id": "metal_comb_growl",
+  "name": "Metal Comb Growl",
+  "role": "bass",
+  "genres": [
+   "dubstep",
+   "tearout"
+  ],
+  "inspired_by": "comb-filter growls (positive feedback rings on the harmonics) swept by a lane",
+  "instrument": "growl",
+  "params": {
+   "table": 0.0,
+   "ftype": 0.0,
+   "cut": 0.62,
+   "res": 0.2,
+   "drv": 0.5,
+   "sub": 0.7,
+   "amp a": 0.02,
+   "amp d": 0.5,
+   "amp s": 0.85,
+   "amp r": 0.1,
+   "comb": 0.55,
+   "c tune": 0.75,
+   "c fb": 0.9,
+   "c damp": 0.3,
+   "ott": 0.5,
+   "mb drv": 0.5,
+   "mb xo": 0.4,
+   "mono lo": 0.48,
+   "l2 len": 0.2,
+   "l2 int": 1.0,
+   "l2 loop": 1.0,
+   "l2 trig": 1.0,
+   "l2 p0": 0.0,
+   "l2 p1": 0.0381,
+   "l2 p2": 0.1464,
+   "l2 p3": 0.3087,
+   "l2 p4": 0.5,
+   "l2 p5": 0.6913,
+   "l2 p6": 0.8536,
+   "l2 p7": 0.9619,
+   "l2 p8": 1.0,
+   "l2 p9": 0.9619,
+   "l2 p10": 0.8536,
+   "l2 p11": 0.6913,
+   "l2 p12": 0.5,
+   "l2 p13": 0.3087,
+   "l2 p14": 0.1464,
+   "l2 p15": 0.0381,
+   "m l2k": 0.75,
+   "out": 0.85
+  },
+  "fx_chain": [
+   {
+    "effect": "Flanger",
+    "params": {
+     "delay": 0.3,
+     "depth": 0.5,
+     "rate": 0.2,
+     "feedback": 0.6,
+     "stereo": 0.5,
+     "mix": 0.25
+    },
+    "why": "metallic jet on top (explicit; auto chains refuse flangers)"
+   },
+   {
+    "effect": "Ducker",
+    "params": {
+     "depth": 0.45,
+     "attack": 0.05,
+     "hold": 0.1,
+     "release": 0.18
+    },
+    "why": "kick ducking"
+   }
+  ],
+  "automation": [
+   {
+    "param": "c fb",
+    "section": "drop",
+    "shape": "up into the last bar",
+    "range": [
+     0.85,
+     0.95
+    ]
+   }
+  ],
+  "composition": {
+   "register_midi": [
+    33,
+    48
+   ],
+   "rhythm": "1/8 and 1/16 pairs",
+   "note_lengths": "1/16-1/4",
+   "chord_voicing": "single",
+   "switching": "per bar in riddim, per 4 bars in brostep",
+   "pitch_use": "none"
+  },
+  "mix": {
+   "level_db": -7,
+   "pan": 0,
+   "mono_below_hz": 120,
+   "sidechain": "Ducker",
+   "reverb": 0,
+   "delay": 0
+  },
+  "sources": [
+   "https://soundbridge.io/en/dark-dubstep-synths"
+  ],
+  "notes": "c tune 0.75 = +12 st (comb an octave above the note). c fb 0.9 = strong positive feedback."
+ },
+ {
+  "id": "hollow_comb_growl",
+  "name": "Hollow Comb Growl",
+  "role": "bass",
+  "genres": [
+   "dubstep",
+   "colour bass"
+  ],
+  "inspired_by": "negative comb feedback for a hollow, odd-harmonic growl",
+  "instrument": "growl",
+  "params": {
+   "table": 0.3333,
+   "pos": 0.5,
+   "ftype": 0.25,
+   "cut": 0.55,
+   "res": 0.3,
+   "drv": 0.45,
+   "sub": 0.7,
+   "amp a": 0.02,
+   "amp d": 0.5,
+   "amp s": 0.85,
+   "amp r": 0.1,
+   "comb": 0.5,
+   "c tune": 0.5,
+   "c fb": 0.1,
+   "c damp": 0.4,
+   "ott": 0.5,
+   "mono lo": 0.48,
+   "l1 len": 0.2,
+   "l1 int": 1.0,
+   "l1 loop": 1.0,
+   "l1 trig": 1.0,
+   "l1 p0": 0.0,
+   "l1 p1": 0.5556,
+   "l1 p2": 0.9239,
+   "l1 p3": 0.9808,
+   "l1 p4": 0.7071,
+   "l1 p5": 0.1951,
+   "l1 p6": 0.3827,
+   "l1 p7": 0.8315,
+   "l1 p8": 1.0,
+   "l1 p9": 0.8315,
+   "l1 p10": 0.3827,
+   "l1 p11": 0.1951,
+   "l1 p12": 0.7071,
+   "l1 p13": 0.9808,
+   "l1 p14": 0.9239,
+   "l1 p15": 0.5556,
+   "m l1w": 0.75,
+   "out": 0.85
+  },
+  "fx_chain": [
+   {
+    "effect": "Ducker",
+    "params": {
+     "depth": 0.45,
+     "attack": 0.05,
+     "hold": 0.1,
+     "release": 0.18
+    },
+    "why": "kick ducking"
+   }
+  ],
+  "automation": [],
+  "composition": {
+   "register_midi": [
+    33,
+    48
+   ],
+   "rhythm": "triplet feel (3 bumps per beat on lane 1)",
+   "note_lengths": "1/4",
+   "chord_voicing": "single",
+   "switching": "4 bars",
+   "pitch_use": "none"
+  },
+  "mix": {
+   "level_db": -7,
+   "pan": 0,
+   "mono_below_hz": 120,
+   "sidechain": "Ducker",
+   "reverb": 0,
+   "delay": 0
+  },
+  "sources": [
+   "https://soundbridge.io/en/dark-dubstep-synths"
+  ],
+  "notes": "TRIPLET16 over a 1-beat lane approximates 1/8T (16 points do not divide by 3) - flagged."
+ },
+ {
+  "id": "colour_bass_carrier",
+  "name": "Colour Bass Chord Carrier (vocoded)",
+  "role": "bass",
+  "genres": [
+   "colour bass",
+   "melodic riddim"
+  ],
+  "inspired_by": "colour bass (Chime / Ace Aura / Au5 / Virtual Riot): a growl's motion imposed on a chord via a vocoder",
+  "instrument": "prism",
+  "params": {
+   "a wave": 0.2857,
+   "a uni": 0.6667,
+   "a det": 0.4,
+   "a sprd": 0.8,
+   "a lvl": 0.8,
+   "b wave": 0.4286,
+   "b uni": 0.3333,
+   "b det": 0.3,
+   "b lvl": 0.5,
+   "ftype": 0.0,
+   "cut": 0.85,
+   "res": 0.1,
+   "drive": 0.2,
+   "fenv": 0.5,
+   "amp a": 0.005,
+   "amp d": 0.4,
+   "amp s": 1.0,
+   "amp r": 0.08,
+   "sub": 0.0,
+   "glide": 0.0,
+   "drift": 0.0,
+   "vsat": 0.3,
+   "width": 0.6,
+   "mono lo": 0.6,
+   "rv mix": 0.0,
+   "dl mix": 0.0
+  },
+  "fx_chain": [
+   {
+    "effect": "Vocoder",
+    "params": {
+     "source": 0.25,
+     "bands": 0.75,
+     "lo": 0.35,
+     "hi": 0.75,
+     "q": 0.6,
+     "attack": 0.05,
+     "release": 0.15,
+     "formant": 0.5,
+     "modgain": 0.6,
+     "cargain": 0.6,
+     "hiss": 0.1
+    },
+    "why": "carrier = this chord; modulator = the routed aux audio of a Growl track (e.g. vr_bandpass_ott_growl) -> the growl 'speaks' the chord"
+   },
+   {
+    "effect": "OTT",
+    "params": {
+     "depth": 0.5
+    },
+    "why": "bring the vocoded bands back up"
+   },
+   {
+    "effect": "Split Drive",
+    "params": {
+     "split": 0.37,
+     "drive": 0.5,
+     "mode": 0.0,
+     "mix": 1.0,
+     "mono low": 1.0
+    },
+    "why": "mid grit, lows kept clean and mono"
+   },
+   {
+    "effect": "Ducker",
+    "params": {
+     "depth": 0.45,
+     "attack": 0.05,
+     "hold": 0.1,
+     "release": 0.18
+    },
+    "why": "kick ducking"
+   }
+  ],
+  "automation": [
+   {
+    "param": "fx.Vocoder.release",
+    "section": "drop",
+    "shape": "shorter in busy bars",
+    "range": [
+     0.1,
+     0.3
+    ]
+   }
+  ],
+  "composition": {
+   "register_midi": [
+    45,
+    72
+   ],
+   "rhythm": "the chord track holds whole-bar chords; the modulator Growl plays the rhythm (it is muted from the master, routed only as aux)",
+   "note_lengths": "chords held 1 bar (carrier), modulator 1/16-1/4",
+   "chord_voicing": "triads or add9 in close position 45-72, root also in the sub track",
+   "switching": "change chord every bar or 2 bars",
+   "pitch_use": "none"
+  },
+  "mix": {
+   "level_db": -7,
+   "pan": 0,
+   "width": 0.6,
+   "mono_below_hz": 150,
+   "sidechain": "Ducker",
+   "reverb": 0.05,
+   "delay": 0
+  },
+  "sources": [
+   "https://chimetunes.net/faq",
+   "https://genreexplorer.futureproofmusicschool.com/genre/colour-bass",
+   "https://bassgorilla.com/ableton-vocoder-tutorial-bass-growl/"
+  ],
+  "notes": "Vocoder 'source' index = floor(v*6): 0 auto, 1 aux only -> 0.25 = aux only (checked in vocoder.rs). 'lo' keeps the vocoder off the lows per the BassGorilla tip. Split Drive param is 'mono low' (space)."
+ },
+ {
+  "id": "stack_chord_growl",
+  "name": "Stack Chord Growl",
+  "role": "bass",
+  "genres": [
+   "colour bass",
+   "melodic dubstep"
+  ],
+  "inspired_by": "cheap colour bass: a mono growl whose oscillator stack is a fixed minor triad",
+  "instrument": "growl",
+  "params": {
+   "table": 0.3333,
+   "pos": 0.4,
+   "stack": 0.75,
+   "detn": 0.25,
+   "ftype": 0.25,
+   "cut": 0.6,
+   "res": 0.3,
+   "drv": 0.4,
+   "sub": 0.6,
+   "amp a": 0.02,
+   "amp d": 0.5,
+   "amp s": 0.85,
+   "amp r": 0.1,
+   "ott": 0.5,
+   "mb drv": 0.45,
+   "mb xo": 0.45,
+   "mono lo": 0.55,
+   "l1 len": 0.2,
+   "l1 int": 1.0,
+   "l1 loop": 1.0,
+   "l1 trig": 1.0,
+   "l1 p0": 0.0,
+   "l1 p1": 0.0381,
+   "l1 p2": 0.1464,
+   "l1 p3": 0.3087,
+   "l1 p4": 0.5,
+   "l1 p5": 0.6913,
+   "l1 p6": 0.8536,
+   "l1 p7": 0.9619,
+   "l1 p8": 1.0,
+   "l1 p9": 0.9619,
+   "l1 p10": 0.8536,
+   "l1 p11": 0.6913,
+   "l1 p12": 0.5,
+   "l1 p13": 0.3087,
+   "l1 p14": 0.1464,
+   "l1 p15": 0.0381,
+   "m l1w": 0.75,
+   "m l1c": 0.625,
+   "out": 0.85
+  },
+  "fx_chain": [
+   {
+    "effect": "Ducker",
+    "params": {
+     "depth": 0.45,
+     "attack": 0.05,
+     "hold": 0.1,
+     "release": 0.18
+    },
+    "why": "kick ducking"
+   }
+  ],
+  "automation": [],
+  "composition": {
+   "register_midi": [
+    40,
+    55
+   ],
+   "rhythm": "1/8 and 1/4 hits",
+   "note_lengths": "1/8-1/2",
+   "chord_voicing": "stack=min gives root+m3+5 on every note: play only scale degrees whose minor triad is diatonic (i, iv, v in minor); use stack=1.0 (maj) for III, VI, VII",
+   "switching": "swap the min/maj stack patch with the chord",
+   "pitch_use": "none"
+  },
+  "mix": {
+   "level_db": -7,
+   "pan": 0,
+   "mono_below_hz": 150,
+   "sidechain": "Ducker",
+   "reverb": 0,
+   "delay": 0
+  },
+  "sources": [
+   "https://genreexplorer.futureproofmusicschool.com/genre/colour-bass"
+  ],
+  "notes": "[inference] the stack approach is our own workaround; register higher than a normal growl so the triad is not mud."
+ },
+ {
+  "id": "reese_neuro",
+  "name": "Neuro Reese",
+  "role": "bass",
+  "genres": [
+   "drum and bass",
+   "neurofunk",
+   "dubstep"
+  ],
+  "inspired_by": "Noisia-style reese: two detuned saws in phase, ladder low-pass, multiband distortion, notch sweep",
+  "instrument": "prism",
+  "params": {
+   "a wave": 0.2857,
+   "a uni": 0.1667,
+   "a det": 0.4,
+   "a sprd": 0.0,
+   "a lvl": 0.75,
+   "b wave": 0.2857,
+   "b uni": 0.0,
+   "b fine": 0.47,
+   "b lvl": 0.7,
+   "sub": 0.3,
+   "fmodel": 1.0,
+   "lad drv": 0.4,
+   "ftype": 0.25,
+   "cut": 0.42,
+   "res": 0.25,
+   "fenv": 0.6,
+   "flt d": 0.5,
+   "flt s": 0.4,
+   "amp a": 0.01,
+   "amp s": 0.9,
+   "amp r": 0.15,
+   "osc rst": 1.0,
+   "vsat": 0.5,
+   "warm": 0.4,
+   "clip": 0.35,
+   "glide": 0.0,
+   "drift": 0.0,
+   "width": 0.6,
+   "mono lo": 1.0,
+   "rv mix": 0.0
+  },
+  "fx_chain": [
+   {
+    "effect": "Split Drive",
+    "params": {
+     "split": 0.45,
+     "drive": 0.6,
+     "mode": 0.33,
+     "tone": 0.6,
+     "mix": 1.0,
+     "mono low": 1.0
+    },
+    "why": "mid/high distortion, lows untouched (Noisia: 'always multiband')"
+   },
+   {
+    "effect": "Phaser",
+    "params": {
+     "stages": 0.6,
+     "rate": 0.15,
+     "depth": 0.6,
+     "center": 0.4,
+     "feedback": 0.5,
+     "stereo": 0.4,
+     "mix": 0.3
+    },
+    "why": "reese character / notch movement"
+   },
+   {
+    "effect": "Ducker",
+    "params": {
+     "depth": 0.4,
+     "attack": 0.05,
+     "hold": 0.08,
+     "release": 0.15
+    },
+    "why": "kick ducking"
+   }
+  ],
+  "automation": [
+   {
+    "param": "cut",
+    "section": "drop",
+    "shape": "slow 2-bar rise and fall",
+    "range": [
+     0.36,
+     0.5
+    ]
+   },
+   {
+    "param": "fx.Phaser.center",
+    "section": "drop",
+    "shape": "drawn curve per 2 bars",
+    "range": [
+     0.3,
+     0.6
+    ]
+   }
+  ],
+  "composition": {
+   "register_midi": [
+    28,
+    43
+   ],
+   "rhythm": "long notes (1-2 bars) under DnB at 172-176 BPM; rolling 1/8 patterns in neuro",
+   "note_lengths": "1/2-2 bars",
+   "chord_voicing": "single",
+   "switching": "per 8 bars",
+   "pitch_use": "slow glide between notes is idiomatic; set glide 0.1 only when asked"
+  },
+  "mix": {
+   "level_db": -6,
+   "pan": 0,
+   "mono_below_hz": 400,
+   "sidechain": "light",
+   "reverb": 0,
+   "delay": 0
+  },
+  "sources": [
+   "https://dnbforum.com/threads/how-is-the-reese-effect-done.185969/",
+   "https://futureproofmusicschool.com/blog/reese-bass-sound-design-everything-you-need-to-know",
+   "https://www.izotope.com/en/learn/noisia"
+  ],
+  "notes": "b fine 0.47: the dnbforum recipe says one saw ~ -50 cents; Prism fine range unknown here - tune by ear (guess). osc rst=1 resets phases (Radio Reese uses 2.0, values >0.5 = on)."
+ },
+ {
+  "id": "neuro_sync_screech_bass",
+  "name": "Neuro Sync Screech",
+  "role": "bass",
+  "genres": [
+   "neurofunk",
+   "dubstep"
+  ],
+  "inspired_by": "hard-sync swept 'neuro screech' with a notch filter swept by drawn curves",
+  "instrument": "growl",
+  "params": {
+   "table": 0.0,
+   "ftype": 0.75,
+   "cut": 0.6,
+   "res": 0.5,
+   "drv": 0.5,
+   "sub": 0.7,
+   "amp a": 0.02,
+   "amp d": 0.4,
+   "amp s": 0.8,
+   "amp r": 0.08,
+   "sync": 0.5,
+   "s mod": 0.6,
+   "ott": 0.5,
+   "mb drv": 0.55,
+   "mb xo": 0.42,
+   "mono lo": 0.48,
+   "l2 len": 0.4,
+   "l2 int": 1.0,
+   "l2 loop": 1.0,
+   "l2 trig": 1.0,
+   "l2 p0": 0.0,
+   "l2 p1": 0.0381,
+   "l2 p2": 0.1464,
+   "l2 p3": 0.3087,
+   "l2 p4": 0.5,
+   "l2 p5": 0.6913,
+   "l2 p6": 0.8536,
+   "l2 p7": 0.9619,
+   "l2 p8": 1.0,
+   "l2 p9": 0.9619,
+   "l2 p10": 0.8536,
+   "l2 p11": 0.6913,
+   "l2 p12": 0.5,
+   "l2 p13": 0.3087,
+   "l2 p14": 0.1464,
+   "l2 p15": 0.0381,
+   "l3 len": 0.2,
+   "l3 int": 0.5,
+   "l3 loop": 1.0,
+   "l3 trig": 1.0,
+   "l3 p0": 0.0,
+   "l3 p1": 0.0667,
+   "l3 p2": 0.1333,
+   "l3 p3": 0.2,
+   "l3 p4": 0.2667,
+   "l3 p5": 0.3333,
+   "l3 p6": 0.4,
+   "l3 p7": 0.4667,
+   "l3 p8": 0.5333,
+   "l3 p9": 0.6,
+   "l3 p10": 0.6667,
+   "l3 p11": 0.7333,
+   "l3 p12": 0.8,
+   "l3 p13": 0.8667,
+   "l3 p14": 0.9333,
+   "l3 p15": 1.0,
+   "m l2c": 0.75,
+   "out": 0.85
+  },
+  "fx_chain": [
+   {
+    "effect": "Ducker",
+    "params": {
+     "depth": 0.4,
+     "attack": 0.05,
+     "hold": 0.08,
+     "release": 0.15
+    },
+    "why": "kick ducking"
+   }
+  ],
+  "automation": [
+   {
+    "param": "s mod",
+    "section": "drop",
+    "shape": "up on the fills",
+    "range": [
+     0.4,
+     0.8
+    ]
+   }
+  ],
+  "composition": {
+   "register_midi": [
+    33,
+    48
+   ],
+   "rhythm": "1/16 neuro rolls with rests",
+   "note_lengths": "1/16-1/8",
+   "chord_voicing": "single",
+   "switching": "per bar",
+   "pitch_use": "none"
+  },
+  "mix": {
+   "level_db": -7,
+   "pan": 0,
+   "mono_below_hz": 120,
+   "sidechain": "Ducker",
+   "reverb": 0,
+   "delay": 0
+  },
+  "sources": [
+   "https://dnbforum.com/threads/neuro-bass-processing-tutorial.178895/",
+   "https://www.izotope.com/en/learn/noisia"
+  ],
+  "notes": "Guess: sync/s mod amounts."
+ },
+ {
+  "id": "wobble_triplet",
+  "name": "Triplet Wobble",
+  "role": "bass",
+  "genres": [
+   "dubstep",
+   "brostep"
+  ],
+  "inspired_by": "classic LFO wobble: rich oscillator, low-pass, LFO on cutoff at synced (often triplet) rates, rate changed per beat",
+  "instrument": "prism",
+  "params": {
+   "a wave": 0.2857,
+   "a uni": 0.3333,
+   "a det": 0.2,
+   "b wave": 0.4286,
+   "b lvl": 0.5,
+   "b oct": 0.5,
+   "sub": 0.5,
+   "ftype": 0.25,
+   "cut": 0.3,
+   "res": 0.45,
+   "drive": 0.4,
+   "fenv": 0.5,
+   "amp a": 0.005,
+   "amp s": 1.0,
+   "amp r": 0.08,
+   "l1 shp": 0.25,
+   "l1 sync": 0.82,
+   "glide": 0.0,
+   "drift": 0.0,
+   "x l1cut": 0.85,
+   "fmodel": 1.0,
+   "lad drv": 0.4,
+   "mono lo": 0.48,
+   "vsat": 0.4
+  },
+  "fx_chain": [
+   {
+    "effect": "Drive",
+    "params": {
+     "amount": 0.4,
+     "mix": 1.0
+    },
+    "why": "harmonics after the filter"
+   },
+   {
+    "effect": "OTT",
+    "params": {
+     "depth": 0.4
+    },
+    "why": "brostep sheen"
+   },
+   {
+    "effect": "Ducker",
+    "params": {
+     "depth": 0.45,
+     "attack": 0.05,
+     "hold": 0.1,
+     "release": 0.18
+    },
+    "why": "kick ducking"
+   }
+  ],
+  "automation": [
+   {
+    "param": "l1 sync",
+    "section": "drop",
+    "shape": "step per beat: 0.45 (1/4) / 0.70 (1/8) / 0.82 (1/8T) / 0.94 (1/16)",
+    "sync": "beat",
+    "range": [
+     0.45,
+     0.94
+    ]
+   }
+  ],
+  "composition": {
+   "register_midi": [
+    28,
+    43
+   ],
+   "rhythm": "held 1-2 bar notes; the rhythm comes from the LFO rate changes",
+   "note_lengths": "1-2 bars",
+   "chord_voicing": "single",
+   "switching": "rate pattern changes every bar",
+   "pitch_use": "none"
+  },
+  "mix": {
+   "level_db": -6,
+   "pan": 0,
+   "mono_below_hz": 120,
+   "sidechain": "Ducker",
+   "reverb": 0,
+   "delay": 0
+  },
+  "sources": [
+   "https://musicradar.com/how-to/lfo-wobble-bass",
+   "https://forum.djtechtools.com/t/anybody-know-how-to-make-a-repetitive-wobble-bass/69195"
+  ],
+  "notes": "l1 sync index = floor((v-0.03)/0.97*8) of SYNC_DIV [0.125,0.25,0.5,1,1.5,2,3,4] cycles/beat: 0.82 -> 3 = 1/8T. l1 shp 0.25 = triangle (smoother); 0.5 = saw/ramp (sharper). x l1cut 0.85 = +0.7 depth (guess)."
+ },
+ {
+  "id": "future_bass_saw_bass",
+  "name": "Future Bass Saw Bass",
+  "role": "bass",
+  "genres": [
+   "future bass",
+   "melodic dubstep"
+  ],
+  "inspired_by": "plain detuned saw following chord roots under supersaw chords",
+  "instrument": "prism",
+  "params": {
+   "a wave": 0.2857,
+   "a uni": 0.3333,
+   "a det": 0.25,
+   "a sprd": 0.3,
+   "a lvl": 0.8,
+   "sub": 0.6,
+   "ftype": 0.25,
+   "cut": 0.45,
+   "res": 0.15,
+   "fenv": 0.6,
+   "flt d": 0.4,
+   "flt s": 0.4,
+   "amp a": 0.005,
+   "amp d": 0.4,
+   "amp s": 0.9,
+   "amp r": 0.1,
+   "glide": 0.0,
+   "drift": 0.0,
+   "fmodel": 1.0,
+   "warm": 0.3,
+   "mono lo": 0.48,
+   "rv mix": 0.0
+  },
+  "fx_chain": [
+   {
+    "effect": "Ducker",
+    "params": {
+     "depth": 0.6,
+     "attack": 0.03,
+     "hold": 0.05,
+     "release": 0.3,
+     "curve": 0.4
+    },
+    "why": "pumping with the kick is part of the genre"
+   }
+  ],
+  "automation": [
+   {
+    "param": "cut",
+    "section": "build->drop",
+    "shape": "closed in the build, opens on the drop",
+    "range": [
+     0.3,
+     0.5
+    ]
+   }
+  ],
+  "composition": {
+   "register_midi": [
+    28,
+    45
+   ],
+   "rhythm": "follows the chord stab rhythm (off-beat 1/8 syncopation)",
+   "note_lengths": "1/8-1/2",
+   "chord_voicing": "roots only",
+   "switching": "none",
+   "pitch_use": "octave jumps"
+  },
+  "mix": {
+   "level_db": -7,
+   "pan": 0,
+   "mono_below_hz": 120,
+   "sidechain": "Ducker depth 0.6",
+   "reverb": 0,
+   "delay": 0
+  },
+  "sources": [
+   "https://www.loopmasters.com/articles/4372-How-To-Make-A-Future-Bass-Drop-A-Future-Bass-Production-Tutorial"
+  ],
+  "notes": "[inference] for the role; values are guesses."
+ },
+ {
+  "id": "clean_sub",
+  "name": "Clean Sine Sub",
+  "role": "bass",
+  "genres": [
+   "dubstep",
+   "riddim",
+   "future bass",
+   "dnb"
+  ],
+  "inspired_by": "Virtual Riot: a clean sine sub under the distorted mid bass, grouped; sub low-passed ~125 Hz",
+  "instrument": "prism",
+  "params": {
+   "a wave": 0.0,
+   "a uni": 0.0,
+   "a lvl": 0.9,
+   "b lvl": 0.0,
+   "sub": 0.0,
+   "ftype": 0.0,
+   "cut": 0.4,
+   "res": 0.0,
+   "drive": 0.0,
+   "fenv": 0.5,
+   "amp a": 0.005,
+   "amp d": 0.4,
+   "amp s": 1.0,
+   "amp r": 0.06,
+   "glide": 0.0,
+   "drift": 0.0,
+   "warm": 0.15,
+   "width": 0.0,
+   "mono lo": 1.0,
+   "rv mix": 0.0
+  },
+  "fx_chain": [
+   {
+    "effect": "Ducker",
+    "params": {
+     "depth": 0.55,
+     "attack": 0.02,
+     "hold": 0.03,
+     "release": 0.12
+    },
+    "why": "duck under the kick: fast attack, 50-100 ms release"
+   }
+  ],
+  "automation": [],
+  "composition": {
+   "register_midi": [
+    24,
+    40
+   ],
+   "rhythm": "same note-ons and lengths as the mid bass (match the envelopes); riddim: one sustained root with a 1/4 LFO-style duck",
+   "note_lengths": "mirror the mid bass",
+   "chord_voicing": "root",
+   "switching": "never",
+   "pitch_use": "none"
+  },
+  "mix": {
+   "level_db": -8,
+   "pan": 0,
+   "width": 0,
+   "mono_below_hz": 400,
+   "sidechain": "Ducker",
+   "reverb": 0,
+   "delay": 0
+  },
+  "sources": [
+   "https://slamacademy.com/blog/virtual-riot-masterclass",
+   "https://musictech.com/tutorials/weekend-workshop-sculpt-sub-bass/",
+   "https://www.edmprod.com/how-to-make-riddim/",
+   "https://blog.dubspot.com/electronic-music-theory-analyzing-dubstep-basslines-datsiks-3-fist-style"
+  ],
+  "notes": "cut 0.4 ~ 330 Hz with lp12 - keeps a sine clean (guess)."
+ },
+ {
+  "id": "growl_808",
+  "name": "Distorted 808",
+  "role": "bass",
+  "genres": [
+   "trap",
+   "hybrid trap",
+   "future bass"
+  ],
+  "inspired_by": "808: sine with a pitch envelope knock, a distorted copy for harmonics, small glide",
+  "instrument": "growl",
+  "params": {
+   "table": 0.0,
+   "pos": 0.0,
+   "ftype": 0.0,
+   "cut": 0.45,
+   "res": 0.1,
+   "drv": 0.35,
+   "shaper": 0.0,
+   "sub": 1.0,
+   "glid": 0.15,
+   "amp a": 0.0,
+   "amp d": 0.7,
+   "amp s": 0.0,
+   "amp r": 0.2,
+   "penv": 0.6,
+   "pdec": 0.15,
+   "sub oct": 1.0,
+   "sub sat": 0.6,
+   "mono lo": 1.0,
+   "out": 0.9
+  },
+  "fx_chain": [
+   {
+    "effect": "Ducker",
+    "params": {
+     "depth": 0.4,
+     "attack": 0.02,
+     "hold": 0.03,
+     "release": 0.12
+    },
+    "why": "duck from the kick if both are long"
+   }
+  ],
+  "automation": [],
+  "composition": {
+   "register_midi": [
+    24,
+    40
+   ],
+   "rhythm": "trap: sparse, long notes landing with the kick",
+   "note_lengths": "1/4-1 bar",
+   "chord_voicing": "root",
+   "switching": "none",
+   "pitch_use": "glide between overlapping notes (legato slides); penv knock on each note"
+  },
+  "mix": {
+   "level_db": -6,
+   "pan": 0,
+   "width": 0,
+   "mono_below_hz": 400,
+   "sidechain": "light",
+   "reverb": 0,
+   "delay": 0
+  },
+  "sources": [
+   "https://www.ampedstudio.com/blog/secrets-of-808-bass/",
+   "https://violetrecording.com/how-to-design-an-808/"
+  ],
+  "notes": "penv 0.6 = +9.6 st start (±48 around 0.5); table saw at low cut + sub on note (sub oct 1) - check balance; guess."
+ },
+ {
+  "id": "zap_pluck_bass",
+  "name": "Zap Pluck Bass",
+  "role": "bass",
+  "genres": [
+   "dubstep",
+   "electro",
+   "future bass"
+  ],
+  "inspired_by": "pitch-envelope plucks/zaps (fast pitch drop at note start)",
+  "instrument": "growl",
+  "params": {
+   "table": 0.0,
+   "ftype": 0.0,
+   "cut": 0.55,
+   "res": 0.3,
+   "drv": 0.4,
+   "sub": 0.6,
+   "amp a": 0.0,
+   "amp d": 0.3,
+   "amp s": 0.0,
+   "amp r": 0.08,
+   "env a": 0.0,
+   "env d": 0.25,
+   "env s": 0.0,
+   "penv": 0.75,
+   "pdec": 0.1,
+   "ott": 0.4,
+   "mono lo": 0.48,
+   "m envc": 0.75,
+   "out": 0.85
+  },
+  "fx_chain": [],
+  "automation": [],
+  "composition": {
+   "register_midi": [
+    33,
+    52
+   ],
+   "rhythm": "1/16 stabs as fills between growl phrases",
+   "note_lengths": "1/16",
+   "chord_voicing": "single",
+   "switching": "fill-only",
+   "pitch_use": "penv zap on every note (intentional)"
+  },
+  "mix": {
+   "level_db": -9,
+   "pan": 0,
+   "mono_below_hz": 120,
+   "sidechain": "none",
+   "reverb": 0,
+   "delay": 0
+  },
+  "sources": [
+   "https://www.productionmusiclive.com/blogs/news/1-2-5-how-to-make-a-chord-stab-in-serum-sound-design-tutorial"
+  ],
+  "notes": "penv 0.75 = +24 st falling to the note; guess."
+ },
+ {
+  "id": "supersaw_anthem",
+  "name": "Supersaw Anthem Lead",
+  "role": "lead",
+  "genres": [
+   "progressive house",
+   "big room",
+   "melodic dubstep",
+   "trance"
+  ],
+  "inspired_by": "supersaw: many detuned saw voices, octave layers, centre-weighted blend, wide highs, mono lows",
+  "instrument": "prism",
+  "params": {
+   "a wave": 0.2857,
+   "a uni": 1.0,
+   "a det": 0.55,
+   "a sprd": 1.0,
+   "a lvl": 0.7,
+   "b wave": 0.2857,
+   "b uni": 0.6667,
+   "b det": 0.5,
+   "b sprd": 1.0,
+   "b semi": 0.75,
+   "b lvl": 0.4,
+   "sub": 0.1,
+   "ftype": 0.25,
+   "cut": 0.78,
+   "res": 0.12,
+   "drive": 0.05,
+   "fenv": 0.55,
+   "amp a": 0.03,
+   "amp d": 0.5,
+   "amp s": 0.85,
+   "amp r": 0.35,
+   "glide": 0.0,
+   "drift": 0.0,
+   "blend": 0.62,
+   "vsat": 0.12,
+   "vel cut": 0.6,
+   "width": 0.62,
+   "mono lo": 0.5,
+   "air": 0.5,
+   "warm": 0.2,
+   "clip": 0.25,
+   "dl mix": 0.18,
+   "dl time": 0.4286,
+   "dl fb": 0.35,
+   "rv mix": 0.3,
+   "rv size": 0.7
+  },
+  "fx_chain": [
+   {
+    "effect": "Ducker",
+    "params": {
+     "depth": 0.4,
+     "attack": 0.03,
+     "hold": 0.05,
+     "release": 0.25
+    },
+    "why": "pump on the kick"
+   },
+   {
+    "effect": "EQ",
+    "params": {
+     "low": 0.3,
+     "mid": 0.5,
+     "high": 0.55
+    },
+    "why": "cut lows (pads/lead out of the bass)"
+   }
+  ],
+  "automation": [
+   {
+    "param": "cut",
+    "section": "build",
+    "shape": "rising with the roll",
+    "range": [
+     0.5,
+     0.78
+    ]
+   },
+   {
+    "param": "width",
+    "section": "build->drop",
+    "shape": "narrow then open on the downbeat",
+    "range": [
+     0.3,
+     0.7
+    ]
+   }
+  ],
+  "composition": {
+   "register_midi": [
+    60,
+    84
+   ],
+   "rhythm": "anthem: 1/8 and 1/4 hooks; melodic dubstep: long notes over the half-time drop",
+   "note_lengths": "1/8-1/2",
+   "chord_voicing": "melody in octaves (second track supersaw_octave_layer); or 3-note chords in the top octave",
+   "switching": "none",
+   "pitch_use": "none"
+  },
+  "mix": {
+   "level_db": -9,
+   "pan": 0,
+   "width": 0.62,
+   "mono_below_hz": 126,
+   "sidechain": "0.4",
+   "reverb": 0.3,
+   "delay": 0.18
+  },
+  "sources": [
+   "https://www.attackmagazine.com/technique/synth-secrets/sylenth-supersaw",
+   "https://producelikeapro.com/blog/supersaw-synth-explained/",
+   "https://www.soundbridge.io/make-bigger-synths-using-unison",
+   "https://blog.faderpro.com/techniques/3-tips-for-better-edm-drops/"
+  ],
+  "notes": "From Prism_Radio_Supersaw_Anthem. b semi 0.75 assumed = +7 semitones (guess on the semi scale). Prism max is 7 unison voices vs 8-16 in the sources."
+ },
+ {
+  "id": "supersaw_octave_layer",
+  "name": "Supersaw Octave-Down Layer",
+  "role": "lead",
+  "genres": [
+   "trance",
+   "big room",
+   "melodic dubstep"
+  ],
+  "inspired_by": "Attack's Sylenth supersaw: layers at 0 / +1 / -1 octave with ±0.09 fine and slight L/R pan",
+  "instrument": "prism",
+  "params": {
+   "a wave": 0.2857,
+   "a uni": 1.0,
+   "a det": 0.45,
+   "a sprd": 1.0,
+   "a oct": 0.25,
+   "a fine": 0.47,
+   "a lvl": 0.6,
+   "b wave": 0.5714,
+   "b uni": 0.5,
+   "b det": 0.4,
+   "b lvl": 0.3,
+   "ftype": 0.25,
+   "cut": 0.7,
+   "res": 0.1,
+   "fenv": 0.5,
+   "amp a": 0.03,
+   "amp d": 0.5,
+   "amp s": 0.85,
+   "amp r": 0.35,
+   "drift": 0.0,
+   "glide": 0.0,
+   "width": 0.7,
+   "mono lo": 0.55,
+   "rv mix": 0.25,
+   "rv size": 0.7
+  },
+  "fx_chain": [],
+  "automation": [],
+  "composition": {
+   "register_midi": [
+    48,
+    72
+   ],
+   "rhythm": "doubles supersaw_anthem",
+   "note_lengths": "same",
+   "chord_voicing": "same notes",
+   "switching": "none",
+   "pitch_use": "none"
+  },
+  "mix": {
+   "level_db": -14,
+   "pan": 0,
+   "width": 0.7,
+   "mono_below_hz": 150,
+   "sidechain": "0.4",
+   "reverb": 0.25,
+   "delay": 0
+  },
+  "sources": [
+   "https://www.attackmagazine.com/technique/synth-secrets/sylenth-supersaw"
+  ],
+  "notes": "a oct 0.25 assumed = -1 octave; b wave 0.5714 = pulse (Attack adds a pulse layer). Guess on oct scaling."
+ },
+ {
+  "id": "sync_screech_lead",
+  "name": "Sync Screech Lead",
+  "role": "lead",
+  "genres": [
+   "dubstep",
+   "riddim",
+   "hybrid trap"
+  ],
+  "inspired_by": "'screamer'/screech leads: bright, resonant, hard-sync or scream-filter leads with pitch movement only where intended",
+  "instrument": "growl",
+  "params": {
+   "table": 1.0,
+   "pos": 0.5,
+   "ftype": 0.25,
+   "cut": 0.75,
+   "res": 0.6,
+   "drv": 0.55,
+   "shaper": 0.5,
+   "sub": 0.0,
+   "amp a": 0.01,
+   "amp d": 0.5,
+   "amp s": 0.8,
+   "amp r": 0.15,
+   "glid": 0.1,
+   "sync": 0.6,
+   "s mod": 0.7,
+   "fold": 0.3,
+   "ott": 0.6,
+   "air": 0.4,
+   "s width": 0.6,
+   "mono lo": 0.6,
+   "l3 len": 0.2,
+   "l3 int": 0.5,
+   "l3 loop": 1.0,
+   "l3 trig": 1.0,
+   "l3 p0": 0.0,
+   "l3 p1": 0.0667,
+   "l3 p2": 0.1333,
+   "l3 p3": 0.2,
+   "l3 p4": 0.2667,
+   "l3 p5": 0.3333,
+   "l3 p6": 0.4,
+   "l3 p7": 0.4667,
+   "l3 p8": 0.5333,
+   "l3 p9": 0.6,
+   "l3 p10": 0.6667,
+   "l3 p11": 0.7333,
+   "l3 p12": 0.8,
+   "l3 p13": 0.8667,
+   "l3 p14": 0.9333,
+   "l3 p15": 1.0,
+   "m l3c": 0.625,
+   "verb": 0.1,
+   "out": 0.8
+  },
+  "fx_chain": [
+   {
+    "effect": "Delay",
+    "params": {
+     "time": 0.15,
+     "feedback": 0.25,
+     "mix": 0.12
+    },
+    "why": "short slap for size"
+   }
+  ],
+  "automation": [
+   {
+    "param": "s mod",
+    "section": "drop",
+    "shape": "per-note rise (lane 3 trig)",
+    "range": [
+     0.5,
+     0.8
+    ]
+   }
+  ],
+  "composition": {
+   "register_midi": [
+    60,
+    84
+   ],
+   "rhythm": "short call phrases answering the bass (call and response)",
+   "note_lengths": "1/16-1/4",
+   "chord_voicing": "single",
+   "switching": "used as the 'response' sound",
+   "pitch_use": "dives/rises only on purpose (bend lane), glide between legato notes"
+  },
+  "mix": {
+   "level_db": -10,
+   "pan": 0,
+   "width": 0.6,
+   "mono_below_hz": 200,
+   "sidechain": "none",
+   "reverb": 0.1,
+   "delay": 0.12
+  },
+  "sources": [
+   "https://www.loopmasters.com/articles/2107-Massive-Dubstep-Screech-Synth-Leads-FX-Part-3-4",
+   "https://soundbridge.io/en/modern-dubstep-leads",
+   "https://www.adsrsounds.com/serum-tutorials/hardstyle-screech-sound-design-with-serum/"
+  ],
+  "notes": "[inference] mapping a scream filter to Growl bp+res+fold. A 20 Hz vibrato (hardstyle) would need the pitch guard to allow it."
+ },
+ {
+  "id": "prism_scream_lead",
+  "name": "Prism Sync Scream",
+  "role": "lead",
+  "genres": [
+   "dubstep",
+   "electro house",
+   "hardstyle"
+  ],
+  "inspired_by": "oscillator hard sync swept by an envelope/LFO for a screaming lead",
+  "instrument": "prism",
+  "params": {
+   "a wave": 0.2857,
+   "a uni": 0.3333,
+   "a det": 0.2,
+   "b wave": 0.2857,
+   "b lvl": 0.0,
+   "mode": 0.6,
+   "amt": 0.5,
+   "ftype": 0.5,
+   "cut": 0.72,
+   "res": 0.45,
+   "drive": 0.4,
+   "fenv": 0.5,
+   "amp a": 0.01,
+   "amp d": 0.5,
+   "amp s": 0.85,
+   "amp r": 0.2,
+   "l1 shp": 0.0,
+   "l1 rate": 0.5,
+   "glide": 0.05,
+   "drift": 0.0,
+   "x l1amt": 0.75,
+   "vsat": 0.4,
+   "width": 0.5,
+   "mono lo": 0.6,
+   "rv mix": 0.15,
+   "dl mix": 0.1
+  },
+  "fx_chain": [
+   {
+    "effect": "OTT",
+    "params": {
+     "depth": 0.4
+    },
+    "why": "presence"
+   },
+   {
+    "effect": "Drive",
+    "params": {
+     "amount": 0.3,
+     "mix": 0.6
+    },
+    "why": "edge"
+   }
+  ],
+  "automation": [
+   {
+    "param": "amt",
+    "section": "drop",
+    "shape": "rise on held notes",
+    "range": [
+     0.4,
+     0.8
+    ]
+   }
+  ],
+  "composition": {
+   "register_midi": [
+    62,
+    86
+   ],
+   "rhythm": "short motifs",
+   "note_lengths": "1/8-1/2",
+   "chord_voicing": "single",
+   "switching": "alternates with sync_screech_lead",
+   "pitch_use": "none"
+  },
+  "mix": {
+   "level_db": -10,
+   "pan": 0,
+   "mono_below_hz": 200,
+   "sidechain": "none",
+   "reverb": 0.15,
+   "delay": 0.1
+  },
+  "sources": [
+   "https://soundbridge.io/en/modern-dubstep-leads",
+   "https://www.loopmasters.com/articles/2107-Massive-Dubstep-Screech-Synth-Leads-FX-Part-3-4"
+  ],
+  "notes": "mode 0.6 = sync (add, ring, pm, sync, xor, min); x l1amt = LFO1 -> A/B interaction amount (dest 'amt'); guess."
+ },
+ {
+  "id": "future_bass_chord_stab",
+  "name": "Future Bass Chord Stab",
+  "role": "chord",
+  "genres": [
+   "future bass",
+   "melodic dubstep",
+   "kawaii future bass"
+  ],
+  "inspired_by": "future bass chords (Flume / Marshmello / Slushii / Illenium styles): detuned saw+square, soft opening filter, 7th chords, pump, swell into place",
+  "instrument": "prism",
+  "params": {
+   "a wave": 0.2857,
+   "a uni": 0.8333,
+   "a det": 0.65,
+   "a sprd": 1.0,
+   "a lvl": 0.75,
+   "b wave": 0.4286,
+   "b uni": 0.5,
+   "b det": 0.55,
+   "b sprd": 0.9,
+   "b lvl": 0.45,
+   "ftype": 0.0,
+   "cut": 0.62,
+   "res": 0.15,
+   "drive": 0.08,
+   "fenv": 0.66,
+   "flt a": 0.3,
+   "flt d": 0.45,
+   "flt s": 0.35,
+   "amp a": 0.04,
+   "amp d": 0.5,
+   "amp s": 0.85,
+   "amp r": 0.4,
+   "glide": 0.0,
+   "drift": 0.0,
+   "vsat": 0.1,
+   "vel cut": 0.6,
+   "width": 0.75,
+   "mono lo": 0.55,
+   "air": 0.4,
+   "warm": 0.3,
+   "clip": 0.2,
+   "dl mix": 0.22,
+   "dl time": 0.4286,
+   "dl fb": 0.4,
+   "rv mix": 0.35,
+   "rv size": 0.75
+  },
+  "fx_chain": [
+   {
+    "effect": "Ducker",
+    "params": {
+     "depth": 0.75,
+     "attack": 0.02,
+     "hold": 0.04,
+     "release": 0.35,
+     "curve": 0.5
+    },
+    "why": "the big future-bass pump (or volume-shaper)"
+   },
+   {
+    "effect": "OTT",
+    "params": {
+     "depth": 0.3
+    },
+    "why": "sparkle"
+   }
+  ],
+  "automation": [
+   {
+    "param": "cut",
+    "section": "drop",
+    "shape": "per-chord swell (fenv) + 1/16 LFO wobble on cutoff in the 'wavy' variant",
+    "range": [
+     0.55,
+     0.75
+    ]
+   }
+  ],
+  "composition": {
+   "register_midi": [
+    52,
+    79
+   ],
+   "rhythm": "syncopated 1/8 stabs (e.g. 1, 1&, 2&, 3, 4) or held swells",
+   "note_lengths": "1/8 stabs or 1/2 swells",
+   "chord_voicing": "maj7 / m7 / add9, 4-5 notes spread over ~1.5 octaves, root in the bass track",
+   "switching": "none",
+   "pitch_use": "a scoop from -1 to -2 st into each chord over 1/16-1/8 (needs per-note bend: MISSING; today use the bend lane on chord entries only)"
+  },
+  "mix": {
+   "level_db": -10,
+   "pan": 0,
+   "width": 0.75,
+   "mono_below_hz": 140,
+   "sidechain": "deep",
+   "reverb": 0.35,
+   "delay": 0.22
+  },
+  "sources": [
+   "https://www.loopmasters.com/articles/4372-How-To-Make-A-Future-Bass-Drop-A-Future-Bass-Production-Tutorial",
+   "https://feelyoursound.com/articles/future-bass-tutorial/",
+   "https://www.productionmusiclive.com/blogs/news/how-to-make-a-future-bass-synth-in-serum-beginners",
+   "https://sleepfreaks-dtm.com/en/softsynth/xfer-lfo-tool"
+  ],
+  "notes": "From Prism_Radio_Future_Bass_Chord; PML uses 5 unison voices and env attack ~685 ms on cutoff (30%)."
+ },
+ {
+  "id": "wavy_chord_gate",
+  "name": "Wavy Gated Chords",
+  "role": "chord",
+  "genres": [
+   "future bass"
+  ],
+  "inspired_by": "LFO-Tool-style volume gating of held chords",
+  "instrument": "prism",
+  "params": {
+   "a wave": 0.2857,
+   "a uni": 0.6667,
+   "a det": 0.4,
+   "a sprd": 1.0,
+   "b wave": 0.4286,
+   "b lvl": 0.4,
+   "ftype": 0.0,
+   "cut": 0.65,
+   "res": 0.1,
+   "fenv": 0.5,
+   "amp a": 0.01,
+   "amp s": 1.0,
+   "amp r": 0.3,
+   "l1 shp": 0.5,
+   "l1 sync": 0.94,
+   "drift": 0.0,
+   "glide": 0.0,
+   "x l1amp": 0.75,
+   "x l1cut": 0.6,
+   "width": 0.7,
+   "mono lo": 0.55,
+   "rv mix": 0.3,
+   "rv size": 0.7
+  },
+  "fx_chain": [
+   {
+    "effect": "Ducker",
+    "params": {
+     "depth": 0.5,
+     "attack": 0.02,
+     "hold": 0.04,
+     "release": 0.3
+    },
+    "why": "kick pump on top of the gate"
+   }
+  ],
+  "automation": [
+   {
+    "param": "l1 sync",
+    "section": "drop",
+    "shape": "1/16 (0.94) in A, 1/8T (0.82) for the fill bar",
+    "range": [
+     0.82,
+     0.94
+    ]
+   }
+  ],
+  "composition": {
+   "register_midi": [
+    55,
+    79
+   ],
+   "rhythm": "chords held a full bar; the 1/16 ramp LFO chops them",
+   "note_lengths": "1 bar",
+   "chord_voicing": "m7/maj7 spread",
+   "switching": "none",
+   "pitch_use": "none"
+  },
+  "mix": {
+   "level_db": -11,
+   "pan": 0,
+   "width": 0.7,
+   "mono_below_hz": 140,
+   "sidechain": "medium",
+   "reverb": 0.3,
+   "delay": 0
+  },
+  "sources": [
+   "https://sleepfreaks-dtm.com/en/softsynth/xfer-lfo-tool",
+   "https://www.productionmusiclive.com/blogs/news/how-to-make-a-future-bass-synth-in-serum-beginners"
+  ],
+  "notes": "l1 shp 0.5 = saw (falling ramp) -> gated chop; x l1amp depth guessed."
+ },
+ {
+  "id": "bright_pluck",
+  "name": "Bright Pluck",
+  "role": "lead",
+  "genres": [
+   "progressive house",
+   "future bass",
+   "melodic dubstep"
+  ],
+  "inspired_by": "plucks: unison saw, fast filter envelope (fast attack, short decay) on cutoff",
+  "instrument": "prism",
+  "params": {
+   "a wave": 0.2857,
+   "a uni": 0.5,
+   "a det": 0.3,
+   "a sprd": 0.8,
+   "b wave": 0.4286,
+   "b lvl": 0.3,
+   "ftype": 0.25,
+   "cut": 0.35,
+   "res": 0.25,
+   "fenv": 0.85,
+   "flt a": 0.0,
+   "flt d": 0.3,
+   "flt s": 0.0,
+   "amp a": 0.0,
+   "amp d": 0.35,
+   "amp s": 0.0,
+   "amp r": 0.2,
+   "drift": 0.0,
+   "glide": 0.0,
+   "width": 0.6,
+   "mono lo": 0.6,
+   "air": 0.3,
+   "dl mix": 0.25,
+   "dl time": 0.4286,
+   "dl fb": 0.4,
+   "rv mix": 0.25,
+   "rv size": 0.6
+  },
+  "fx_chain": [
+   {
+    "effect": "Ducker",
+    "params": {
+     "depth": 0.3,
+     "attack": 0.02,
+     "hold": 0.03,
+     "release": 0.2
+    },
+    "why": "light pump"
+   }
+  ],
+  "automation": [
+   {
+    "param": "flt d",
+    "section": "build",
+    "shape": "longer decay as the build rises",
+    "range": [
+     0.25,
+     0.45
+    ]
+   }
+  ],
+  "composition": {
+   "register_midi": [
+    60,
+    84
+   ],
+   "rhythm": "1/8 and 1/16 hooks",
+   "note_lengths": "1/16-1/8",
+   "chord_voicing": "single or dyads",
+   "switching": "none",
+   "pitch_use": "none"
+  },
+  "mix": {
+   "level_db": -11,
+   "pan": 0,
+   "width": 0.6,
+   "mono_below_hz": 200,
+   "sidechain": "light",
+   "reverb": 0.25,
+   "delay": 0.25
+  },
+  "sources": [
+   "https://www.productionmusiclive.com/blogs/news/1-2-5-how-to-make-a-chord-stab-in-serum-sound-design-tutorial"
+  ],
+  "notes": "guess values; Radio Pluck_Arp / Progressive_Pluck presets are close."
+ },
+ {
+  "id": "talking_vocal_lead",
+  "name": "Talking Vocal Lead",
+  "role": "lead",
+  "genres": [
+   "dubstep",
+   "colour bass",
+   "electro"
+  ],
+  "inspired_by": "vocal-like leads: formant/vowel motion instead of pitch motion (Virtual Riot formant-shift and vocal-slice ideas)",
+  "instrument": "growl",
+  "params": {
+   "table": 0.6667,
+   "pos": 0.5,
+   "ftype": 1.0,
+   "vow": 0.5,
+   "cut": 0.7,
+   "res": 0.5,
+   "drv": 0.3,
+   "sub": 0.0,
+   "amp a": 0.02,
+   "amp d": 0.5,
+   "amp s": 0.8,
+   "amp r": 0.2,
+   "glid": 0.1,
+   "verb": 0.15,
+   "dely": 0.1,
+   "talk": 0.8,
+   "t rate": 0.5,
+   "t glid": 0.7,
+   "t len": 0.25,
+   "t res": 0.6,
+   "t sh": 0.55,
+   "t s0": 0.0,
+   "t s1": 0.5,
+   "t s2": 1.0,
+   "t s3": 0.75,
+   "t s4": 0.0,
+   "t s5": 0.5,
+   "t s6": 1.0,
+   "t s7": 0.75,
+   "t s8": 0.0,
+   "t s9": 0.5,
+   "t s10": 1.0,
+   "t s11": 0.75,
+   "t s12": 0.0,
+   "t s13": 0.5,
+   "t s14": 1.0,
+   "t s15": 0.75,
+   "formant": 0.6,
+   "air": 0.3,
+   "s width": 0.5,
+   "mono lo": 0.6,
+   "out": 0.8
+  },
+  "fx_chain": [
+   {
+    "effect": "Vocal Halo",
+    "params": {
+     "width": 0.55,
+     "halo": 0.4,
+     "presence": 0.4,
+     "air": 0.3,
+     "mix": 0.6
+    },
+    "why": "width and presence like a vocal"
+   }
+  ],
+  "automation": [
+   {
+    "param": "formant",
+    "section": "drop",
+    "shape": "per phrase up/down",
+    "range": [
+     0.45,
+     0.7
+    ]
+   }
+  ],
+  "composition": {
+   "register_midi": [
+    57,
+    81
+   ],
+   "rhythm": "syllable-like 1/8s and held vowels",
+   "note_lengths": "1/8-1/2",
+   "chord_voicing": "single",
+   "switching": "none",
+   "pitch_use": "glide between legato notes"
+  },
+  "mix": {
+   "level_db": -10,
+   "pan": 0,
+   "width": 0.5,
+   "mono_below_hz": 200,
+   "sidechain": "none",
+   "reverb": 0.15,
+   "delay": 0.1
+  },
+  "sources": [
+   "https://www.antarestech.com/blog/virtual-riot-interview",
+   "https://forum.image-line.com/viewtopic.php?p=586340"
+  ],
+  "notes": "'t len' 0.25 assumed = 4 steps; guess."
+ },
+ {
+  "id": "melodic_dubstep_lead",
+  "name": "Melodic Dubstep Lead",
+  "role": "lead",
+  "genres": [
+   "melodic dubstep",
+   "future bass"
+  ],
+  "inspired_by": "Seven Lions / Illenium style: trance-melody lead over a half-time dubstep drop, wide and wet",
+  "instrument": "prism",
+  "params": {
+   "a wave": 0.2857,
+   "a uni": 0.8333,
+   "a det": 0.45,
+   "a sprd": 1.0,
+   "b wave": 0.4286,
+   "b uni": 0.3333,
+   "b lvl": 0.35,
+   "ftype": 0.25,
+   "cut": 0.72,
+   "res": 0.15,
+   "fenv": 0.55,
+   "amp a": 0.02,
+   "amp d": 0.6,
+   "amp s": 0.85,
+   "amp r": 0.45,
+   "glide": 0.0,
+   "drift": 0.0,
+   "blend": 0.6,
+   "width": 0.7,
+   "mono lo": 0.55,
+   "air": 0.45,
+   "warm": 0.25,
+   "dl mix": 0.25,
+   "dl time": 0.4286,
+   "dl fb": 0.45,
+   "rv mix": 0.4,
+   "rv size": 0.8
+  },
+  "fx_chain": [
+   {
+    "effect": "Ducker",
+    "params": {
+     "depth": 0.35,
+     "attack": 0.03,
+     "hold": 0.04,
+     "release": 0.25
+    },
+    "why": "pump with the kick"
+   }
+  ],
+  "automation": [
+   {
+    "param": "rv mix",
+    "section": "break->drop",
+    "shape": "wet in the break, drier in the drop",
+    "range": [
+     0.25,
+     0.5
+    ]
+   }
+  ],
+  "composition": {
+   "register_midi": [
+    64,
+    88
+   ],
+   "rhythm": "long emotional phrases; doubles the vocal hook in the drop",
+   "note_lengths": "1/4-1 bar",
+   "chord_voicing": "melody + octave",
+   "switching": "none",
+   "pitch_use": "none"
+  },
+  "mix": {
+   "level_db": -10,
+   "pan": 0,
+   "width": 0.7,
+   "mono_below_hz": 150,
+   "sidechain": "light",
+   "reverb": 0.4,
+   "delay": 0.25
+  },
+  "sources": [
+   "https://liveforlivemusic.com/features/live-from-ultra-seven-lions-talks-heavy-metal-owsla-and-future/"
+  ],
+  "notes": "[inference] — no patch-level source for these artists."
+ },
+ {
+  "id": "wide_supersaw_pad",
+  "name": "Wide Supersaw Pad",
+  "role": "pad",
+  "genres": [
+   "future bass",
+   "melodic dubstep",
+   "trance",
+   "progressive"
+  ],
+  "inspired_by": "detuned saws, slow attack, low-pass warmth, wide reverb; kept out of the low end",
+  "instrument": "prism",
+  "params": {
+   "a wave": 0.2857,
+   "a uni": 1.0,
+   "a det": 0.5,
+   "a sprd": 1.0,
+   "a lvl": 0.6,
+   "b wave": 0.1429,
+   "b uni": 0.6667,
+   "b det": 0.4,
+   "b sprd": 1.0,
+   "b lvl": 0.5,
+   "sub": 0.0,
+   "ftype": 0.25,
+   "cut": 0.5,
+   "res": 0.1,
+   "drive": 0.05,
+   "fenv": 0.62,
+   "flt a": 0.3,
+   "flt d": 0.6,
+   "flt s": 0.5,
+   "amp a": 0.35,
+   "amp d": 0.6,
+   "amp s": 0.9,
+   "amp r": 0.55,
+   "drift": 0.0,
+   "glide": 0.0,
+   "fmodel": 1.0,
+   "blend": 0.35,
+   "width": 0.85,
+   "mono lo": 0.6,
+   "air": 0.5,
+   "warm": 0.3,
+   "clip": 0.15,
+   "dl mix": 0.12,
+   "rv mix": 0.5,
+   "rv size": 0.85,
+   "ch mix": 0.2
+  },
+  "fx_chain": [
+   {
+    "effect": "Vox Filter",
+    "params": {
+     "hp": 0.45,
+     "slope": 0.6,
+     "lp": 1.0,
+     "res": 0.0,
+     "mix": 1.0
+    },
+    "why": "high-pass the pad out of the bass region (~150-250 Hz)"
+   },
+   {
+    "effect": "Ducker",
+    "params": {
+     "depth": 0.5,
+     "attack": 0.02,
+     "hold": 0.04,
+     "release": 0.3
+    },
+    "why": "pump with the kick in drops"
+   }
+  ],
+  "automation": [
+   {
+    "param": "cut",
+    "section": "intro/break",
+    "shape": "slow open over 8-16 bars",
+    "range": [
+     0.4,
+     0.6
+    ]
+   },
+   {
+    "param": "fx.Ducker.depth",
+    "section": "drop vs break",
+    "shape": "0 in breaks, 0.5 in drops",
+    "range": [
+     0.0,
+     0.5
+    ]
+   }
+  ],
+  "composition": {
+   "register_midi": [
+    52,
+    84
+   ],
+   "rhythm": "whole-bar chords",
+   "note_lengths": "1-2 bars, legato",
+   "chord_voicing": "open voicings (1-5-9-3), no notes below ~E3 in drops",
+   "switching": "none",
+   "pitch_use": "none"
+  },
+  "mix": {
+   "level_db": -14,
+   "pan": 0,
+   "width": 0.85,
+   "mono_below_hz": 160,
+   "sidechain": "0.5 in drops",
+   "reverb": 0.5,
+   "delay": 0.12
+  },
+  "sources": [
+   "https://violetrecording.com/how-to-make-a-pad-sound/",
+   "https://musicradar.com/tuition/tech/6-ways-to-personalise-your-pad-sound-618062",
+   "https://www.ableton.com/en/blog/pad-it-out-10-ways-make-distinctive-pad-sounds/"
+  ],
+  "notes": "From Prism_Radio_Wide_Pad. Vox Filter hp value -> Hz unknown here; [inference] 150-250 Hz."
+ },
+ {
+  "id": "evolving_pad",
+  "name": "Evolving Pad",
+  "role": "pad",
+  "genres": [
+   "ambient",
+   "melodic dubstep",
+   "chill"
+  ],
+  "inspired_by": "layers + heavy modulation, unsynced free-running LFOs, slow modulation of modulation",
+  "instrument": "prism",
+  "params": {
+   "a wave": 0.7143,
+   "a warp": 0.3,
+   "a uni": 0.5,
+   "a det": 0.35,
+   "b wave": 1.0,
+   "b warp": 0.2,
+   "b uni": 0.3333,
+   "b lvl": 0.5,
+   "noise": 0.05,
+   "noise c": 0.6,
+   "ftype": 0.0,
+   "cut": 0.55,
+   "res": 0.2,
+   "fenv": 0.5,
+   "amp a": 0.5,
+   "amp d": 0.7,
+   "amp s": 0.9,
+   "amp r": 0.7,
+   "l1 rate": 0.2,
+   "l1 shp": 0.0,
+   "l2 rate": 0.1,
+   "l2 shp": 0.25,
+   "drift": 0.3,
+   "glide": 0.0,
+   "x l1cut": 0.65,
+   "x l2awp": 0.7,
+   "x l2bwp": 0.65,
+   "width": 0.8,
+   "mono lo": 0.6,
+   "air": 0.4,
+   "ch mix": 0.3,
+   "rv mix": 0.55,
+   "rv size": 0.9,
+   "ph mix": 0.15
+  },
+  "fx_chain": [
+   {
+    "effect": "Vox Filter",
+    "params": {
+     "hp": 0.45,
+     "mix": 1.0
+    },
+    "why": "keep it out of the low end"
+   }
+  ],
+  "automation": [
+   {
+    "param": "rv mix",
+    "section": "any",
+    "shape": "9-second swell in and out (reverb breathing; no matrix dest for it, so a lane)",
+    "range": [
+     0.4,
+     0.65
+    ]
+   }
+  ],
+  "composition": {
+   "register_midi": [
+    48,
+    84
+   ],
+   "rhythm": "very long notes",
+   "note_lengths": "2-8 bars",
+   "chord_voicing": "sus2 / add9 clusters",
+   "switching": "none",
+   "pitch_use": "none"
+  },
+  "mix": {
+   "level_db": -16,
+   "pan": 0,
+   "width": 0.8,
+   "mono_below_hz": 160,
+   "sidechain": "none or gentle",
+   "reverb": 0.55,
+   "delay": 0
+  },
+  "sources": [
+   "https://www.syntorial.com/tutorials/synth-quickie-evolving-pad/",
+   "https://musicradar.com/tuition/tech/6-ways-to-personalise-your-pad-sound-618062"
+  ],
+  "notes": "a wave 0.7143 = organ, b wave 1.0 = spectral; awp/bwp = wave position dests; l1 sync left 0 (free-running, unsynced as advised). Guess values."
+ },
+ {
+  "id": "granular_freeze_pad",
+  "name": "Granular Freeze Pad",
+  "role": "pad",
+  "genres": [
+   "ambient",
+   "colour bass intro",
+   "melodic dubstep"
+  ],
+  "inspired_by": "Virtual Riot granular pad: grains randomly jump an octave, kept in key",
+  "instrument": "prism",
+  "params": {
+   "a wave": 0.2857,
+   "a uni": 0.6667,
+   "a det": 0.3,
+   "ftype": 0.0,
+   "cut": 0.6,
+   "amp a": 0.4,
+   "amp s": 0.9,
+   "amp r": 0.6,
+   "drift": 0.0,
+   "glide": 0.0,
+   "width": 0.7,
+   "rv mix": 0.3,
+   "rv size": 0.8
+  },
+  "fx_chain": [
+   {
+    "effect": "Rainbow Hypergrowl",
+    "params": {
+     "drive": 0.1,
+     "fold": 0.0,
+     "gmix": 0.7,
+     "gtime": 0.5,
+     "gsize": 0.6,
+     "gdens": 0.6,
+     "gspray": 0.4,
+     "gpitch": 0.5,
+     "grand": 0.35,
+     "grev": 0.2,
+     "gfb": 0.3,
+     "gwidth": 0.8,
+     "freeze": 0.0,
+     "mix": 0.6
+    },
+    "why": "grain cloud with octave-ish pitch spray and freeze"
+   },
+   {
+    "effect": "Vox Filter",
+    "params": {
+     "hp": 0.45,
+     "mix": 1.0
+    },
+    "why": "keep it out of the low end"
+   }
+  ],
+  "automation": [
+   {
+    "param": "fx.Rainbow Hypergrowl.freeze",
+    "section": "break end",
+    "shape": "on for the last bar before the build",
+    "range": [
+     0.0,
+     1.0
+    ]
+   }
+  ],
+  "composition": {
+   "register_midi": [
+    55,
+    84
+   ],
+   "rhythm": "long notes",
+   "note_lengths": "1-4 bars",
+   "chord_voicing": "triads + 9",
+   "switching": "none",
+   "pitch_use": "grain pitch randomisation only (in-key quantisation is MISSING)"
+  },
+  "mix": {
+   "level_db": -16,
+   "pan": 0,
+   "width": 0.8,
+   "mono_below_hz": 160,
+   "sidechain": "none",
+   "reverb": 0.3,
+   "delay": 0
+  },
+  "sources": [
+   "https://www.arturia.com/stories/virtual-riot"
+  ],
+  "notes": "Hypergrowl grain param meanings beyond names are guessed; grand = random grain pitch amount (guess)."
+ },
+ {
+  "id": "pluck_arp_16th",
+  "name": "16th Pluck Arp",
+  "role": "arp",
+  "genres": [
+   "progressive house",
+   "trance",
+   "future bass"
+  ],
+  "inspired_by": "classic 1/16 arps on a short pluck with dotted delay",
+  "instrument": "prism",
+  "params": {
+   "a wave": 0.4286,
+   "a uni": 0.3333,
+   "a det": 0.2,
+   "ftype": 0.25,
+   "cut": 0.4,
+   "res": 0.3,
+   "fenv": 0.8,
+   "flt a": 0.0,
+   "flt d": 0.2,
+   "flt s": 0.0,
+   "amp a": 0.0,
+   "amp d": 0.25,
+   "amp s": 0.0,
+   "amp r": 0.15,
+   "drift": 0.0,
+   "glide": 0.0,
+   "width": 0.6,
+   "mono lo": 0.6,
+   "dl mix": 0.25,
+   "dl time": 0.4286,
+   "dl fb": 0.4,
+   "rv mix": 0.2
+  },
+  "fx_chain": [
+   {
+    "effect": "Ducker",
+    "params": {
+     "depth": 0.35,
+     "attack": 0.02,
+     "hold": 0.03,
+     "release": 0.2
+    },
+    "why": "pump"
+   }
+  ],
+  "automation": [
+   {
+    "param": "cut",
+    "section": "build",
+    "shape": "rise with the roll",
+    "range": [
+     0.3,
+     0.6
+    ]
+   }
+  ],
+  "composition": {
+   "register_midi": [
+    60,
+    88
+   ],
+   "rhythm": "1/16 up/down over chord tones, 1-2 octaves",
+   "note_lengths": "1/16",
+   "chord_voicing": "chord tones of the current chord",
+   "switching": "none",
+   "pitch_use": "none"
+  },
+  "mix": {
+   "level_db": -14,
+   "pan": 0,
+   "width": 0.6,
+   "mono_below_hz": 200,
+   "sidechain": "light",
+   "reverb": 0.2,
+   "delay": 0.25
+  },
+  "sources": [
+   "https://www.productionmusiclive.com/blogs/news/1-2-5-how-to-make-a-chord-stab-in-serum-sound-design-tutorial"
+  ],
+  "notes": "[inference]; square wave a wave 0.4286."
+ },
+ {
+  "id": "chip_arp_porter",
+  "name": "Game-Sound Arp",
+  "role": "arp",
+  "genres": [
+   "future bass",
+   "nu disco",
+   "chiptune-pop"
+  ],
+  "inspired_by": "Porter Robinson Worlds-era GM / game-console palette; square/pulse arps",
+  "instrument": "prism",
+  "params": {
+   "a wave": 0.5714,
+   "a uni": 0.0,
+   "b lvl": 0.0,
+   "ftype": 0.0,
+   "cut": 0.8,
+   "res": 0.0,
+   "fenv": 0.5,
+   "amp a": 0.0,
+   "amp d": 0.3,
+   "amp s": 0.3,
+   "amp r": 0.15,
+   "drift": 0.0,
+   "glide": 0.0,
+   "width": 0.4,
+   "rv mix": 0.25,
+   "dl mix": 0.2,
+   "dl time": 0.4286
+  },
+  "fx_chain": [],
+  "automation": [],
+  "composition": {
+   "register_midi": [
+    64,
+    96
+   ],
+   "rhythm": "1/16 or 1/8T arps",
+   "note_lengths": "1/16",
+   "chord_voicing": "broken triads",
+   "switching": "none",
+   "pitch_use": "slides would be idiomatic (FL slide notes) - MISSING per-note slides"
+  },
+  "mix": {
+   "level_db": -15,
+   "pan": 0.15,
+   "width": 0.4,
+   "mono_below_hz": 200,
+   "sidechain": "none",
+   "reverb": 0.25,
+   "delay": 0.2
+  },
+  "sources": [
+   "https://equipboard.com/porter-robinson",
+   "https://en.wikipedia.org/wiki/Worlds_(Porter_Robinson_album)"
+  ],
+  "notes": "The DAW also has Ling Chip ('chip') and GM patches; Prism pulse used here because its param names are verified. [inference]"
+ },
+ {
+  "id": "noise_sweep_riser",
+  "name": "Noise Sweep Riser",
+  "role": "fx",
+  "genres": [
+   "all EDM"
+  ],
+  "inspired_by": "white noise into a band-pass with cutoff+resonance automated over the build; narrowed to mono, opened on the drop",
+  "instrument": "prism",
+  "params": {
+   "a lvl": 0.0,
+   "b lvl": 0.0,
+   "sub": 0.0,
+   "noise": 0.9,
+   "noise c": 0.5,
+   "ftype": 0.5,
+   "cut": 0.35,
+   "res": 0.5,
+   "fenv": 0.5,
+   "amp a": 0.3,
+   "amp s": 1.0,
+   "amp r": 0.5,
+   "drift": 0.0,
+   "glide": 0.0,
+   "width": 0.3,
+   "rv mix": 0.35,
+   "rv size": 0.8
+  },
+  "fx_chain": [
+   {
+    "effect": "Imager",
+    "params": {
+     "width": 0.3,
+     "mono below": 0.52
+    },
+    "why": "narrow during the build, wide on the drop"
+   },
+   {
+    "effect": "Reverb",
+    "params": {
+     "mix": 0.35,
+     "size": 0.8,
+     "damp": 0.4
+    },
+    "why": "tail that carries over the gap"
+   }
+  ],
+  "automation": [
+   {
+    "param": "cut",
+    "section": "build (8-16 bars)",
+    "shape": "exponential rise, speeds up with the snare roll",
+    "range": [
+     0.35,
+     0.9
+    ]
+   },
+   {
+    "param": "res",
+    "section": "build",
+    "shape": "rise",
+    "range": [
+     0.4,
+     0.7
+    ]
+   },
+   {
+    "param": "fx.Imager.width",
+    "section": "build->drop",
+    "shape": "0.3 through the build, 0.8 on the downbeat",
+    "range": [
+     0.3,
+     0.8
+    ]
+   },
+   {
+    "param": "vol",
+    "section": "gap",
+    "shape": "silent for gap_after (1/8-2 beats) before the drop",
+    "range": [
+     0,
+     1
+    ]
+   }
+  ],
+  "composition": {
+   "register_midi": [
+    60,
+    60
+   ],
+   "rhythm": "one held note across the build",
+   "note_lengths": "whole build",
+   "chord_voicing": "n/a",
+   "switching": "n/a",
+   "pitch_use": "n/a"
+  },
+  "mix": {
+   "level_db": -14,
+   "pan": 0,
+   "width": "0.3 -> 0.8",
+   "mono_below_hz": 200,
+   "sidechain": "none",
+   "reverb": 0.35,
+   "delay": 0
+  },
+  "sources": [
+   "https://blog.faderpro.com/techniques/3-tips-for-better-edm-drops/",
+   "https://create.routenote.com/blog/how-to-create-impactful-edm-drops-5-top-tips/"
+  ],
+  "notes": "Imager param names are 'width', 'mono below', 'out'."
+ },
+ {
+  "id": "pitch_riser",
+  "name": "Pitch Riser",
+  "role": "fx",
+  "genres": [
+   "all EDM"
+  ],
+  "inspired_by": "FaderPro synth riser: triangle, 50 ms attack, ~1 s release, envelope raising pitch over the build, pitch LFO that speeds up",
+  "instrument": "prism",
+  "params": {
+   "a wave": 0.1429,
+   "a uni": 0.5,
+   "a det": 0.3,
+   "b lvl": 0.0,
+   "ftype": 0.0,
+   "cut": 0.6,
+   "fenv": 0.5,
+   "amp a": 0.13,
+   "amp s": 1.0,
+   "amp r": 0.45,
+   "l1 shp": 0.0,
+   "l1 rate": 0.3,
+   "drift": 0.0,
+   "glide": 0.0,
+   "m1 len": 0.0714,
+   "m1 time": 0.9,
+   "m1 loop": 0.0,
+   "m1 x0": 0.0,
+   "m1 y0": 0.0,
+   "m1 x1": 1.0,
+   "m1 y1": 1.0,
+   "x m1pit": 0.9,
+   "x l1pit": 0.55,
+   "width": 0.4,
+   "rv mix": 0.3
+  },
+  "fx_chain": [
+   {
+    "effect": "Imager",
+    "params": {
+     "width": 0.3
+    },
+    "why": "narrow -> wide at the drop"
+   }
+  ],
+  "automation": [
+   {
+    "param": "l1 rate",
+    "section": "build",
+    "shape": "rises (LFO speeds up)",
+    "range": [
+     0.3,
+     0.8
+    ]
+   },
+   {
+    "param": "vol",
+    "section": "gap",
+    "shape": "cut for the gap",
+    "range": [
+     0,
+     1
+    ]
+   }
+  ],
+  "composition": {
+   "register_midi": [
+    48,
+    72
+   ],
+   "rhythm": "one note per build (or the riser_notes ladder)",
+   "note_lengths": "whole build",
+   "chord_voicing": "root",
+   "switching": "n/a",
+   "pitch_use": "intentional rise (this is a riser: pitch guard allows it)"
+  },
+  "mix": {
+   "level_db": -14,
+   "pan": 0,
+   "width": "0.3 -> 0.8",
+   "mono_below_hz": 200,
+   "sidechain": "none",
+   "reverb": 0.3,
+   "delay": 0
+  },
+  "sources": [
+   "https://blog.faderpro.com/techniques/3-tips-for-better-edm-drops/"
+  ],
+  "notes": "amp a 0.13 ~ 50 ms (0.002 + v^2*3 s); amp r 0.45 ~ 1 s. MSEG 'm1 len' = point count index, 'm1 time' = length - both scalings are guesses: set the MSEG to span the build length."
+ },
+ {
+  "id": "drop_impact_boom",
+  "name": "Drop Impact Boom",
+  "role": "fx",
+  "genres": [
+   "dubstep",
+   "riddim",
+   "future bass",
+   "big room"
+  ],
+  "inspired_by": "first hit of the drop: crash + kick + a sub boom with a falling pitch",
+  "instrument": "growl",
+  "params": {
+   "table": 0.0,
+   "cut": 0.3,
+   "res": 0.0,
+   "drv": 0.2,
+   "sub": 1.0,
+   "nois": 0.2,
+   "amp a": 0.0,
+   "amp d": 0.85,
+   "amp s": 0.0,
+   "amp r": 0.6,
+   "verb": 0.3,
+   "penv": 0.7,
+   "pdec": 0.5,
+   "sub oct": 1.0,
+   "sub sat": 0.4,
+   "mono lo": 1.0,
+   "out": 0.85
+  },
+  "fx_chain": [
+   {
+    "effect": "Reverb",
+    "params": {
+     "mix": 0.3,
+     "size": 0.85,
+     "damp": 0.5
+    },
+    "why": "big tail"
+   }
+  ],
+  "automation": [],
+  "composition": {
+   "register_midi": [
+    24,
+    36
+   ],
+   "rhythm": "one hit on beat 1 of the drop",
+   "note_lengths": "1-2 bars",
+   "chord_voicing": "root of the drop key",
+   "switching": "n/a",
+   "pitch_use": "falling penv (intentional)"
+  },
+  "mix": {
+   "level_db": -8,
+   "pan": 0,
+   "width": 0,
+   "mono_below_hz": 400,
+   "sidechain": "none",
+   "reverb": 0.3,
+   "delay": 0
+  },
+  "sources": [
+   "https://create.routenote.com/blog/how-to-create-impactful-edm-drops-5-top-tips/",
+   "https://blog.faderpro.com/techniques/3-tips-for-better-edm-drops/"
+  ],
+  "notes": "[inference]: songgen already places crash + kick on the downbeat; this adds the boom."
+ },
+ {
+  "id": "master_drop_dip",
+  "name": "Master Volume Dip (build) and Return (drop)",
+  "role": "fx",
+  "genres": [
+   "dubstep",
+   "electro",
+   "drum and bass"
+  ],
+  "inspired_by": "Virtual Riot (after Knife Party / Pendulum): master dips during the build and comes up a few dB on the drop",
+  "instrument": "none (master lane)",
+  "params": {},
+  "fx_chain": [],
+  "automation": [
+   {
+    "param": "master vol",
+    "section": "build",
+    "shape": "-2 to -3 dB through the build",
+    "range_db": [
+     -3,
+     0
+    ]
+   },
+   {
+    "param": "master vol",
+    "section": "drop downbeat",
+    "shape": "step back to 0 dB",
+    "range_db": [
+     0,
+     0
+    ]
+   }
+  ],
+  "composition": {
+   "register_midi": null,
+   "rhythm": "n/a",
+   "note_lengths": "n/a",
+   "chord_voicing": "n/a",
+   "switching": "n/a",
+   "pitch_use": "n/a"
+  },
+  "mix": {
+   "level_db": 0,
+   "loudness_target_lufs": {
+    "club_master": [
+     -8,
+     -5
+    ],
+    "streaming": -14
+   },
+   "true_peak_dbtp": -1
+  },
+  "sources": [
+   "https://www.antarestech.com/blog/virtual-riot-interview",
+   "https://www.kvraudio.com/forum/viewtopic.php?p=8979058"
+  ],
+  "notes": "Arrangement move rather than a sound; the -2..-3 dB figure is a guess ('a few dB'). MISSING in songgen today."
+ }
+]

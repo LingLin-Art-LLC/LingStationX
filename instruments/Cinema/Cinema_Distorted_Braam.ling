@@ -1,0 +1,12 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# a driven, buzzing brass stack - the robot horn
+name = "Distorted Braam"
+type = cinema
+engine=0.5000
+bright=0.6500
+noise=0.2000
+grit=0.7500
+space=0.4000
+sub=0.5000
+detune=0.6000
+release=0.3000

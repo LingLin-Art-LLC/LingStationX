@@ -1,0 +1,11 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# the trailer slam: a sub boom with a knock, a noise crack, a metal ring and a long dark tail into the hall
+name = "Trailer Hit"
+type = cinema
+engine=0.2000
+grit=0.2000
+space=0.5500
+sub=0.9000
+crack=0.6000
+metal=0.4500
+tail=0.6000

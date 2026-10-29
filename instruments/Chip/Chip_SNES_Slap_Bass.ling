@@ -1,0 +1,10 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# a funky slap bass sample (recorded at C2)
+name = "SNES Slap Bass"
+type = chip
+chip=0.7500
+wave=1.0000
+amp_d=0.5500
+amp_s=0.3000
+sample=0.1429
+sroot=0.1667

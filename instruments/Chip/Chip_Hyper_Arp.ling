@@ -1,0 +1,9 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# a very fast octave arpeggio - the chiptune shred
+name = "Hyper Arp"
+type = chip
+duty=0.3300
+arp=0.2000
+arp_shape=0.3750
+arp_speed=0.0000
+arp_oct=1.0000

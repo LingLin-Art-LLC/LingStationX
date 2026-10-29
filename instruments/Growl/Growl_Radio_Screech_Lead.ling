@@ -1,0 +1,7 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# hard-synced saw screech, fixed ratio (no sweep), driven and compressed; cuts through a mix
+name = "Radio Screech Lead"
+type = growl
+glid=0.0000 table=0.3333 sync=0.4500 s_mod=0.0000 cut=0.7500 res=0.2000 drv=0.6000
+sub=0.1000 mb_drv=0.4000 mb_xo=0.4500 ott=0.4000 s_width=0.7000 mono_lo=0.5000
+air=0.5000 tilt=0.6000 wide=0.3000 verb=0.2000 dely=0.1500 out=1.0000

@@ -1,0 +1,10 @@
+# Ling Prism patch - edit freely; load from the Parameters tab
+# fat detuned saw and square chord with a soft opening filter, wide stereo, dotted delay
+name = "Radio Future Bass Chord"
+type = prism
+drift=0.0000 glide=0.0000 tempo=0.5700 a_wave=0.2857 a_uni=0.8333 a_det=0.6500
+a_sprd=1.0000 a_lvl=0.7500 b_wave=0.4286 b_uni=0.5000 b_det=0.5500 b_sprd=0.9000
+b_lvl=0.4500 ftype=0.0000 cut=0.6200 res=0.1500 drive=0.0800 fenv=0.6600 flt_d=0.4500
+flt_s=0.3500 amp_a=0.0400 amp_d=0.5000 amp_s=0.8500 amp_r=0.4000 vsat=0.1000
+vel_cut=0.6000 width=0.7500 mono_lo=0.5500 air=0.4000 warm=0.3000 clip=0.2000
+dl_mix=0.2200 dl_time=0.4286 dl_fb=0.4000 rv_mix=0.3500 rv_size=0.7500 out=0.8040

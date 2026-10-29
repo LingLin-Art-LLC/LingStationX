@@ -1,0 +1,9 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# band-pass squeal stepping through a jumpy lane, small pitch blips: fidget house
+name = "fidget squeal"
+type = growl
+table=0.000 pos=0.500 ftype=0.250 cut=0.600 res=0.700 drv=0.450 penv=0.552 pdec=0.080 sub=0.400
+l1_len=0.200 l1_int=0.000 l1_loop=1.000 l1_trig=1.000 l1_p0=0.200 l1_p1=0.900 l1_p2=0.400
+l1_p3=1.000 l1_p4=0.100 l1_p5=0.700 l1_p6=0.300 l1_p7=0.950 l1_p8=0.200 l1_p9=0.900
+l1_p10=0.500 l1_p11=1.000 l1_p12=0.000 l1_p13=0.600 l1_p14=0.350 l1_p15=0.850 m_l1c=0.875
+fx OTT depth=0.600

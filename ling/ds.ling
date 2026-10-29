@@ -38,28 +38,8 @@ fn ds_clip_end() {
 # parallel hatch lines at `ang` degrees (45 = rising to the right), `sp` px apart, clipped to the box
 fn ds_hatch(x, y, w, h, col, ang, sp, a) {
     if w < 1.0 || h < 1.0 { return 0.0 }
-    if sp < 1.0 { bind sp = 1.0 }
-    bind r = ang * 3.14159265 / 180.0
-    bind dx = cos(r)
-    bind dy = 0.0 - sin(r)
-    bind nx = sin(r)
-    bind ny = cos(r)
-    bind p0 = x * nx + y * ny
-    bind p1 = (x + w) * nx + y * ny
-    bind p2 = x * nx + (y + h) * ny
-    bind p3 = (x + w) * nx + (y + h) * ny
-    bind lo = min(min(p0, p1), min(p2, p3))
-    bind hi = max(max(p0, p1), max(p2, p3))
-    bind len = w + h
-    # centre of the box along the line direction, so every line passes through the box
-    bind s0 = (x + w * 0.5) * dx + (y + h * 0.5) * dy
-    ds_clip_to(x, y, w, h)
-    bind t = lo + sp * 0.5
-    while t < hi {
-        px_line(nx * t + dx * (s0 - len), ny * t + dy * (s0 - len), nx * t + dx * (s0 + len), ny * t + dy * (s0 + len), col, a)
-        bind t = t + sp
-    }
-    ds_clip_end()
+    # native: parallel 1 px lines across the box at `ang` degrees, `sp` apart (a script loop of px_line calls cost ~5 ms a frame)
+    px_hatch(x, y, w, h, col, ang, max(1.0, sp), a)
 }
 # crosshatch: 45 and -45
 fn ds_cross(x, y, w, h, col, sp, a) {
@@ -81,11 +61,18 @@ fn ds_brackets(x, y, w, h, n, col) {
 
 # one letter in a square tile (glyph fitted to 60% of the tile)
 fn ds_tile(x, y, s, ch, col, on) {
-    px_outline(x, y, s, s, col, 0.7)
-    ds_brackets(x, y, s, s, max(2.0, floor(s * 0.28)), col)
-    bind fs = s * 0.8
-    bind gw = g_text_w(fs, ch)
-    px_text(st_get("font", 0.0), x + (s - gw) * 0.5, y + (s - fs) * 0.5 - 1.0, fs, sel(on, 0.0, col), ch)
+    px_outline(x, y, s, s, col, 0.55)
+    # the corner brackets only where there is room for them next to the letter
+    if s >= 16.0 { ds_brackets(x, y, s, s, max(2.0, floor(s * 0.28)), col) }
+    # a capital fills the square best; drawn large and crisp (edges sharpened) so it reads at small sizes
+    bind up = str_upper(ch)
+    # assets/font.ttf: capitals start 0.22 em below the origin and are 0.66 em tall - sized to sit inside the tile, 1.5 px clear
+    bind fs = max(6.0, (s - 3.0) / 0.66)
+    # measured at the size it is drawn (g_text_w would scale by the text size setting and shrink the letter)
+    bind gw = font_width(st_get("font", 0.0), fs, up)
+    if gw > s - 2.0 { bind fs = fs * (s - 2.0) / gw  bind gw = s - 2.0 }
+    bind txt = sel(on, 0.0, c_mix(col, 16777215.0, 0.25))
+    px_text(st_get("font", 0.0), x + (s - gw) * 0.5, y + (s - fs * 0.66) * 0.5 - fs * 0.22, fs, txt, up, 1.0)
 }
 fn ds_tile_fill(x, y, s, col) {
     ds_cross(x + 1.0, y + 1.0, s - 2.0, s - 2.0, col, 3.0, 0.55)
@@ -93,6 +80,8 @@ fn ds_tile_fill(x, y, s, col) {
 # a word, one letter per tile; `on` = hatched. Returns the width.
 fn ds_word(x, y, s, text, col, on) {
     bind n = str_len(text)
+    # small words: one box around the whole word and bigger letters (a box per letter leaves no room to read them)
+    if s < 13.0 { return ds_word_small(x, y, s, text, col, on) }
     bind i = 0.0
     while i < n {
         bind tx = x + i * (s + 1.0)
@@ -103,6 +92,30 @@ fn ds_word(x, y, s, text, col, on) {
     return n * (s + 1.0)
 }
 fn ds_word_w(s, text) { return str_len(text) * (s + 1.0) }
+
+# the small form of ds_word: same footprint (a cell of s + 1 per letter), one frame round the word, the letters as large as the
+# cells allow (capitals, crisp edges), a little taller than the cell so they read
+fn ds_word_small(x, y, s, text, col, on) {
+    bind n = str_len(text)
+    bind wd = n * (s + 1.0) - 1.0
+    bind hh = max(s, 12.0)
+    bind top = y + (s - hh) * 0.5
+    if on { ds_hatch(x + 1.0, top + 1.0, wd - 2.0, hh - 2.0, col, 45.0, 3.0, 0.6) }
+    px_outline(x, top, wd, hh, col, 0.55)
+    bind fs = min((hh - 3.0) / 0.66, (s + 0.5) / 0.78)
+    bind txt = sel(on, 16777215.0, c_mix(col, 16777215.0, 0.3))
+    bind f = st_get("font", 0.0)
+    bind i = 0.0
+    while i < n {
+        bind up = str_upper(str_slice(text, i, 1.0))
+        if up != " " {
+            bind gw = font_width(f, fs, up)
+            px_text(f, x + i * (s + 1.0) + (s - gw) * 0.5, top + (hh - fs * 0.66) * 0.5 - fs * 0.22, fs, txt, up, 1.0)
+        }
+        bind i = i + 1.0
+    }
+    return n * (s + 1.0)
+}
 
 # double-rule frame with corner brackets and a tabbed title
 fn ds_frame(x, y, w, h, col, title) {
@@ -231,6 +244,8 @@ fn ds_knob(id, cx, cy, r, label, v, col, readout, tip) {
     bind txt = sel(dragging, readout, label)
     bind ts = 9.0
     bind lw = ds_word_w(ts, txt)
+    # the readout can be longer than the label: blank what it covers so it does not run into a neighbour's label
+    if dragging { px_rect(cx - lw * 0.5 - 2.0, cy + r + 2.0, lw + 4.0, 14.0, 0.0) }
     ds_word(cx - lw * 0.5, cy + r + 4.0, ts, txt, sel(dragging, c_mix(col, 16777215.0, 0.35), col), dragging)
     return result
 }

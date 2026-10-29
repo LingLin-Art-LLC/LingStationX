@@ -1,0 +1,10 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# the orchestra stab every 16-bit game had
+name = "SNES Orchestra Hit"
+type = chip
+chip=0.7500
+wave=1.0000
+amp_d=0.7000
+amp_s=0.0000
+amp_r=0.3000
+echo=0.2000

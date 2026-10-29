@@ -1,0 +1,9 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# something flying past: a tone and air panning across, the pitch dropping as it goes by
+name = "Doppler Pass"
+type = cinema
+engine=0.3000
+length=0.4290
+sync=0.0000
+noise=0.4500
+doppler=1.0000

@@ -1,0 +1,9 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# square through a negative-feedback comb (odd harmonics, an octave up, hollow), stepped by an eighth-note lane
+name = "hollow comb"
+type = growl
+table=0.000 pos=1.000 comb=0.600 c_fb=0.080 c_damp=0.200 cut=0.600 res=0.250 drv=0.400
+sub=0.600 l1_len=0.000 l1_int=0.000 l1_loop=1.000 l1_trig=1.000 l1_p0=0.000 l1_p1=0.000
+l1_p2=0.000 l1_p3=0.000 l1_p4=1.000 l1_p5=1.000 l1_p6=1.000 l1_p7=1.000 l1_p8=0.500 l1_p9=0.500
+l1_p10=0.500 l1_p11=0.500 l1_p12=0.250 l1_p13=0.250 l1_p14=0.250 l1_p15=0.250 m_l1k=0.750
+fx OTT depth=0.500

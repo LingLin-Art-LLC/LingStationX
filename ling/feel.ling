@@ -1,0 +1,43 @@
+# Perform With Feel (ling-daw feel.rs): the whole project, or the selected tracks, played with an emotional arc - read from the
+# music or chosen - section by section: dynamics, articulation, room for the lead, a level ride and a filter ride.
+
+fn feel_arcs() { return ["auto", "release", "slow burn", "bittersweet", "triumph", "melancholy", "storm", "lullaby"] }
+fn feel_names() { return ["From the music", "Release", "Slow burn", "Bittersweet", "Triumph", "Melancholy", "Storm", "Lullaby"] }
+
+fn feel_open() {
+    st_set("fl_msg", "")
+    if st_has("fl_amt") < 0.5 { st_set("fl_amt", 0.7) }
+    modal_open("feel")
+}
+
+# play tracks [first, first + count) (count <= 0: all) with the arc; returns the engine's sentence
+fn feel_apply(arc, amount, first, count, words) {
+    daw_undo_push()
+    bind r = daw_song_feel(arc, amount, floor(time_now() * 100.0) % 100000.0, first, count, words)
+    on_tracks_changed()
+    return r
+}
+
+fn modal_feel() {
+    win_begin("Perform With Feel", 520.0, 300.0)
+    bind x = st_get("wx", 0.0) + 16.0
+    bind y = st_get("wy", 0.0)
+    ds_word(x, y + 2.0, 12.0, "FEEL", ds_col("lit"), true)
+    th_wrap(x, y + 30.0, 488.0, 10.0, C_TEXT_DIM, "Every section is played with the arc's feel: louder and pushed where it is intense, held back where it is calm, chords and leads shorter under tension and ringing when it settles, the pads making room for the lead, a level ride and a filter that darkens sad sections and opens happy ones. Sections come from the ruler's tags (or are found from the music). Ctrl+Z undoes it.", 4.0)
+    g_text(x, y + 104.0, 12.0, C_TEXT_DIM, "Arc")
+    bind na = u_combo("fl_arc_c", x + 90.0, y + 100.0, 200.0, 22.0, feel_names(), st_get("fl_arc", 0.0))
+    if na >= 0.0 { st_set("fl_arc", na) }
+    g_text(x, y + 138.0, 12.0, C_TEXT_DIM, "Amount")
+    bind av = u_dragval("fl_amt_d", x + 90.0, y + 134.0, 80.0, 22.0, st_get("fl_amt", 0.7), 0.05, 1.0, 0.004, num_str(round(st_get("fl_amt", 0.7) * 100.0)) + " %")
+    if u_has(av) { st_set("fl_amt", av) }
+    g_text(x, y + 172.0, 12.0, C_TEXT_DIM, "Tracks")
+    bind wv = ds_selector("fl_which_s", x + 90.0, y + 170.0, 11.0, ["whole song", "selected track"], st_get("fl_which", 0.0), ds_col("mod"), "The whole song, or only the selected track (the others still count for the sections and the room around the lead)")
+    if wv >= 0.0 { st_set("fl_which", wv) }
+    if u_button("fl_go", x, y + 208.0, 150.0, 30.0, "Apply", C_SEL) {
+        bind one = st_get("fl_which", 0.0) > 0.5
+        st_set("fl_msg", feel_apply(list_get(feel_arcs(), st_get("fl_arc", 0.0)), st_get("fl_amt", 0.7), sel(one, st_get("sel_t", 0.0), 0.0), sel(one, 1.0, 0.0), ""))
+        st_set("status", st_get("fl_msg", ""))
+    }
+    if u_button("fl_close", x + 408.0, y + 208.0, 80.0, 30.0, "Close", 0.0) { modal_close() }
+    if st_get("fl_msg", "") != "" { th_wrap(x, y + 248.0, 488.0, 10.0, C_TEXT, st_get("fl_msg", ""), 4.0) }
+}

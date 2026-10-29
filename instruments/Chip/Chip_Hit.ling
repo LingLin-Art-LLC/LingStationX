@@ -1,0 +1,11 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# a short burst of metallic noise and a pitch drop - damage taken
+name = "Hit"
+type = chip
+wave=0.8000
+amp_d=0.2500
+amp_s=0.0000
+amp_r=0.0500
+sweep=0.1200
+sweep_time=0.2000
+poly=0.0000

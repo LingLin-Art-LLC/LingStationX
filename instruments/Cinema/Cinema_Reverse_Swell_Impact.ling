@@ -1,0 +1,10 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# a reversed swell for one beat, then the hit: place the note a beat before the downbeat
+name = "Reverse Swell Impact"
+type = cinema
+engine=0.2000
+space=0.5500
+sub=0.8500
+metal=0.4000
+pre=1.0000
+tail=0.6000

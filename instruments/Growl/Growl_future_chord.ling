@@ -1,0 +1,8 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# soft saw chord with a slow-opening filter and a slight frequency-shift shimmer
+name = "future chord"
+type = growl
+table=0.000 uni=1.000 detn=0.300 cut=0.450 res=0.200 env_a=0.350 env_d=0.600 env_s=0.600
+amp_a=0.150 amp_r=0.400 fshift=0.519 wide=0.700 verb=0.300 sub=0.300 m_envc=0.875
+fx Imager width=0.750
+fx OTT depth=0.350

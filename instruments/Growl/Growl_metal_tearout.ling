@@ -1,0 +1,14 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# metal table, sync, comb and folder all at once, driven hard and glued by full OTT
+name = "metal tearout"
+type = growl
+table=1.000 pos=0.400 sync=0.300 s_mod=0.500 fold=0.400 comb=0.350 c_fb=0.900 drv=0.600
+shaper=1.000 cut=0.700 res=0.300 sub=0.550 l3_len=0.000 l3_int=0.500 l3_loop=1.000
+l3_trig=1.000 l3_p0=0.000 l3_p1=0.062 l3_p2=0.125 l3_p3=0.188 l3_p4=0.250 l3_p5=0.312
+l3_p6=0.375 l3_p7=0.438 l3_p8=0.500 l3_p9=0.562 l3_p10=0.625 l3_p11=0.688 l3_p12=0.750
+l3_p13=0.812 l3_p14=0.875 l3_p15=0.938 l1_len=0.200 l1_int=1.000 l1_loop=1.000 l1_trig=1.000
+l1_p0=0.000 l1_p1=0.038 l1_p2=0.146 l1_p3=0.309 l1_p4=0.500 l1_p5=0.691 l1_p6=0.854 l1_p7=0.962
+l1_p8=1.000 l1_p9=0.962 l1_p10=0.854 l1_p11=0.691 l1_p12=0.500 l1_p13=0.309 l1_p14=0.146
+l1_p15=0.038 m_l1k=0.750 m_l1o=0.750
+fx Split_Drive drive=0.600 mode=0.667
+fx OTT depth=1.000 out=0.340

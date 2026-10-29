@@ -1,0 +1,13 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# the classic pickup: a square blip jumping up a fourth, short and bright
+name = "Coin"
+type = chip
+duty=0.3300
+amp_d=0.3200
+amp_s=0.0000
+amp_r=0.1000
+poly=0.0000
+m_rate=0.4300
+a_len=0.1250
+a_loop=0.0700
+a_s1=0.6040

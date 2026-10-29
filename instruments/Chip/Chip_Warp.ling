@@ -1,0 +1,16 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# a wobbling upward sweep with vibrato and echo - teleport
+name = "Warp"
+type = chip
+chip=0.2500
+wave=0.2000
+amp_d=0.7000
+amp_s=0.0000
+amp_r=0.3000
+sweep=0.8200
+sweep_time=0.6000
+vib=0.6000
+vib_rate=0.8000
+vib_delay=0.0000
+echo=0.3500
+poly=0.0000

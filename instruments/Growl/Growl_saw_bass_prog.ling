@@ -1,0 +1,7 @@
+# Ling Growl patch — edit freely; load from the Instrument tab
+# round saw bass, slow resonant filter envelope and a little glide
+name = "saw bass prog"
+type = growl
+table=0.000 detn=0.150 cut=0.300 res=0.450 env_a=0.050 env_d=0.550 env_s=0.300 glid=0.250
+drv=0.300 sub=0.550 m_envc=0.875
+fx Transient attack=0.600 sustain=0.450

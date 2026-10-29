@@ -1,0 +1,14 @@
+# Ling Chip patch - edit freely; load from the Instrument tab
+# a looped string sample with soft interpolation and the SNES echo - 16-bit RPG strings
+name = "SNES Strings"
+type = chip
+chip=0.7500
+wave=1.0000
+amp_a=0.3500
+amp_s=0.9000
+amp_r=0.5000
+echo=0.3500
+echo_time=0.4500
+echo_fb=0.4000
+sample=0.7143
+sloop=1.0000

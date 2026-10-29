@@ -1,0 +1,795 @@
+{
+ "family": "Leads",
+ "recipes": [
+  {
+   "id": "supersaw_anthem",
+   "name": "Supersaw Anthem Lead",
+   "role": "lead",
+   "genres": [
+    "trance",
+    "future bass",
+    "dubstep",
+    "house",
+    "hardstyle"
+   ],
+   "styles": [
+    "progressive house",
+    "big room",
+    "melodic dubstep",
+    "uplifting"
+   ],
+   "tags": [
+    "supersaw",
+    "anthem"
+   ],
+   "mood": {
+    "valence": 0.6,
+    "energy": 0.9
+   },
+   "priority": 0.5,
+   "description": "The big supersaw lead: seven detuned saws per oscillator, a fifth on top, wide above a mono low end, a dotted-eighth echo and a hall.",
+   "inspired_by": "supersaw: many detuned saw voices, octave layers, centre-weighted blend, wide highs, mono lows",
+   "techniques": [
+    "Unison saws (7 voices) with a wide spread; oscillator B a fifth up",
+    "Narrow through the build, wide on the drop",
+    "Doubled an octave down by the octave-layer recipe on its own track"
+   ],
+   "instrument": "prism",
+   "params": {
+    "a wave": 0.2857,
+    "a uni": 1.0,
+    "a det": 0.55,
+    "a sprd": 1.0,
+    "a lvl": 0.7,
+    "b wave": 0.2857,
+    "b uni": 0.6667,
+    "b det": 0.5,
+    "b sprd": 1.0,
+    "b semi": 0.75,
+    "b lvl": 0.4,
+    "sub": 0.1,
+    "ftype": 0.25,
+    "cut": 0.78,
+    "res": 0.12,
+    "drive": 0.05,
+    "fenv": 0.55,
+    "amp a": 0.03,
+    "amp d": 0.5,
+    "amp s": 0.85,
+    "amp r": 0.35,
+    "glide": 0.0,
+    "drift": 0.0,
+    "blend": 0.62,
+    "vsat": 0.12,
+    "vel cut": 0.6,
+    "width": 0.62,
+    "mono lo": 0.5,
+    "air": 0.5,
+    "warm": 0.2,
+    "clip": 0.25,
+    "dl mix": 0.18,
+    "dl time": 0.4286,
+    "dl fb": 0.35,
+    "rv mix": 0.3,
+    "rv size": 0.7,
+    "a xuni": 1.0
+   },
+   "fx_chain": [
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.4,
+      "attack": 0.03,
+      "hold": 0.05,
+      "release": 0.25
+     },
+     "why": "pump on the kick"
+    },
+    {
+     "effect": "EQ",
+     "params": {
+      "low": 0.3,
+      "mid": 0.5,
+      "high": 0.55
+     },
+     "why": "cut lows (pads/lead out of the bass)"
+    }
+   ],
+   "automation": [
+    {
+     "target": "cut",
+     "sections": [
+      "build"
+     ],
+     "shape": "ramp_exp",
+     "range": [
+      0.5,
+      0.78
+     ],
+     "why": "opens with the snare roll"
+    },
+    {
+     "target": "width",
+     "sections": [
+      "build"
+     ],
+     "shape": "ramp_down",
+     "range": [
+      0.3,
+      0.62
+     ],
+     "why": "narrow into the drop, wide on the downbeat"
+    }
+   ],
+   "composition": {
+    "mode": "melody",
+    "register": [
+     60,
+     84
+    ],
+    "gate": 0.95,
+    "voicing": "single",
+    "arp": {
+     "order": "updown",
+     "octaves": 1
+    },
+    "patterns": [
+     {
+      "steps": "n-n-n-n-n---n-n-",
+      "grid": "1/16"
+     }
+    ],
+    "pitch": {
+     "vibrato": true
+    },
+    "rhythm": "anthem hooks of 1/8 and 1/4 notes",
+    "note_lengths": "1/8-1/2",
+    "voicing_notes": "the melody; the octave layer doubles it"
+   },
+   "mix": {
+    "level_db": -11,
+    "width": 0.62,
+    "mono_below_hz": 126,
+    "sidechain": {},
+    "reverb": 0.3,
+    "delay": 0.18,
+    "delay_beats": 0.75,
+    "pan": 0
+   },
+   "sources": [
+    "https://www.attackmagazine.com/technique/synth-secrets/sylenth-supersaw",
+    "https://producelikeapro.com/blog/supersaw-synth-explained/",
+    "https://www.soundbridge.io/make-bigger-synths-using-unison",
+    "https://blog.faderpro.com/techniques/3-tips-for-better-edm-drops/"
+   ],
+   "notes": "From Prism_Radio_Supersaw_Anthem. b semi 0.75 assumed = +7 semitones (guess on the semi scale). Osc A at 16 unison voices (a uni 7 + a xuni 9), as in the sources."
+  },
+  {
+   "id": "supersaw_octave_layer",
+   "name": "Supersaw Octave-Down Layer",
+   "role": "lead",
+   "genres": [
+    "trance",
+    "future bass",
+    "house"
+   ],
+   "styles": [
+    "big room",
+    "melodic dubstep"
+   ],
+   "tags": [
+    "supersaw",
+    "layer"
+   ],
+   "mood": {
+    "valence": 0.5,
+    "energy": 0.85
+   },
+   "priority": -1.0,
+   "description": "The supersaw an octave down with a pulse layer: doubles the anthem lead for weight.",
+   "inspired_by": "Attack's Sylenth supersaw: layers at 0 / +1 / -1 octave with ±0.09 fine and slight L/R pan",
+   "techniques": [
+    "Same melody an octave lower, quieter, slightly narrower"
+   ],
+   "instrument": "prism",
+   "params": {
+    "a wave": 0.2857,
+    "a uni": 1.0,
+    "a det": 0.45,
+    "a sprd": 1.0,
+    "a oct": 0.25,
+    "a fine": 0.47,
+    "a lvl": 0.6,
+    "b wave": 0.5714,
+    "b uni": 0.5,
+    "b det": 0.4,
+    "b lvl": 0.3,
+    "ftype": 0.25,
+    "cut": 0.7,
+    "res": 0.1,
+    "fenv": 0.5,
+    "amp a": 0.03,
+    "amp d": 0.5,
+    "amp s": 0.85,
+    "amp r": 0.35,
+    "drift": 0.0,
+    "glide": 0.0,
+    "width": 0.7,
+    "mono lo": 0.55,
+    "rv mix": 0.25,
+    "rv size": 0.7,
+    "sub": 0.0
+   },
+   "fx_chain": [],
+   "automation": [],
+   "composition": {
+    "mode": "melody",
+    "register": [
+     60,
+     84
+    ],
+    "gate": 0.95,
+    "voicing": "single",
+    "patterns": [
+     {
+      "steps": "n-n-n-n-n---n-n-",
+      "grid": "1/16"
+     }
+    ],
+    "pitch": {
+     "vibrato": true
+    },
+    "rhythm": "doubles the lead: the same notes, the patch sounds an octave down (a oct)",
+    "note_lengths": "as the lead",
+    "voicing_notes": "the lead's notes"
+   },
+   "mix": {
+    "level_db": -15,
+    "width": 0.7,
+    "mono_below_hz": 150,
+    "sidechain": {},
+    "reverb": 0.25,
+    "pan": 0
+   },
+   "sources": [
+    "https://www.attackmagazine.com/technique/synth-secrets/sylenth-supersaw"
+   ],
+   "notes": "a oct 0.25 assumed = -1 octave; b wave 0.5714 = pulse (Attack adds a pulse layer). Guess on oct scaling."
+  },
+  {
+   "id": "sync_screech_lead",
+   "name": "Sync Screech Lead",
+   "role": "lead",
+   "genres": [
+    "dubstep",
+    "trap"
+   ],
+   "styles": [
+    "riddim",
+    "hybrid trap"
+   ],
+   "tags": [
+    "screech",
+    "sync",
+    "laser"
+   ],
+   "mood": {
+    "valence": -0.6,
+    "energy": 0.9
+   },
+   "priority": 0.3,
+   "description": "A hard-sync screech through a resonant band-pass and a folder: short calls that answer the bass.",
+   "inspired_by": "'screamer'/screech leads: bright, resonant, hard-sync or scream-filter leads with pitch movement only where intended",
+   "techniques": [
+    "Sync with modulation for the scream; lane 3 lifts it per note",
+    "Short call phrases between the bass hits (call and response)",
+    "Glide only between legato notes"
+   ],
+   "instrument": "growl",
+   "params": {
+    "table": 1.0,
+    "pos": 0.5,
+    "ftype": 0.25,
+    "cut": 0.75,
+    "res": 0.6,
+    "drv": 0.55,
+    "shaper": 0.5,
+    "sub": 0.0,
+    "amp a": 0.01,
+    "amp d": 0.5,
+    "amp s": 0.8,
+    "amp r": 0.15,
+    "glid": 0.1,
+    "sync": 0.6,
+    "s mod": 0.7,
+    "fold": 0.3,
+    "ott": 0.6,
+    "air": 0.4,
+    "s width": 0.6,
+    "mono lo": 0.6,
+    "l3 len": 0.2,
+    "l3 int": 0.5,
+    "l3 loop": 1.0,
+    "l3 trig": 1.0,
+    "l3 p0": 0.0,
+    "l3 p1": 0.0667,
+    "l3 p2": 0.1333,
+    "l3 p3": 0.2,
+    "l3 p4": 0.2667,
+    "l3 p5": 0.3333,
+    "l3 p6": 0.4,
+    "l3 p7": 0.4667,
+    "l3 p8": 0.5333,
+    "l3 p9": 0.6,
+    "l3 p10": 0.6667,
+    "l3 p11": 0.7333,
+    "l3 p12": 0.8,
+    "l3 p13": 0.8667,
+    "l3 p14": 0.9333,
+    "l3 p15": 1.0,
+    "m l3c": 0.625,
+    "verb": 0.1,
+    "out": 0.8
+   },
+   "fx_chain": [
+    {
+     "effect": "Delay",
+     "params": {
+      "time": 0.15,
+      "feedback": 0.25,
+      "mix": 0.12
+     },
+     "why": "short slap for size"
+    }
+   ],
+   "automation": [],
+   "composition": {
+    "mode": "melody",
+    "register": [
+     60,
+     84
+    ],
+    "gate": 0.6,
+    "voicing": "single",
+    "patterns": [
+     {
+      "steps": "n.n.n-..n.n-....",
+      "grid": "1/16"
+     }
+    ],
+    "pitch": {
+     "slides": 0.15,
+     "slide_max": 5,
+     "glide_ms": 40,
+     "dive": 12,
+     "vibrato": false
+    },
+    "rhythm": "short calls answering the bass",
+    "note_lengths": "1/16-1/4",
+    "voicing_notes": "single notes"
+   },
+   "mix": {
+    "level_db": -11,
+    "width": 0.6,
+    "mono_below_hz": 200,
+    "reverb": 0.1,
+    "delay": 0.12,
+    "delay_beats": 0.5,
+    "pan": 0
+   },
+   "sources": [
+    "https://www.loopmasters.com/articles/2107-Massive-Dubstep-Screech-Synth-Leads-FX-Part-3-4",
+    "https://soundbridge.io/en/modern-dubstep-leads",
+    "https://www.adsrsounds.com/serum-tutorials/hardstyle-screech-sound-design-with-serum/"
+   ],
+   "notes": "[inference] mapping a scream filter to Growl bp+res+fold. A 20 Hz vibrato (hardstyle) would need the pitch guard to allow it."
+  },
+  {
+   "id": "prism_scream_lead",
+   "name": "Prism Sync Scream",
+   "role": "lead",
+   "genres": [
+    "dubstep",
+    "hardstyle",
+    "house"
+   ],
+   "styles": [
+    "electro house",
+    "electro"
+   ],
+   "tags": [
+    "scream",
+    "sync",
+    "laser"
+   ],
+   "mood": {
+    "valence": -0.4,
+    "energy": 0.9
+   },
+   "description": "Prism in sync mode with an LFO on the sync amount, OTT and drive: a screaming, moving lead.",
+   "inspired_by": "oscillator hard sync swept by an envelope/LFO for a screaming lead",
+   "techniques": [
+    "Oscillator sync (mode) with the amount moving",
+    "OTT then parallel drive for bite"
+   ],
+   "instrument": "prism",
+   "params": {
+    "a wave": 0.2857,
+    "a uni": 0.3333,
+    "a det": 0.2,
+    "b wave": 0.2857,
+    "b lvl": 0.0,
+    "mode": 0.6,
+    "amt": 0.5,
+    "ftype": 0.5,
+    "cut": 0.72,
+    "res": 0.45,
+    "drive": 0.4,
+    "fenv": 0.5,
+    "amp a": 0.01,
+    "amp d": 0.5,
+    "amp s": 0.85,
+    "amp r": 0.2,
+    "l1 shp": 0.0,
+    "l1 rate": 0.5,
+    "glide": 0.05,
+    "drift": 0.0,
+    "x l1amt": 0.75,
+    "vsat": 0.4,
+    "width": 0.5,
+    "mono lo": 0.6,
+    "rv mix": 0.15,
+    "dl mix": 0.1
+   },
+   "fx_chain": [
+    {
+     "effect": "OTT",
+     "params": {
+      "depth": 0.4
+     },
+     "why": "presence"
+    },
+    {
+     "effect": "Drive",
+     "params": {
+      "amount": 0.3,
+      "mix": 0.6
+     },
+     "why": "edge"
+    },
+    {
+     "effect": "Vox Filter",
+     "params": {
+      "hp": 0.3,
+      "lp": 1.0,
+      "res": 0.0,
+      "mix": 1.0
+     },
+     "why": "a 60 Hz high-pass: removes the sync's DC offset and rumble"
+    }
+   ],
+   "automation": [
+    {
+     "target": "amt",
+     "sections": [
+      "drop"
+     ],
+     "shape": "saw",
+     "range": [
+      0.4,
+      0.8
+     ],
+     "period": 4,
+     "why": "the sync amount rises on held notes"
+    }
+   ],
+   "composition": {
+    "mode": "melody",
+    "register": [
+     62,
+     86
+    ],
+    "gate": 0.85,
+    "voicing": "single",
+    "patterns": [
+     {
+      "steps": "n-.n-.n-n---n-..",
+      "grid": "1/16"
+     }
+    ],
+    "pitch": {
+     "vibrato": false
+    },
+    "rhythm": "short motifs",
+    "note_lengths": "1/8-1/2",
+    "voicing_notes": "single notes"
+   },
+   "mix": {
+    "level_db": -11,
+    "mono_below_hz": 200,
+    "reverb": 0.15,
+    "delay": 0.1,
+    "delay_beats": 0.5,
+    "pan": 0
+   },
+   "sources": [
+    "https://soundbridge.io/en/modern-dubstep-leads",
+    "https://www.loopmasters.com/articles/2107-Massive-Dubstep-Screech-Synth-Leads-FX-Part-3-4"
+   ],
+   "notes": "mode 0.6 = sync (add, ring, pm, sync, xor, min); x l1amt = LFO1 -> A/B interaction amount (dest 'amt'); guess."
+  },
+  {
+   "id": "talking_vocal_lead",
+   "name": "Talking Vocal Lead",
+   "role": "lead",
+   "genres": [
+    "dubstep"
+   ],
+   "styles": [
+    "colour bass",
+    "electro"
+   ],
+   "tags": [
+    "talking",
+    "vowel"
+   ],
+   "mood": {
+    "valence": 0.0,
+    "energy": 0.8
+   },
+   "description": "A vowel-filtered growl lead whose talk sequencer makes syllables: a lead that sounds like it speaks.",
+   "inspired_by": "vocal-like leads: formant/vowel motion instead of pitch motion (Virtual Riot formant-shift and vocal-slice ideas)",
+   "techniques": [
+    "The vowel filter and the talk steps make the syllables",
+    "Vocal Halo adds width and presence like a sung lead",
+    "Glide only between legato notes"
+   ],
+   "instrument": "growl",
+   "params": {
+    "table": 0.6667,
+    "pos": 0.5,
+    "ftype": 1.0,
+    "vow": 0.5,
+    "cut": 0.7,
+    "res": 0.5,
+    "drv": 0.3,
+    "sub": 0.0,
+    "amp a": 0.02,
+    "amp d": 0.5,
+    "amp s": 0.8,
+    "amp r": 0.2,
+    "glid": 0.1,
+    "verb": 0.15,
+    "dely": 0.1,
+    "talk": 0.8,
+    "t rate": 0.5,
+    "t glid": 0.7,
+    "t len": 0.25,
+    "t res": 0.6,
+    "t sh": 0.55,
+    "t s0": 0.0,
+    "t s1": 0.5,
+    "t s2": 1.0,
+    "t s3": 0.75,
+    "t s4": 0.0,
+    "t s5": 0.5,
+    "t s6": 1.0,
+    "t s7": 0.75,
+    "t s8": 0.0,
+    "t s9": 0.5,
+    "t s10": 1.0,
+    "t s11": 0.75,
+    "t s12": 0.0,
+    "t s13": 0.5,
+    "t s14": 1.0,
+    "t s15": 0.75,
+    "formant": 0.6,
+    "air": 0.3,
+    "s width": 0.5,
+    "mono lo": 0.6,
+    "out": 0.8
+   },
+   "fx_chain": [
+    {
+     "effect": "Vocal Halo",
+     "params": {
+      "width": 0.55,
+      "halo": 0.4,
+      "presence": 0.4,
+      "air": 0.3,
+      "mix": 0.6
+     },
+     "why": "width and presence like a vocal"
+    }
+   ],
+   "automation": [
+    {
+     "target": "formant",
+     "sections": [
+      "drop"
+     ],
+     "shape": "sine",
+     "range": [
+      0.45,
+      0.7
+     ],
+     "period": 8,
+     "why": "the formant rises and falls per phrase"
+    }
+   ],
+   "composition": {
+    "mode": "melody",
+    "register": [
+     57,
+     81
+    ],
+    "gate": 0.9,
+    "voicing": "single",
+    "patterns": [
+     {
+      "steps": "n-n-n---n-n-n---",
+      "grid": "1/16"
+     }
+    ],
+    "pitch": {
+     "slides": 0.2,
+     "slide_max": 5,
+     "glide_ms": 60,
+     "vibrato": false
+    },
+    "rhythm": "syllable-like 1/8s and held vowels",
+    "note_lengths": "1/8-1/2",
+    "voicing_notes": "single notes"
+   },
+   "mix": {
+    "level_db": -11,
+    "width": 0.5,
+    "mono_below_hz": 200,
+    "reverb": 0.15,
+    "delay": 0.1,
+    "delay_beats": 0.5,
+    "pan": 0
+   },
+   "sources": [
+    "https://www.antarestech.com/blog/virtual-riot-interview",
+    "https://forum.image-line.com/viewtopic.php?p=586340"
+   ],
+   "notes": "'t len' 0.25 assumed = 4 steps; guess."
+  },
+  {
+   "id": "melodic_dubstep_lead",
+   "name": "Melodic Dubstep Lead",
+   "role": "lead",
+   "genres": [
+    "dubstep",
+    "future bass"
+   ],
+   "styles": [
+    "melodic dubstep"
+   ],
+   "tags": [
+    "supersaw",
+    "emotional"
+   ],
+   "mood": {
+    "valence": 0.4,
+    "energy": 0.8
+   },
+   "priority": 0.2,
+   "description": "A wide, bright unison lead doubled an octave up: the long emotional phrases of melodic dubstep.",
+   "inspired_by": "Seven Lions / Illenium style: trance-melody lead over a half-time dubstep drop, wide and wet",
+   "techniques": [
+    "Melody plus its octave",
+    "Wet in the break, drier in the drop"
+   ],
+   "instrument": "prism",
+   "params": {
+    "a wave": 0.2857,
+    "a uni": 0.8333,
+    "a det": 0.45,
+    "a sprd": 1.0,
+    "b wave": 0.4286,
+    "b uni": 0.3333,
+    "b lvl": 0.35,
+    "ftype": 0.25,
+    "cut": 0.72,
+    "res": 0.15,
+    "fenv": 0.55,
+    "amp a": 0.02,
+    "amp d": 0.6,
+    "amp s": 0.85,
+    "amp r": 0.45,
+    "glide": 0.0,
+    "drift": 0.0,
+    "blend": 0.6,
+    "width": 0.7,
+    "mono lo": 0.55,
+    "air": 0.45,
+    "warm": 0.25,
+    "dl mix": 0.25,
+    "dl time": 0.4286,
+    "dl fb": 0.45,
+    "rv mix": 0.4,
+    "rv size": 0.8
+   },
+   "fx_chain": [
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.35,
+      "attack": 0.03,
+      "hold": 0.04,
+      "release": 0.25
+     },
+     "why": "pump with the kick"
+    }
+   ],
+   "automation": [
+    {
+     "target": "rv mix",
+     "sections": [
+      "low"
+     ],
+     "shape": "hold",
+     "range": [
+      0.45,
+      0.45
+     ],
+     "why": "wet in the break"
+    },
+    {
+     "target": "rv mix",
+     "sections": [
+      "drop"
+     ],
+     "shape": "hold",
+     "range": [
+      0.25,
+      0.25
+     ],
+     "why": "drier in the drop"
+    }
+   ],
+   "composition": {
+    "mode": "melody",
+    "register": [
+     64,
+     88
+    ],
+    "gate": 0.97,
+    "voicing": "octave",
+    "patterns": [
+     {
+      "steps": "n-------n---n---",
+      "grid": "1/16"
+     }
+    ],
+    "pitch": {
+     "vibrato": true
+    },
+    "rhythm": "long phrases; doubles the vocal hook in the drop",
+    "note_lengths": "1/4 to a bar",
+    "voicing_notes": "the melody and its octave"
+   },
+   "mix": {
+    "level_db": -12,
+    "width": 0.7,
+    "mono_below_hz": 150,
+    "sidechain": {
+     "depth": 0.35,
+     "attack": 0.03,
+     "hold": 0.04,
+     "release": 0.25
+    },
+    "reverb": 0.4,
+    "delay": 0.25,
+    "delay_beats": 0.75,
+    "pan": 0
+   },
+   "sources": [
+    "https://liveforlivemusic.com/features/live-from-ultra-seven-lions-talks-heavy-metal-owsla-and-future/"
+   ],
+   "notes": "[inference] — no patch-level source for these artists."
+  }
+ ]
+}

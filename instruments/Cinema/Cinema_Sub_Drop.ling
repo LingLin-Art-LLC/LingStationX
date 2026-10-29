@@ -1,0 +1,12 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# a sine falling two octaves from the note with a click - the 808 sub drop
+name = "Sub Drop"
+type = cinema
+engine=0.4000
+length=0.5710
+sync=0.0000
+curve=0.4000
+grit=0.2000
+space=0.1000
+width=0.0000
+crack=0.4000

@@ -1,0 +1,11 @@
+# Ling Cinema patch - edit freely; load from the Instrument tab
+# a hit of inharmonic metal with a sharp crack, ringing out
+name = "Metal Slam"
+type = cinema
+engine=0.2000
+bright=0.8000
+space=0.4500
+sub=0.5000
+crack=0.8000
+metal=1.0000
+tail=0.4500
