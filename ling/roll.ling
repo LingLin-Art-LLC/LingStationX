@@ -55,6 +55,14 @@ fn roll_view(x, y, w, h, show_params) {
             cinema_panel(x, y, w, h)
             return 0.0
         }
+        if st0 < daw_track_count() && daw_track_kind(st0) == "nova" {
+            nova_panel(x, y, w, h)
+            return 0.0
+        }
+        if st0 < daw_track_count() && daw_track_kind(st0) == "slicer" {
+            slicer_panel(x, y, w, h)
+            return 0.0
+        }
         if st0 < daw_track_count() && daw_track_kind(st0) == "sampler" {
             sampler_panel(x, y, w, h)
             return 0.0
@@ -677,7 +685,10 @@ fn roll_canvas(x, y, w, h) {
     tl_region_body(gx, gy, gw, gh, rx, bw, cstart)
     u_unclip()
     if th { th_lanes(t, c, x, gx, y + ruler_h, gw, rx, bw, thk, thc, thp) }
-    if !drums && u_chip("th_chip", x + 3.0, y + 2.0, 52.0, 16.0, "Theory", th_on(), c_rgb(70.0, 200.0, 170.0)) { st_set("th_on", sel(th_on(), 0.0, 1.0)) }
+    # the Theory switch stays inside the keys column (it covered bar 1 of the ruler)
+    bind thw = min(52.0, gx - x - 6.0)
+    if !drums && u_hot(x + 3.0, y + 1.0, thw, ruler_h - 2.0) { u_tip("Theory lanes: chords, key and phrases above the notes (" + sel(th_on(), "on", "off") + ")") }
+    if !drums && u_chip("th_chip", x + 3.0, y + 1.0, thw, ruler_h - 2.0, sel(thw < 48.0, "Thy", "Theory"), th_on(), c_rgb(70.0, 200.0, 170.0)) { st_set("th_on", sel(th_on(), 0.0, 1.0)) }
 
     # ── notes ──
     u_clip(gx, gy, gw, gh)

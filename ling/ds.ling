@@ -2,7 +2,7 @@
 # Colour keys (what each colour means on an instrument panel):
 #   asm red = sound sources   bind yellow = presets / mod matrix   ctl green = time (lanes, envelopes, tempo, glide)
 #   call blue = in / out      func indigo = transforms (filter, drive)   mod violet = identity   ink grey = structure
-# Colours are lifted 22% toward white so they read on the black ground.
+# Colours are lifted 22% toward white so they read on the black ground (func 35%, mod and ink 30%: text needs 4.5:1 on the panels).
 
 fn ds_col(key) {
     if key == "asm" { return c_mix(c_rgb(229.0, 56.0, 59.0), 16777215.0, 0.22) }
@@ -10,9 +10,9 @@ fn ds_col(key) {
     if key == "bind" { return c_mix(c_rgb(209.0, 155.0, 0.0), 16777215.0, 0.22) }
     if key == "ctl" { return c_mix(c_rgb(42.0, 157.0, 73.0), 16777215.0, 0.22) }
     if key == "call" { return c_mix(c_rgb(31.0, 111.0, 214.0), 16777215.0, 0.22) }
-    if key == "func" { return c_mix(c_rgb(75.0, 63.0, 196.0), 16777215.0, 0.22) }
-    if key == "mod" { return c_mix(c_rgb(155.0, 63.0, 201.0), 16777215.0, 0.22) }
-    return c_mix(c_rgb(86.0, 101.0, 122.0), 16777215.0, 0.22)
+    if key == "func" { return c_mix(c_rgb(75.0, 63.0, 196.0), 16777215.0, 0.35) }
+    if key == "mod" { return c_mix(c_rgb(155.0, 63.0, 201.0), 16777215.0, 0.3) }
+    return c_mix(c_rgb(86.0, 101.0, 122.0), 16777215.0, 0.3)
 }
 
 # clip to a rectangle without losing the surrounding scroll clip
@@ -138,7 +138,9 @@ fn ds_selector(id, x, y, s, names, cur, col, tip) {
         bind ww = ds_word_w(s, nm)
         bind on = i == cur
         ds_word(px, y, s, nm, sel(on, col, ds_col("ink")), on)
-        if u_hot(px, y, ww, s) {
+        # the click target is at least 20 px high, centred on the word
+        bind hy = y - max(0.0, (20.0 - s) * 0.5)
+        if u_hot(px, hy, ww + 6.0, max(s, 20.0)) {
             u_tip(tip + ": " + nm)
             if u_pressed() { bind out = i }
         }
@@ -146,6 +148,46 @@ fn ds_selector(id, x, y, s, names, cur, col, tip) {
         bind i = i + 1.0
     }
     return out
+}
+# ds_selector that wraps onto further rows (18 px apart) instead of running past w; ds_selector_rows says how many it takes
+fn ds_selector_wrap(id, x, y, s, names, cur, col, tip, w) {
+    bind out = 0.0 - 1.0
+    bind px = x
+    bind py = y
+    bind i = 0.0
+    while i < len(names) {
+        bind nm = list_get(names, i)
+        bind ww = ds_word_w(s, nm)
+        if px > x && px + ww > x + w {
+            bind px = x
+            bind py = py + 18.0
+        }
+        bind on = i == cur
+        ds_word(px, py, s, nm, sel(on, col, ds_col("ink")), on)
+        bind hy = py - max(0.0, (20.0 - s) * 0.5)
+        if u_hot(px, hy, ww + 6.0, max(s, 18.0)) {
+            u_tip(tip + ": " + nm)
+            if u_pressed() { bind out = i }
+        }
+        bind px = px + ww + 7.0
+        bind i = i + 1.0
+    }
+    return out
+}
+fn ds_selector_rows(s, names, w) {
+    bind rows = 1.0
+    bind px = 0.0
+    bind i = 0.0
+    while i < len(names) {
+        bind ww = ds_word_w(s, list_get(names, i))
+        if px > 0.0 && px + ww > w {
+            bind rows = rows + 1.0
+            bind px = 0.0
+        }
+        bind px = px + ww + 7.0
+        bind i = i + 1.0
+    }
+    return rows
 }
 fn ds_selector_w(s, names) {
     bind w = 0.0
@@ -165,7 +207,7 @@ fn ds_switch(id, x, y, s, label, on, col, tip) {
     if on { ds_cross(x + 1.0, y + 1.0, s - 2.0, s - 2.0, col, 3.0, 0.7) }
     ds_word(x + s + 5.0, y + (s - 12.0) * 0.5, 12.0, label, sel(on, col, ds_col("ink")), false)
     bind w = s + 8.0 + ds_word_w(12.0, label)
-    if u_hot(x, y, w, s) {
+    if u_hot(x, y - max(0.0, (20.0 - s) * 0.5), w, max(s, 20.0)) {
         u_tip(tip + sel(on, " (on)", " (off)"))
         if u_pressed() { bind out = sel(on, 0.0, 1.0) }
     }

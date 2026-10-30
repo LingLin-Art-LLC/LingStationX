@@ -110,6 +110,12 @@ fn fxp_label(nm) {
     if nm == "density" { return "dens" }
     if nm == "reverse" { return "rev" }
     if nm == "keytrack" { return "keytrk" }
+    if nm == "lim rel" { return "limrel" }
+    if list_has(["b1 thresh", "b2 thresh", "b3 thresh", "b4 thresh"], nm) { return "thr" }
+    if nm == "output" { return "out" }
+    if nm == "input" { return "in" }
+    # Ling Warp slots: "s3 cut" is "cut" in the slot's own frame
+    if str_len(nm) > 3.0 && str_slice(nm, 0.0, 1.0) == "s" && str_slice(nm, 2.0, 1.0) == " " && list_has(["1", "2", "3", "4", "5", "6", "7", "8"], str_slice(nm, 1.0, 1.0)) { return fxp_label(str_slice(nm, 3.0, str_len(nm) - 3.0)) }
     # Param EQ bands: "b3 freq" is "freq" in the band's own frame
     if str_len(nm) > 3.0 && str_slice(nm, 0.0, 1.0) == "b" && str_slice(nm, 2.0, 1.0) == " " { return fxp_label(str_slice(nm, 3.0, str_len(nm) - 3.0)) }
     return str_slice(nm, 0.0, min(6.0, str_len(nm)))
@@ -131,6 +137,8 @@ fn fxp_hz(x) { return sel(x >= 1000.0, num_str(round(x / 100.0) / 10.0) + "k", n
 # the readout shown while a knob is being dragged
 fn fxp_read(fx, nm, i, v) {
     if fx == "Compressor" { return comp_display(i, v) }
+    if fx == "Ling Warp" { return lw_read(fxp_base(nm), v) }
+    if fx == "Ling Master" { return lm_read(fxp_base(nm), v) }
     if fx == "Ducker" {
         if nm == "depth" { return num_str(round(v * 30.0)) + "db" }
         if nm == "attack" { return fmt1((0.0005 + v * v * 0.04) * 1000.0) + "ms" }
@@ -283,6 +291,8 @@ fn fxp_read(fx, nm, i, v) {
 
 # what a knob does (the tooltip)
 fn fxp_tip(fx, nm) {
+    if fx == "Ling Warp" { return lw_tip(fxp_base(nm)) }
+    if fx == "Ling Master" { return lm_tip(fxp_base(nm)) }
     if fx == "Rainbow Hypergrowl" {
         if nm == "drive" { return "Drive: pushes the signal into the fold so it fills with harmonics for the filter to shape" }
         if nm == "fold" { return "Fold: from soft saturation toward a sine wavefolder, which makes new harmonics as it folds back" }
@@ -527,7 +537,8 @@ fn fxp_tip(fx, nm) {
 # a tile-word button: hatched while the pointer is on it. Returns true on a press.
 fn fxp_btn(x, y, label, col, tip) {
     bind w = ds_word_w(12.0, label)
-    bind hot = u_hot(x, y, w, 12.0)
+    # a 12 px word, a 20 px click target
+    bind hot = u_hot(x - 2.0, y - 4.0, w + 4.0, 20.0)
     ds_word(x, y, 12.0, label, sel(hot, c_mix(col, 16777215.0, 0.3), col), hot)
     if hot {
         u_tip(tip)
@@ -676,7 +687,7 @@ fn fxp_steps(t, f, x, y, w, col) {
         px_outline(kx, y, 14.0, 40.0, col, 0.5)
         bind kh = list_get(vals, k) * 38.0
         g_rect_a(kx + 1.0, y + 39.0 - kh, 12.0, kh, col, 0.8)
-        g_text_c(kx + 7.0, y + 43.0, 8.0, C_TEXT_DIM, list_get(labs, k))
+        g_text_c(kx + 7.0, y + 43.0, 9.0, C_TEXT_DIM, list_get(labs, k))
         bind k = k + 1.0
     }
     if u_hot(x, y, w, 52.0) { u_tip("The gate's 16 steps (taller = accent), the step playing now, and live: gate opening, filter cutoff, LFO and input level") }
@@ -688,7 +699,15 @@ fn fxp_plot_w(tk) {
     if tk == "~eq" { return 640.0 }
     if tk == "~chord" { return 216.0 }
     if tk == "~shape" || tk == "~grid16" || tk == "~loud" { return 300.0 }
+    if tk == "~warp" { return 560.0 }
+    if tk == "~master" { return 520.0 }
     return 0.0
+}
+# how tall a display is (the row it takes is 10 more)
+fn fxp_plot_h(tk) {
+    if tk == "~warp" { return 150.0 }
+    if tk == "~master" { return 120.0 }
+    return 52.0
 }
 fn fxp_plot(t, f, tk, x, y, w, col) {
     if tk == "~steps" { return fxp_steps(t, f, x, y, w, col) }
@@ -697,6 +716,8 @@ fn fxp_plot(t, f, tk, x, y, w, col) {
     if tk == "~shape" { return fxp_shape(t, f, x, y, w, col) }
     if tk == "~grid16" { return fxp_grid16(t, f, x, y, w, col) }
     if tk == "~loud" { return fxp_loud(t, f, x, y, w, col) }
+    if tk == "~warp" { return lw_view(t, f, x, y, w, col) }
+    if tk == "~master" { return lm_view(t, f, x, y, w, col) }
     return fxp_bands(t, f, x, y, w, col, true)
 }
 
@@ -733,7 +754,7 @@ fn fxp_eqcurve(t, f, x, y, w, col) {
     while i < 3.0 {
         bind mx = x + w * log10(list_get(mk, i) / 20.0) / 3.0
         g_rect_a(mx, y + 1.0, 1.0, 50.0, col, 0.25)
-        g_text(mx + 3.0, y + 2.0, 8.0, C_TEXT_DIM, list_get(lb, i))
+        g_text(mx + 3.0, y + 1.5, 9.0, C_TEXT_DIM, list_get(lb, i))
         bind i = i + 1.0
     }
     return 0.0
@@ -812,6 +833,7 @@ fn fxp_sec_size(t, f, fx, ps, sec) {
     bind toks = str_split(list_get(fields, 3), ",")
     bind nsel = 0.0
     bind nplot = 0.0
+    bind ploth = 0.0
     bind nknob = 0.0
     bind selw = 0.0
     bind labw = 0.0
@@ -826,6 +848,7 @@ fn fxp_sec_size(t, f, fx, ps, sec) {
             bind selw = max(selw, 190.0)
         } else if str_starts_with(tk, "~") {
             bind nplot = nplot + 1.0
+            bind ploth = ploth + fxp_plot_h(tk) + 10.0
             bind selw = max(selw, fxp_plot_w(tk))
         }
         else {
@@ -838,7 +861,7 @@ fn fxp_sec_size(t, f, fx, ps, sec) {
     bind rows = ceil(nknob / cols)
     bind w = max(max(min(cols, max(1.0, nknob)) * colw, selw) + 24.0, ds_word_w(14.0, list_get(fields, 0)) + 48.0)
     # 16 above the first row; a knob row is 62 tall but its label ends 46 down, a choice row 26 with 18 drawn
-    bind h = 16.0 + nsel * 26.0 + nplot * 62.0 + rows * 62.0 - sel(rows > 0.5, 16.0, 8.0) + 14.0
+    bind h = 16.0 + nsel * 26.0 + ploth + rows * 62.0 - sel(rows > 0.5, 16.0, 8.0) + 14.0
     return [w, h, colw]
 }
 
@@ -862,7 +885,7 @@ fn fxp_sec_draw(t, f, fx, ps, sec, sx, sy, w, h) {
             bind py = py + 26.0
         } else if str_starts_with(tk, "~") {
             fxp_plot(t, f, tk, sx + 12.0, py, w - 24.0, col)
-            bind py = py + 62.0
+            bind py = py + fxp_plot_h(tk) + 10.0
         }
         bind k = k + 1.0
     }
@@ -888,7 +911,7 @@ fn fxp_sec_draw(t, f, fx, ps, sec, sx, sy, w, h) {
 # lay the sections out (and draw them when `draw`): returns [width, height]. They flow left to right and wrap at maxw; the
 # frames in a row are drawn to the height of the row's tallest so their bottoms line up
 fn fxp_flow(t, f, fx, ps, maxw, ox, oy, draw) {
-    bind secs = fxp_spec(fx)
+    bind secs = fxp_spec_tf(t, f, fx)
     bind place = []
     bind rowhs = []
     bind cx = 0.0
@@ -1114,4 +1137,308 @@ fn fxp_note(k) {
 fn fxp_shift(v) {
     bind x = (v - 0.5) * 2.0
     return sel(x >= 0.0, "+", "-") + fxp_hz(abs(x) * abs(x) * 2000.0)
+}
+
+# the sections of an effect whose window changes with its settings (the slot Ling Warp plays, the bands Ling Master uses)
+fn fxp_spec_tf(t, f, fx) {
+    if fx == "Ling Warp" { return lw_spec(t, f) }
+    if fx == "Ling Master" { return lm_spec(t, f) }
+    return fxp_spec(fx)
+}
+
+# the value (0..1) of parameter `nm` in a daw_fx_params list, `d` when there is none
+fn fxp_pv(ps, nm, d) {
+    bind i = fxp_find(ps, nm)
+    if i < 0.0 { return d }
+    return list_get(ps, i * 2.0 + 1.0)
+}
+
+# a slot / band parameter without its "s3 " / "b2 " prefix
+fn fxp_base(nm) {
+    if str_len(nm) > 3.0 && str_slice(nm, 2.0, 1.0) == " " && (str_slice(nm, 0.0, 1.0) == "s" || str_slice(nm, 0.0, 1.0) == "b") && list_has(["1", "2", "3", "4", "5", "6", "7", "8"], str_slice(nm, 1.0, 1.0)) { return str_slice(nm, 3.0, str_len(nm) - 3.0) }
+    return nm
+}
+
+# ── Ling Warp (dsp/warp.rs) ──────────────────────────────────────────────────
+# the time and gate shapes, in the order of each slot's "time" / "gate" choice
+fn lw_times() { return ["normal", "half speed", "half-time end", "slow-mo echo", "catch-up 2x", "tape stop", "stop on 4", "tape start", "stop & start", "reverse", "mirror half", "reverse beats", "repeat half", "repeat beat", "stutter 8th", "stutter 16th", "roll build", "scratch", "scratch fast", "triplet feel", "swing 16ths", "beat juggle", "lookback half", "lookback full", "drawn"] }
+fn lw_gates() { return ["open", "pump beat", "hard pump", "soft pump", "pump 8th", "gate 8th", "gate 16th", "trance", "offbeat", "triplet gate", "dotted gate", "fade in", "fade out", "swell", "end cut", "stutter gate", "drawn"] }
+
+# the slot being played, 1..8
+fn lw_slot(ps) { return min(7.0, floor(fxp_pv(ps, "slot", 0.0) * 8.0)) + 1.0 }
+
+# the window shows the pattern and the knobs of the slot being played
+fn lw_spec(t, f) {
+    bind ps = daw_fx_params(t, f)
+    bind sn = lw_slot(ps)
+    bind k = "s" + num_str(sn)
+    return ["pattern|ctl|1|~warp", "slot " + num_str(sn) + "|lit|2|@" + k + " time:" + fxp_join(lw_times(), "/") + ",@" + k + " gate:" + fxp_join(lw_gates(), "/") + ",@" + k + " len:beat/half/bar/2 bars,@" + k + " filter:off/LP/HP/BP," + k + " cut,res", "feel|ctl|4|warp,depth,swing,human", "fills|mod|2|vary,seed", "play|call|2|@switch:instant/next beat/next cycle,xfade,mix"]
+}
+
+fn lw_read(nm, v) {
+    if nm == "cut" { return fxp_hz(20.0 * pow(1000.0, v)) }
+    if nm == "swing" { return num_str(round(50.0 + v * 25.0)) + "%" }
+    if nm == "xfade" { return fmt1(1.0 + v * 19.0) + "ms" }
+    if nm == "seed" { return num_str(round(v * 1000.0)) }
+    return fxp_pct(v)
+}
+
+fn lw_tip(nm) {
+    if nm == "time" { return "Time shape of this slot: where the play head reads through each cycle - half speed, tape stop, reverse, stutters and repeats, scratch, triplet feel, lookback ... Drawn = your own curve (drag on the pattern)" }
+    if nm == "gate" { return "Gate of this slot: the volume through each cycle - sidechain pumps, trance, triplet and dotted gates, fades ... Drawn = your own (drag on the lower curve)" }
+    if nm == "len" { return "Cycle length of this slot: one beat, half a bar, a bar or two bars (the shapes stretch to it)" }
+    if nm == "filter" { return "This slot's filter on the warped sound: low-pass, high-pass or band-pass (a change glides, it never clicks)" }
+    if nm == "cut" { return "Cutoff of this slot's filter" }
+    if nm == "res" { return "Resonance of the slot filters" }
+    if nm == "slot" { return "Which slot plays: click a number on the pattern, or automate slot to change shapes through the song" }
+    if nm == "switch" { return "When a slot change happens: at once, on the next beat, or at the start of the next cycle" }
+    if nm == "warp" { return "How much of the time shape is heard: 0 is straight playback, 100% the whole shape (automate it to bring the effect in)" }
+    if nm == "depth" { return "How deep the gate cuts the volume" }
+    if nm == "swing" { return "Swing: every second 16th starts late - the head jumps instead of slowing down, so the pitch never bends. 50% straight, 75% a hard shuffle" }
+    if nm == "human" { return "Humanise: the gate's steps drift a little early or late and a little softer, like a hand on a fader" }
+    if nm == "vary" { return "Variations: fills at phrase ends - stutters, reverse beats, tape stops, half-time - most often on the 4th cycle of four. The same on every play and in the render" }
+    if nm == "seed" { return "Another seed, another set of fills and drifts" }
+    if nm == "xfade" { return "Crossfade of every jump of the play head (1 - 20 ms): short is tight, long is smooth - no clicks either way" }
+    if nm == "mix" { return "Dry/wet: the warped sound against the input" }
+    return "Ling Warp: " + nm
+}
+
+# the pattern: the eight slots, the time curve of the one playing (with straight playback dotted), its gate below, the playhead
+# over both; dragging on a curve draws it
+fn lw_view(t, f, x, y, w, col) {
+    bind v = daw_fx_view(t, f)
+    if len(v) < 135.0 { return 0.0 }
+    bind ps = daw_fx_params(t, f)
+    bind act = list_get(v, 129)
+    bind want = list_get(v, 130)
+    bind pslot = fxp_find(ps, "slot")
+    bind i = 0.0
+    while i < 8.0 {
+        bind tx = x + i * 24.0
+        bind on = i == act
+        if on { ds_tile_fill(tx, y, 20.0, col) }
+        ds_tile(tx, y, 20.0, num_str(i + 1.0), sel(on, col, ds_col("ink")), on)
+        if i == want && want != act { px_outline(tx - 2.0, y - 2.0, 24.0, 24.0, 16777215.0, 0.9) }
+        if u_hot(tx, y, 20.0, 20.0) {
+            bind sk = "s" + num_str(i + 1.0)
+            bind tn = list_get(lw_times(), min(24.0, floor(fxp_pv(ps, sk + " time", 0.0) * 25.0)))
+            bind gn = list_get(lw_gates(), min(16.0, floor(fxp_pv(ps, sk + " gate", 0.0) * 17.0)))
+            u_tip("Slot " + num_str(i + 1.0) + ": " + tn + " + " + gn + ". Click to play it; right-click to automate the slot through the song")
+            if u_rpressed() && pslot >= 0.0 { kn_open("fxk" + num_str(pslot)) }
+            if u_pressed() && pslot >= 0.0 {
+                fxp_set(t, f, pslot, "lwslot", (i + 0.5) / 8.0)
+                st_set("fxp_drag", "")
+            }
+        }
+        bind i = i + 1.0
+    }
+    bind cb = list_get(v, 134)
+    bind ln = sel(cb < 1.5, "1 beat", sel(cb < 2.5, "half bar", sel(cb < 4.5, "1 bar", "2 bars")))
+    g_text_fit(x + 200.0, y + 5.0, w - 200.0, 10.0, C_TEXT_DIM, "cycle " + ln + "    speed " + fmt2(list_get(v, 133)) + "x" + sel(list_get(v, 131) > 0.5, "    fill", ""))
+    # the time curve
+    bind gy = y + 26.0
+    bind gh = 76.0
+    px_outline(x, gy, w, gh, ds_col("ink"), 0.5)
+    bind n16 = max(1.0, cb) * 4.0
+    bind b = 1.0
+    while b < n16 {
+        g_rect_a(x + b / n16 * w, gy + 1.0, 1.0, gh - 2.0, col, sel(b % 4.0 < 0.5, 0.25, 0.08))
+        bind b = b + 1.0
+    }
+    if list_get(v, 131) > 0.5 {
+        bind fs = list_get(v, 132)
+        g_rect_a(x + fs * w, gy + 1.0, (1.0 - fs) * w - 1.0, gh - 2.0, ds_col("mod"), 0.18)
+    }
+    g_rect_a(x + 1.0, gy + gh * 0.5, w - 2.0, 1.0, ds_col("ink"), 0.3)
+    bind k = 0.0
+    while k < 16.0 {
+        px_line(x + k / 16.0 * w, gy + gh * 0.5 - k / 16.0 * gh * 0.5, x + (k + 0.5) / 16.0 * w, gy + gh * 0.5 - (k + 0.5) / 16.0 * gh * 0.5, ds_col("ink"), 0.8)
+        bind k = k + 1.0
+    }
+    bind i = 0.0
+    while i < 64.0 {
+        bind a0 = list_get(v, i)
+        bind a1 = sel(i < 62.5, list_get(v, min(63.0, i + 1.0)), a0)
+        bind x0 = x + i / 64.0 * w
+        bind x1 = x + (i + 1.0) / 64.0 * w - sel(i > 62.5, 1.0, 0.0)
+        bind y0 = gy + gh - 1.0 - a0 * (gh - 2.0)
+        bind y1 = gy + gh - 1.0 - a1 * (gh - 2.0)
+        if abs(a1 - a0) > 0.06 {
+            px_line(x0, y0, x1, y0, col, 1.0)
+            px_line(x1, y0, x1, y1, col, 0.35)
+        } else { px_line(x0, y0, x1, y1, col, 1.0) }
+        bind i = i + 1.0
+    }
+    g_text(x + 4.0, gy + 2.0, 9.0, C_TEXT_DIM, "time")
+    # the gate
+    bind ky = gy + gh + 6.0
+    bind kh = 40.0
+    bind gts = []
+    bind i = 0.0
+    while i < 64.0 {
+        bind gts = list_push(gts, list_get(v, 64.0 + i))
+        bind i = i + 1.0
+    }
+    ds_area(x, ky, w, kh, gts, ds_col("call"), 45.0, 6.0, "The gate (volume) through the cycle. Drag on it to draw your own (the slot switches to drawn)")
+    g_text(x + 4.0, ky + 2.0, 9.0, C_TEXT_DIM, "gate")
+    # the playhead over both
+    g_rect(x + 1.0 + list_get(v, 128) * (w - 3.0), gy + 1.0, 2.0, gh + 4.0 + kh, 16777215.0)
+    bind sk = "s" + num_str(act + 1.0)
+    if u_hot(x, gy, w, gh) {
+        if !u_down() { u_tip("Where the play head reads through the cycle: the dotted diagonal is straight playback, flatter is slower, falling is backwards, a saw-tooth repeats, under the middle line looks back into the cycle before. Drag to draw your own (the slot switches to drawn)") }
+        if u_down() {
+            bind ti = fxp_find(ps, sk + " time")
+            if st_get("fxp_drag", "") != "lwt" {
+                daw_undo_push()
+                st_set("fxp_drag", "lwt")
+            }
+            if ti >= 0.0 && list_get(ps, ti * 2.0 + 1.0) < 24.0 / 25.0 {
+                daw_fx_command(t, f, "from_time", [], "")
+                daw_fx_set(t, f, ti, 24.5 / 25.0)
+            }
+            bind pk = clampf(floor((u_mx() - x) / w * 64.0), 0.0, 63.0)
+            bind yv = clampf(1.0 - (u_my() - gy) / gh, 0.0, 1.0)
+            daw_fx_command(t, f, "tpoint", [pk, yv * 2.0 - 1.0], "")
+        }
+    }
+    if u_hot(x, ky, w, kh) && u_down() {
+        bind gi = fxp_find(ps, sk + " gate")
+        if st_get("fxp_drag", "") != "lwg" {
+            daw_undo_push()
+            st_set("fxp_drag", "lwg")
+        }
+        if gi >= 0.0 && list_get(ps, gi * 2.0 + 1.0) < 16.0 / 17.0 {
+            daw_fx_command(t, f, "from_gate", [], "")
+            daw_fx_set(t, f, gi, 16.5 / 17.0)
+        }
+        bind dep = max(0.05, fxp_pv(ps, "depth", 1.0))
+        bind pk = clampf(floor((u_mx() - x) / w * 64.0), 0.0, 63.0)
+        bind yv = clampf(1.0 - (u_my() - ky) / kh, 0.0, 1.0)
+        daw_fx_command(t, f, "gpoint", [pk, clampf(1.0 - (1.0 - yv) / dep, 0.0, 1.0)], "")
+    }
+    return 0.0
+}
+
+# ── Ling Master (dsp/master.rs) ──────────────────────────────────────────────
+fn lm_spec(t, f) {
+    bind ps = daw_fx_params(t, f)
+    bind nb = sel(fxp_pv(ps, "bands", 0.75) < 0.5, 3.0, 4.0)
+    bind secs = ["meters|call|1|~master", "split|func|" + num_str(nb + 1.0) + "|@bands:3 bands/4 bands,x1,x2," + sel(nb > 3.5, "x3,", "") + "attack,release"]
+    bind cols = ["asm", "lit", "ctl", "mod"]
+    bind b = 1.0
+    while b <= nb {
+        bind k = "b" + num_str(b)
+        bind secs = list_push(secs, "band " + num_str(b) + "|" + list_get(cols, b - 1.0) + "|3|@" + k + " solo:in/solo," + k + " thresh," + k + " ratio," + k + " up," + k + " gain," + k + " width" + sel(b == 1.0, "|n", ""))
+        bind b = b + 1.0
+    }
+    bind secs = list_push(secs, "stereo|call|1|mono below|n")
+    bind secs = list_push(secs, "drive|asm|3|input,sat,clip")
+    bind secs = list_push(secs, "limit|lit|4|push,ceiling,lim rel,look")
+    bind secs = list_push(secs, "out|ink|1|output")
+    return secs
+}
+
+fn lm_read(nm, v) {
+    if nm == "input" { return fxp_db(v * 24.0 - 12.0) }
+    if nm == "x1" { return fxp_hz(40.0 * pow(10.0, v)) }
+    if nm == "x2" { return fxp_hz(300.0 * pow(10.0, v)) }
+    if nm == "x3" { return fxp_hz(2000.0 * pow(6.0, v)) }
+    if nm == "attack" { return fmt1(0.5 * pow(100.0, v)) + "ms" }
+    if nm == "release" { return num_str(round(20.0 * pow(40.0, v))) + "ms" }
+    if nm == "mono below" { return sel(v < 0.01, "off", fxp_hz(20.0 + v * 280.0)) }
+    if nm == "clip" { return "+" + fmt1(v * 9.0) + "db" }
+    if nm == "push" { return fxp_db(v * 24.0) }
+    if nm == "ceiling" { return fmt1(v * 6.0 - 6.0) + "dbtp" }
+    if nm == "lim rel" { return num_str(round(10.0 * pow(100.0, v))) + "ms" }
+    if nm == "look" { return fmt1(0.5 + v * 4.5) + "ms" }
+    if nm == "output" { return fxp_db(v * 12.0 - 12.0) }
+    if nm == "thresh" { return fxp_db(v * 48.0 - 48.0) }
+    if nm == "ratio" { return fmt1(1.0 + v * 9.0) + ":1" }
+    if nm == "gain" { return fxp_db(v * 24.0 - 12.0) }
+    if nm == "width" { return fxp_pct(v * 2.0) }
+    return fxp_pct(v)
+}
+
+fn lm_tip(nm) {
+    if nm == "input" { return "Input gain into the whole chain, -12 to +12 dB" }
+    if nm == "bands" { return "Three or four bands" }
+    if nm == "x1" { return "Crossover between bands 1 and 2 (40 - 400 Hz)" }
+    if nm == "x2" { return "Crossover between bands 2 and 3 (300 Hz - 3 kHz)" }
+    if nm == "x3" { return "Crossover between bands 3 and 4 (2 - 12 kHz)" }
+    if nm == "attack" { return "How fast the band compressors react (the lows a little slower, the highs faster)" }
+    if nm == "release" { return "How fast the band compressors let go" }
+    if nm == "thresh" { return "The band's threshold: above it the ratio pulls the level down, below it up lifts it" }
+    if nm == "ratio" { return "Downward compression above the threshold, 1:1 (off) to 10:1" }
+    if nm == "up" { return "Upward compression: quiet detail under the threshold comes up (at most 12 dB, nothing under -60 dBFS)" }
+    if nm == "gain" { return "The band's level after its compressor, -12 to +12 dB" }
+    if nm == "width" { return "The band's stereo width: 0 mono, 100% as it is, 200% twice as wide" }
+    if nm == "solo" { return "Hear only the soloed bands (to set the crossovers)" }
+    if nm == "mono below" { return "Everything below this frequency in mono (club-safe lows); off at the left end" }
+    if nm == "sat" { return "Warm saturation: rounds the peaks with harmonics before the clipper" }
+    if nm == "clip" { return "Drive into a soft clipper at full scale, 0 to +9 dB: loudness from the transients before the limiter" }
+    if nm == "push" { return "Drive into the true-peak limiter, 0 to +24 dB: louder, while the peaks stay under the ceiling" }
+    if nm == "ceiling" { return "The highest true peak let out (dBTP, between the samples too): -1 for streaming, -2 for broadcast" }
+    if nm == "lim rel" { return "How fast the limiter's gain comes back after a peak: short is louder, long is cleaner" }
+    if nm == "look" { return "How far the limiter looks ahead for peaks: the latency it adds, 0.5 - 5 ms" }
+    if nm == "output" { return "Output trim after the limiter, -12 to 0 dB (never above 0, so the ceiling holds)" }
+    return "Ling Master: " + nm
+}
+
+# the meters: the bands between the crossovers (level hatched, compression / lift as a bar from the middle), then the limiter's
+# reduction, the loudness and the true peak after the whole chain
+fn lm_view(t, f, x, y, w, col) {
+    bind v = daw_fx_view(t, f)
+    if len(v) < 24.0 { return 0.0 }
+    bind nb = list_get(v, 16)
+    bind sw = w - 162.0
+    bind bh = 72.0
+    px_outline(x, y, sw, bh, ds_col("ink"), 0.5)
+    bind mk = [100.0, 1000.0, 10000.0]
+    bind lb = ["100", "1k", "10k"]
+    bind i = 0.0
+    while i < 3.0 {
+        bind mx = x + sw * log10(list_get(mk, i) / 20.0) / 3.0
+        g_rect_a(mx, y + 1.0, 1.0, bh - 2.0, ds_col("ink"), 0.25)
+        g_text(mx + 3.0, y + bh - 12.0, 9.0, C_TEXT_DIM, list_get(lb, i))
+        bind i = i + 1.0
+    }
+    bind edges = [0.0, list_get(v, 13), list_get(v, 14), sel(nb > 3.5, list_get(v, 15), 1.0), 1.0]
+    bind cols = ["asm", "lit", "ctl", "mod"]
+    bind mid = y + bh * 0.5
+    bind b = 0.0
+    while b < nb {
+        bind e0 = x + list_get(edges, b) * sw
+        bind e1 = x + list_get(edges, b + 1.0) * sw
+        bind bw = e1 - e0
+        bind bc = ds_col(list_get(cols, b))
+        bind lh = clampf(list_get(v, 4.0 + b), 0.0, 1.0) * (bh - 4.0)
+        if lh > 1.0 && bw > 6.0 { ds_hatch(e0 + 2.0, y + bh - 2.0 - lh, bw - 4.0, lh, bc, 45.0, 5.0, 0.35) }
+        bind gc = (list_get(v, b) - 0.5) * 48.0
+        bind gpx = clampf(gc / 12.0, 0.0 - 1.0, 1.0) * (bh * 0.5 - 4.0)
+        if gpx < 0.0 - 0.5 { g_rect_a(e0 + bw * 0.3, mid, bw * 0.4, 0.0 - gpx, ds_col("asm"), 0.85) }
+        if gpx > 0.5 { g_rect_a(e0 + bw * 0.3, mid - gpx, bw * 0.4, gpx, ds_col("ctl"), 0.85) }
+        if list_get(v, 20.0 + b) > 0.5 { px_outline(e0 + 1.0, y + 1.0, bw - 2.0, bh - 2.0, 16777215.0, 0.9) }
+        if b > 0.5 { g_rect_a(e0, y + 1.0, 1.0, bh - 2.0, bc, 0.9) }
+        g_text_c(e0 + bw * 0.5, y + 3.0, 9.0, bc, num_str(b + 1.0))
+        g_text_c(e0 + bw * 0.5, y + bh + 4.0, 9.0, C_TEXT, sel(abs(gc) < 0.05, "0", sel(gc > 0.0, "+", "") + fmt1(gc)) + "db")
+        bind b = b + 1.0
+    }
+    g_rect_a(x + 1.0, mid, sw - 2.0, 1.0, ds_col("ink"), 0.35)
+    bind xt = fxp_hz(20.0 * pow(10.0, list_get(v, 13) * 3.0)) + " / " + fxp_hz(20.0 * pow(10.0, list_get(v, 14) * 3.0)) + sel(nb > 3.5, " / " + fxp_hz(20.0 * pow(10.0, list_get(v, 15) * 3.0)), "")
+    g_text_fit(x, y + bh + 20.0, sw, 10.0, C_TEXT_DIM, "split " + xt + "    latency " + fmt1(list_get(v, 17)) + " ms")
+    if u_hot(x, y, sw, bh) { u_tip("The bands between the crossovers: hatched = the band's level, the bar from the middle = its compression (red, down) or upward lift (green, up), outlined = soloed") }
+    # the limiter and the meters after the whole chain
+    bind rx = x + w - 150.0
+    bind rw = 150.0
+    g_text(rx, y, 10.0, C_TEXT_DIM, "limiter")
+    px_outline(rx, y + 14.0, rw, 8.0, col, 0.5)
+    g_rect_a(rx + 1.0, y + 15.0, max(0.0, (rw - 2.0) * list_get(v, 8)), 6.0, ds_col("asm"), 0.85)
+    g_text(rx, y + 26.0, 10.0, C_TEXT, "reduction " + fmt1(list_get(v, 8) * 24.0) + " db")
+    g_text(rx, y + 42.0, 10.0, C_TEXT, "short " + fxp_lu(list_get(v, 10)) + " lufs")
+    g_text(rx, y + 56.0, 10.0, C_TEXT, "integ " + fxp_lu(list_get(v, 11)) + " lufs")
+    bind tp = list_get(v, 12)
+    g_text(rx, y + 70.0, 10.0, sel(tp > list_get(v, 19) + 0.002, C_RED, C_TEXT), "peak " + fxp_lu(tp) + " dbtp")
+    if u_hot(rx, y, rw, 84.0) { u_tip("After the whole chain: the limiter's gain reduction, the loudness short-term (3 s) and integrated since the reset (LUFS), the true peak out (dBTP, red above the ceiling)") }
+    if fxp_btn(rx, y + 92.0, "reset", col, "Start the integrated loudness and the peak hold again") { daw_fx_command(t, f, "reset", [], "") }
+    return 0.0
 }

@@ -485,6 +485,100 @@ Every new parameter is neutral at its default; `tests/perf_ab.rs` (default instr
 * **Tests.** `cargo test -p ling-daw --lib -- dsp::growl dsp::prism dsp::wavetable` (note_pitch: +7 semitones within 8 cents, legato, poly one note only, no jumps; Prism scoop / slide; lanes at 1/8T 1/16T 1/8. 1/4T open on time (1 ms); FM sidebands = Bessel J0 J1 J2 of index 1 within 0.02, nothing between, feedback brightens, the lane opens the index; poly triads within 4 cents per note, the tune check passes, mono by default; unison 16 + budget; LFO note values; l1r / rvw / dlw; user tables on both; a known wave resampled back (correlation > 0.995, seam, DC, alignment); a morphing sound gives a morphing table; file round trip). `tests/synth_block.rs`: the builtins end to end (note / clip / file -> table, a project save + load keeps it, bounce to Sampler); `cost` (ignored) prints the costs above.
 * **Limits.** FM runs at one voice per note (not through the unison stack or the hard sync); the FM block aliases a little at very high index on high notes (2x oversampling only). Poly Growl shares the lanes and the talk sequencer between voices (a lane is a global LFO, not per note). A table is one per instrument (Prism's A and B share it). Patch files (`.ling`) do not carry the table (projects do). Resampling wants a pitched, sustained sound; noise or chords give no clear pitch (an error, nothing changes).
 
+## Vocal chops on Ling Slicer, smarter chops, medley answers and hype shouts (chops/kit.rs, 2026-10-30)
+
+* Conversion is a post-pass: the composers still write Sampler chop notes (lyric `@start:end:cents`, key + cents = the sung pitch moved, zone root 60). `Daw::chops_on_slicer(tracks, file, &Layout, &Tune)` (api/chops_api.rs) then does four things:
+  * It sets the tracks' `inst_kind` to "slicer" first, so that `slicer_api::harmony_for` leaves them out.
+  * It builds `slicer::timeline(harmony_for(project, t, 0), 4.0)`.
+  * It runs `chops::kit::build`, rewrites the notes (key = `kit::ROOT` 36 + slice, lyric cleared, notes outside the bank dropped) and installs `Slicer::with_slices(sr, file, slices, &kit::params(mode))`. `with_slices` keeps the given slices as they are (manual mode, `pending` so `load_file(keep)` measures them).
+  * It calls `slc_sync` on each track.
+  It is used by `daw_chopx_make` (option `slicer=1`, the default) and `medley_build` (option `chopslicer=1`, the default; both the acapella banks and the no-acapella `compose` path).
+* `kit::Layout` maps a bank slice to its source:
+  * Reversed copies after `frames` become (orig span, reverse); copy frame x is frame ob - 1 - (x - rs).
+  * A forward slice starting a known chop becomes that chop's whole span: one slice per syllable, with the gate ending it.
+  The bank WAV is written without the reversed copies when on the Slicer.
+* `kit::build` creates one variant per (span, reverse, semis, cents, choke):
+  * choke 2 for notes of 0.26 beat or less (stutter retriggers cut each other), 0 otherwise;
+  * gate on, fades 3 ms in and 25 ms out;
+  * pitched slices (`chop_f0` on the decoded bank, the Slicer's own measurement) with tune on: semis = the u in round(shift) +- 3 minimising |f0 + u + tune_shift(tl, mode, 1.0, f0 + u, beat) - (f0 + shift)|;
+  * unpitched slices, or tune off: the shift exactly (semis and cents).
+  Variants are kept by use count up to 128 - root keys, then sorted by span. A dropped variant goes to the nearest kept one of the same span, else the nearest span.
+  Tuning on the Slicer is to the cent (amount 100 %). The chops' coarse "chords" mode, which kept the drift, is not reproduced.
+* Slicer changes:
+  * `"set"` of start or end on a non-contiguous slice table (a kit) moves only that slice; markers are rebuilt only for contiguous tables.
+  * `slicer_api::harmonic()` also skips `cinema` tracks and tracks that sing (lyric text, or note lyrics not starting with '@'), so a vocal melody or a noise sweep is never read as the chord.
+  * `slc_hype_at(drops, explicit)` is factored out of `daw_slc_hype` (one clip per drop, deduplicated) -> (track, kit, span).
+* chops.rs:
+  * `Vocal.clean` (per piece) comes from `cleanness(mono, s, e, rate, f0, level, typical)`:
+    * voiced: 0.5 + 0.5 x conf;
+    * unvoiced with zero-crossing rate > 0.12: 0.05;
+    * other unvoiced: 0.3;
+    * x0.5 under 60 ms, +0.1 from 150 ms;
+    * x0.4 under 35 % of the median level.
+    `clean_of(pi)` is 1 when it was not measured (hand-built vocals in tests).
+  * `word_score` is x(0.55 + 0.45 x word clean), and the hook word's stress term is weighted by its cleanness.
+  * `compose_edm`:
+    * the gated pool is stressed pieces with clean >= 0.35, then any clean piece;
+    * `stutter_piece` keeps the word's first syllable unless it is unclean;
+    * the answers are up to 2 non-stop, clean words of the hook line; phrase 1, 3, ... answers on beat 3.5 with the second answer and lands the bar-2 stutter on beat 4;
+    * `into_drop` (next_hot and the last bar) rolls from beat 2 at half the grid (at least 1/16 beat).
+  * `Edm.genre` feeds `genre_feel` -> (density x, stutter x, roll grid): trap / hip hop 1/6; bass genres 1/32 (x1.2 stutter); house / techno / trance 1/4 (x0.85); lo-fi / acoustic x0.55 / x0.4; "" = unchanged.
+* Medley:
+  * `ac::answer_gaps(notes, sung, 0.125)` drops chop notes over another acapella's sung lines in Vox::Both sections where the chop source is not the singer. The singer's own chops on its hook stay.
+  * `hype=off|clean|explicit` (only `hype_genre`: club genres + trap / hyperpop / future bass) puts `slc_hype_at` on every "drop" section start after the first section, and removes chop notes in the shout's span.
+  * The sentence gains "chops on Ling Slicer: N slices", "N left out to answer the vocal" and "; hype shout: <kit> before N drop(s)".
+  * ling/medley.ling has a HYPE SHOUT switch (`md_hype`, option `hype=clean`). `md_result` prints the sentence clause by clause: the summary and the vocal and chop clauses in their colour, then the flow / cinema / hype clauses, then the long lists one line each, 11 lines at most.
+* Tests:
+  * `cargo test -p ling-daw --lib chops` covers kit::tests (meant pitches through the Slicer's tuning, a reversed copy, the stutter choke, the unpitched shift, merging over the key cap, a real Slicer render on C then F within 0.3 semitone, a state round trip) and edm_tests (a breath scores low and is never chopped, the call repeats while the answer moves, denser rolls into a drop, the genre's triplet roll and density).
+  * `--lib acapella` covers answer_gaps.
+  * `--test chops_edm` renders every chop note through the track's own Slicer at its beat; at least 90 % land on the chord.
+  * `--test medley_acapella` covers the chops on the Slicer (at least 85 % on a sounding tone; 195 of 210 measured) and the new test `an_edm_medley_gets_one_hype_shout_per_drop_and_the_chops_answer_the_vocal`.
+
+## Production edits on the chops (chops/edits.rs, 2026-10-30)
+
+* **Option:** `edits=auto|light|more|off|<list>`, parsed by `edits::Which::parse`.
+  * `daw_chopx_make` reads it with `Opt`, and `medley_build` reads it with `opt`.
+  * Both look up only the keys they read, so an exe built before this ignores `edits=`. That is why the .ling UI (chops.ling `cx_options`, medley.ling `medley_opts`) can pass it with no new builtin.
+  * The state keys are `cx_edits` (shared by the Vocal Chops dialog and New AI Song's side column) and `md_edits`.
+* **Planning** happens once per song: `edits::plan(&[Spot], genre, &Which, &Content, seed) -> Vec<Vec<Kind>>`.
+  * A `Spot` is a section: its tag, beats and energy; whether it is `chopped`; its `song` (a medley's spine file: a change is a transition); `build`, `swell` and `riser` (what compose already did); and `sings` (an acapella sings it).
+  * The rules are positional first:
+    * a run-up to a Hot section gets Riser if it builds, else Sweep + Swell, and Pocket on odd drop indices;
+    * a section the energy falls out of (by 0.2 or more, or Hot into Break), or a song change, gets TapeStop or Throw (no two tape stops in a row);
+    * the last chopped section gets Dive, else Throw;
+    * a section that `sings` alone gets Response, every other one.
+  * Then there is a budget per role:
+    * Hot: 1 for the first, 2 after it, 3 when 32 beats or longer;
+    * Break: 2; Calm: 1 (energy 0.3 and up); Build: 0.
+  * The budget is drawn by `weight(Fam, Kind)` without the kinds the last section of that role had. HalfTime excludes DoubleTime and Flip, and Gate excludes Pad.
+  * `cap(k)` sets a song-wide limit, scaled by `Which::scale`. `Content::offers` filters by the vocal: loops need the Slicer and a clean sustained vowel; a flip needs three clean words; a swell needs the Slicer or `Vocal::rev`.
+* **Applying** runs per section: `edits::apply(&At, kinds, &mut main, &mut layer) -> Out { fx, sweeps, throws, pockets, used }`, in `ORDER` (span rewrites first, the section end last).
+  * Each edit returns false when it finds no place. Only placed edits go into `used`, which `tally` reports.
+  * `Ed::taken` stops two rewrites from stacking on one span.
+  * The notes stay Sampler slice notes. Flags go in a fourth lyric field, `@s:e:c:flags`, which `parse_slice` ignores. kit.rs `flags_of` reads them:
+    * `r` toggles reverse;
+    * `l` sets looped, with the span cut by `kit::loop_span`: rising zero crossings a whole number of f0 periods apart;
+    * `o` makes a one-shot (gate off);
+    * `x` uses choke group 3.
+    The kit's `Var` carries a play-flags byte.
+  * Tape stops and dives are `Note::bend` curves. The Slicer's `note_pitch` scales the read step, so they are varispeed. `tape_curve(g) = 12 log2(1 - 0.94 g)`, at most -36.
+  * `hold()` holds a syllable longer than its sound: an attack note (the span's start, gated) plus a looped note of its middle (30 % .. 80 %).
+* **Slicer fix:** a looped voice skipped its fade-in only on the first pass. The fade-in reapplied on every wrap: a 1.5 ms dip at the loop rate, a buzz. `Voice::wrapped` now stops it after the first pass. Nothing else changed in dsp/slicer.rs.
+* **Wiring:**
+  * **chops_api.rs:** a third track, "Vocal Chops edits · name" (`plays[ti] == 2`), joins the kit, the duck and the hp lane. After `chops_on_slicer` the code runs `dress_fx_track` (Vox Filter hp 0.8, Vox Reverb 0.3, Slicer attack 15 ms), `add_sweeps` (a Slicer `cutoff` lane on every chop track) and `add_throws` on the main track. `add_throws` is a Delay pushed last, with mix 0 and its mix lane opening one echo after the word, so the echo is the word's.
+  * **medley_api.rs:** composing is split into a pass that composes (`composed`) and a pass that edits (after the plan; `answer_gaps` also covers the fx notes).
+    * Throws in sections that sing go on the acapella's track (the last word of its last line).
+    * Response puts `edits::answer_notes` of another acapella's hook word into `sec_chops[other][i]`, at `response_at` (half a beat after a line, when the rest fits the word).
+    * The plain no-acapella path edits the slot notes, using `Vocal::from_chops` (one word per chop). Rolls keep the unedited copy (`roll_chops`).
+    * The edits tracks are `fx_t` and `acap_fx_t[ai]`, named "Chops edits · name".
+    * Pockets cut the notes of every medley MIDI clip (start >= start0) with `cut_pockets`. The acapellas keep singing.
+    * The tally goes on the end of the flow note ("; edits: ..."). medley.ling's `md_clause_kind` files it with the flow.
+* **Tests:**
+  * `cargo test -p ling-daw --lib chops::edits` covers the planner's rules (run-ups, endings, the budget and its variation, genre, content and option limits) and each edit's placement.
+  * `chops::kit` covers the flags and that a held loop never dips (the Slicer renders 2 s of a looped 220 Hz tone at a steady peak).
+  * `tests/chops_edm.rs` (`production_edits_*`) and `tests/medley_acapella.rs` (`a_medley_reports_its_edits_*`) run end to end.
+* **Limits:** there is no formant engine, so the chipmunk double is an octave of WSOLA plus a high-pass. The trance gate retriggers the loop rather than gating a sustained voice. Pockets in a song (Vocal Chops) cut only the chop tracks: the beat belongs to the user. Throws use an insert Delay, not a send, so the feedback can still carry a little of what came before the word.
+
 ## Medley with the AI Song engine, acapellas (api/medley_api.rs, medley/acapella.rs, 2026-10-28)
 
 * The build moved out of song_api.rs into `api/medley_api.rs` (`Daw::medley_build`; the song_api arm only calls it; `daw_song_medley_mix(genre)` -> [LUFS, brightness] for Mix AI). song_api helpers it uses became `pub(super)`: `instrument_for`, `apply_design`, `write_wav16`, `medley_phrases`, `title`, `call_num`. songgen.rs `build_roll` and `transition_fill` are `pub` (the medley calls them).
@@ -505,3 +599,31 @@ Every new parameter is neutral at its default; `tests/perf_ab.rs` (default instr
 * **aisong.ling**: rows REFERENCE (y+272; "+ its sound" adds the palette words to the description), GUIDE MIDI (y+322), FOLLOW IT (y+376), ACAPELLA (y+404: Browse / Clear; Words = Whisper into the empty lyrics box when `stt_available()`), each with a second info line (structure | story arc / emotional arc, the energy sparkline; story + details in its tooltip); the choices start at y+456. Arguments: `as_guide_arg` ("acapella:<path>" without a guide MIDI), `as_conf_arg` (0.25 for the acapella: tempo / key / chords), `as_fit_arg` ("midi": its layout), `as_lyr_arg` ("" with an acapella), `as_story_arg` (the user's story, else the MIDI's, the reference's, the acapella's; the plan gets the source's emotional arc as the model's "arc" field and `arc=` in the line). `as_plan_fix`: with an acapella voice=none, movements=1, chorus= its chorus loop. Story buttons under the STORY box (1-3 sources, the box shrinks to 44 px). THEME FROM SELECTION with nothing selected plays the guide MIDI's hook. States 24-25 read the acapella; after the build `daw_song_an_place` (as_voice = the audio track; SingTTS is skipped, an RVC voice may re-sing it); after the chops `as_aca_duck`. Mix AI gets the reference's LUFS (clamped -16..-6), brightness and width. Hooks: `as.guide:<mid>`, `as.ref:<audio>`, `as.acapella:<audio>`.
 * Tests: `cargo test -p ling-daw --lib -- songanalysis transcribe songan guide` (a MIDI form labelled intro / verse / pre / chorus x2 / outro with its letters, a snare roll -> build / drop, the energy rising into the chorus, a quiet-minor -> loud-major song = rise with a "Rising: ... minor intro ... major" story, story sentences read back for every arc, the hook x4, swing / half-time, a synthetic recording cut within a bar of its 6 sections with intro / verse / chorus labels, tempo / origin / quantize at 96 / 120 / 128 bpm, chords holding >= 75 % of the strong-beat notes in key with small voice motion, an acapella layout with a rest = drop) and `--test song_sources` (a written MIDI file through `daw_song_guide` / `daw_song_an_info` / `daw_song_plan`; Ling Voice sings 44 notes at 120 bpm, bounced to WAV: the tempo found, 44 of 44 notes within a semitone and a sixteenth (48 transcribed), A minor, chords holding the strong beats, planned on its layout "intro 4, verse 4, chorus 4, drop 8, verse 4, chorus 4, outro 4", built, placed with the first sung note within a sixteenth of the melody track's, chopped through `daw_chopx_make` with its syllables, the vol lane where the chops replace it).
 * Limits: the audio analysis assumes 4/4 and one tempo; vocal presence is the pitch tracker's (a mono lead synth counts too); the palette is a guess from band energies; acapella key changes use resampling (formants move) and only whole semitones; with a guide MIDI the acapella is placed at the first section after the intro (no per-section realignment); FOLLOW IT below 0.3 still does not borrow the MIDI's form (songgen's rule) unless LENGTH is Fit MIDI.
+
+## Ling Warp, Ling Master and the master chain (dsp/warp.rs, dsp/master.rs, api/mix_api.rs, ling/mixer.ling, 2026-10-30)
+
+* **Ling Warp** (`dsp/warp.rs`, `Warp`; user docs `docs/LING_WARP.md`): a 20 s stereo buffer and a read head whose delay is `(x - p(x)) * cycle` with `p` the slot's time shape (`time_at`, 24 shapes + drawn, always `p <= x` and `p >= x - 2`). Params (order = automation indices): `slot switch warp depth swing human vary seed xfade res mix`, then per slot `sN time / gate / len / filter / cut` (8 slots). Two heads: a jump of the target by more than 3 samples hands the head to the old one and crossfades (equal power, `xfade` 1-20 ms); a second jump during a fade waits for it to end (the new head runs on). Speed-following level (a stopped head fades out), 1.2 ms gate smoothing, filter blended over 12 ms by type weights. Swing moves the head by jumps (no pitch bend), the gate pattern is bent continuously; `human` jitters the gate per 16th; `vary` picks fills (`FILLS`) per cycle from `hash01(cycle, seed)`, weighted to the 4th / 2nd cycle. Transport: `set_transport` like the Volume Shaper (free-running when stopped). `view()` = 64 time points ((p+1)/2), 64 gate points, phase, active slot, wanted slot, fill on, fill start, speed, cycle beats. Commands `tpoint`, `gpoint`, `from_time`, `from_gate`, `load_config`; `info("config")` = drawn curves of all slots (empty when default). 34 presets set slot 1.
+* **Ling Master** (`dsp/master.rs`, `Master`; user docs `docs/LING_MASTER.md`): input -> LR4 split (3 / 4 bands, phase-compensated with LR4 all-passes, crossfaded in only when a band is not neutral, so the defaults are bit-identical to the Limiter) -> per band stereo-linked peak follower, 6 dB soft-knee downward ratio + upward lift (max 12 dB, faded out below -60 dBFS), gain, M/S width, solo -> mono below (side LR4 high-pass, mid all-pass) -> tanh sat -> soft clip -> the edmfx `Limiter` (`push` = its gain, `ceiling`, `lim rel`, `look`) -> output trim (<= 0 dB) -> `LoudMeter` + `TruePeak`. `command("prelimit", [1])` takes the limiter and trim out (AI Mix & Master's model render). `Master::limiter_params` / `out_gain` map its settings to the Limiter's names. 12 presets.
+* **Master chain**: the engine already ran `project.master_effects` (saved as `master_effects` in the project doc, automation lanes `fx<i>.<p>` in `master_auto`); the mixer's master block now lists the whole chain with the track rows' controls (`mixer_fx_row(-1, ...)`: move, remove, bypass, dry/wet, double-click opens), `+ Add FX`, and scrolls past half the panel. Master lanes are drawn under the last track in the Arranger (`arr_master_h`, `rowy_master`). The effect picker goes to three columns / shorter tiles when two columns do not fit the window.
+* **AI Mix & Master** (`mix_api.rs`): `master_limiter` = the last Ling Master that is on, else the last Limiter that is on; `set_master_limiter` drives it (a Ling Master gets output 0 dB), adds a Ling Master when the master has neither, and bypasses every other Limiter / Ling Master (never two limiters). The analysis render puts the chosen Ling Master in `prelimit` and folds its output trim into the master volume of `apply_tail`.
+* **Tests**: `cargo test -p ling-daw --lib -- warp:: master:: mix_api` and `--test master_chain` (causal shapes; tempo sync at 90 / 128 / 174 bpm read from a ramp input; no step above 4.5x the sine's own at every shape and at slot switches; pump / mix 0 / straight copy; deterministic variations; drawn curves round-trip; ceiling never passed (sample peak and true peak) for every preset and everything at maximum; LUFS of a -20 / -14 / -30 dBFS sine within 0.5 LU; neutral = Limiter bit for bit, flat band sum; band compression / upward / solo / width / mono below; chain order, bypass, params and drawn curves survive save / load; a render through Ling Warp + Ling Master follows the tempo and stays under -1 dBFS; no double limiting).
+
+## Ling Nova in the generators: producing, not just picking (novagen.rs, api/nova_api.rs, 2026-10-30)
+
+* **Entry points.** Everything runs from `Daw::nova_dress(t, secs, seed, switch)`, which New AI Song (song_api.rs build arm) and the Medley maker (medley_api.rs, after its design pass) already call per part. The signature is unchanged, so the medley gets all of it with no new hook. The song's context (`novagen::Ctx`: genre from the `ai.genre` meta, bpm, tonic from `song_key` or the notes, energy = `genre_design / 0.85`, seed) is read from the project inside `nova_ctx`.
+* **Choice.** `pick_seeded(genre, role, part, seed)` rolls among the role's candidates by the seed (`pick` = seed 0, the old behaviour). song_api's `instrument_in_tune` now takes the plan's seed and calls `instrument_for_seeded`; `instrument_for` stays as the seed-0 wrapper the medley uses. `AVOID` = Siren Screech. Outside `edm()` a curated `palette(genre, role)` decides (pop/reggaeton, synthwave, cinematic, ambient, lofi/hip hop, techno); every other genre gets no Nova. `plan_note` puts "Nova presets: ..." into `daw_song_plan`'s notes (it mirrors the build's roll: part index + seed % 3).
+* **Variant** (`novagen::variant`): only non-pitch parameters (no oct / semi / fine / bend / porta / pitch mod amounts); deterministic from seed ^ hash(name). `nova_apply_variant` tune-checks the variant on a scratch Nova first (`tunecheck::check`), and skips it when out of tune; the summary then says "factory". Free LFOs that feed a pitch destination are never synced. The drop movement takes the highest free LFO, the highest free macro not in the preset's `auto`, and the first free matrix slot (aux = that macro, so it is silent while the macro is 0).
+* **Lanes.** `nova_lanes` = `macro_lanes` + `story_lanes` + any other lane on a Nova parameter (articulation), in that priority, then `enforce_budget`. The generic "filter cutoff" lane song_api draws (`f1 cut` / `f2 cut` / `flt cut`) is dropped on Nova tracks; the story draws `f1 cut` only for low-pass filter types. Budget (`novagen::budget`): build and drop 3 lanes / span 0.9, low 2 / 0.45, mid 2 / 0.35, out 2 / 0.6; `moving_span` samples every 1/32 inside the section, 0.02 beats off each edge. Selector lanes (`lN div`) hold one value per section, changing at the boundaries.
+* **Layers.** For a `bass` preset that is not a sub, in an `edm()` genre (`nova_bass_layers`):
+  * The sub owner is any track whose name has the word "sub" or that plays a Nova sub preset (not the part or its siblings). If there is none, a "Sub Layer · Clean/Warm Sub" track is made. A later bass merges its `sub_line` into that layer only where the layer is silent (under 10 % overlap).
+  * The part and its siblings get `sub on` = 0 and a Param EQ band 1 low cut (24 dB) at 95 Hz, or 120 Hz for `SUB_HEAVY`.
+  * "Top Layer · <preset>" copies the part's Nova state with `top_settings`, plays only the drop notes at 0.55 of the part's volume, and gets a 600 Hz low cut. There is at most one per song (`tops()` = the growl families in dubstep, dnb, neurofunk, hardstyle, bass house, colour bass).
+  * Track names avoid the part's name ("Sub Layer", "Top Layer", "Pluck Double"), because tests/song.rs requires every "Growl Bass" / "Wobble Bass" track to carry Split Drive and OTT.
+* **Mix** (`nova_mix`): the Param EQ is pushed at the end of the chain (no fx-lane renumbering). A Duck route from the first drum track with notes 35 / 36 goes through `daw_duck_add`, with Ducker values from `novagen::ducker` (the duck_api.rs unit formulas). On pads and chords the generator's fader pump (a `vol` lane with more than 16 points) is removed when the Ducker goes on.
+* **Tests.** novagen.rs unit tests cover variants in tune, the budget, layers, variety, the palette, voicings and gates. tests/nova_gen.rs covers one sub owner in a dubstep song, the budget on built songs, different seeds giving different plan notes, and non-EDM palettes. `render_nova_songs` (ignored, `NOVA_SONG_RENDERS=<dir>`, optional `NOVA_SONG_ONLY=dubstep,pop`) writes the mix, the stems and a track list for measuring.
+
+## Import: Nova-aware picks, performance styles and Produce (importprod.rs, api/import_api.rs, importdlg.ling, 2026-10-30)
+* The import dialog has two pages, Parts and Production (720x540). The plugin kinds now include Ling Nova, Ling Chip and Ling Cinema. Their sound lists come from `instruments/Nova|Chip|Cinema` with the prefix stripped, which are the names `ai_import` uses. Before this change, the picker's chip and cinema picks were silently dropped because the dialog had no kind for them.
+* `ai_import::choose_seeded` / `pick_seeded` / `nova_for` choose a Nova preset first (`novagen::pick_seeded`, then `soundcat::pair_ok`), except for drums and for jazz, rock, folk and orchestral. `soundcat::palette` uses the same pick, so the prompt lists the Nova presets. `daw_ai_choose` takes an optional 4th argument (the seed), and `daw_ai_example` an optional genre (a bass-music example for EDM). Older exes ignore both extra arguments.
+* `daw_imp_produce(first, count, genre, "k=v;...")` runs these stages in order: analyse (key into `song_key`, sections via `fix_api::sections_of` unless the ruler is tagged), clean, perform (with the Articulator's local lanes for live player and expressive), roles (`daw_mix_set_role`), `nova_dress` per Nova track, ducking (`novagen::ducker` and `daw_duck_add` for non-Nova tracks), and the master (a Ling Master preset per genre, any Limiter bypassed). It writes `ai.genre` first, because Mix AI's space, Nova's context and Feel all read it. Mix AI is not called from here: `midi_import_finish` starts it, and `imp_tick` (in `jobs_tick`) applies it.
+* See docs/IMPORT.md for the user-facing description. The tests are in tests/import_produce.rs (LingAITune.mid as dubstep and as jazz, plus Mix AI) and the importprod / ai_import unit tests. The `imp.demo` / `imp.demo:1` hooks are in actions.ling.

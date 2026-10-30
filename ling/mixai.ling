@@ -106,11 +106,19 @@ fn mx_tick() {
         bind job = llm_generate_start(h, daw_mix_system(), daw_mix_prompt(), 500.0, 0.2, 0.9)
         if job == "" { st_set("mx_state", 2.0) return 0.0 }
         st_set("mx_job", job)
+        st_set("mx_t0", time_now())
         st_set("mx_state", 4.0)
     }
     if s == 4.0 {
         bind job = st_get("mx_job", "")
         bind part = llm_generate_poll(job)
+        if !llm_generate_done(job) && time_now() - st_get("mx_t0", time_now()) > ai_limit(60.0) {
+            llm_job_cancel(job)
+            st_set("mx_state", 2.0)
+            st_set("mx_msg", "Qwen took too long: the built-in role guesses are used.")
+            mx_replan()
+            return 0.0
+        }
         st_set("mx_msg", "Qwen is looking at the measurements ... " + num_str(str_len(part)) + " characters")
         if llm_generate_done(job) {
             println("[ai] mix reply: ", part)

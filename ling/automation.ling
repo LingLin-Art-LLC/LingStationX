@@ -18,8 +18,17 @@ fn arr_build_rows(n, row_h) {
         bind y = y + row_h + arr_extra(t)
         bind t = t + 1.0
     }
-    st_set("rowy_total", y)
+    # the master's lanes come after the last track
+    st_set("rowy_master", y)
+    st_set("rowy_total", y + arr_master_h())
     return y
+}
+
+# the master's automation block under the tracks: a title bar and its lanes (nothing when it has no lanes)
+fn arr_master_h() {
+    bind nl = len(daw_auto_lanes(0.0 - 1.0))
+    if nl < 0.5 { return 0.0 }
+    return 24.0 + nl * 64.0
 }
 
 # main row containing y (relative to the top of the scrolled content), or -1
@@ -272,6 +281,7 @@ fn auto_header(t, li, param, x, y, w, h, col) {
             ctx_open("autoremap", num_str(t), x + 20.0, y + 30.0)
         }
     }
+    if u_hot(x + w - 24.0, y + 4.0, 18.0, 18.0) { u_tip("Remove this automation lane") }
     if u_icon_button("adel" + num_str(t) + "_" + num_str(li), x + w - 24.0, y + 4.0, 18.0, 18.0, "x", 8.0, C_TEXT_DIM, false) {
         daw_undo_push()
         daw_auto_lane_remove(t, li)

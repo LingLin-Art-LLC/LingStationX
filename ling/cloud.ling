@@ -102,6 +102,12 @@ fn cl_fill() {
 }
 
 fn cloud_open() {
+    # LingStationX Online: you are signed in already, and Save puts the project in your studio (the page does the upload)
+    if st_get("web", 0.0) > 0.5 {
+        do_action("file.save")
+        st_set("status", "Saving to your studio ...")
+        return 0.0
+    }
     if daw_project_path() == "" {
         st_set("status", "Save to Cloud: save the project first (File > Save Project)")
         do_action("file.save")

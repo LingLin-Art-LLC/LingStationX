@@ -63,7 +63,8 @@ fn medley_opts() {
     bind sarc = list_get(md_story_arcs(), st_get("md_sarc", 0.0))
     bind r = "layering=" + num_str(lay) + ";rolls=" + num_str(st_get("md_rolls", 0.6)) + ";arc=" + sel(sarc == "none", "", sarc) + ";feelarc=" + list_get(md_arcs(), st_get("md_arc", 0.0)) + ";genre=" + list_get(md_genres(), st_get("md_genre", 1.0))
     bind r = r + ";chops=" + list_get(["off", "chops", "breakcore"], st_get("md_chops", 0.0)) + ";chopn=" + num_str(round(st_get("md_chopn", 8.0))) + ";choplen=" + num_str(st_get("md_choplen", 0.25)) + ";chopvar=" + num_str(st_get("md_chopvar", 0.5)) + ";chopick=" + list_get(["random", "best"], st_get("md_chopick", 0.0))
-    bind r = r + ";feel=" + num_str(st_get("md_feelamt", 0.7)) + ";registers=" + list_get(["layer", "guard", "off"], st_get("md_regs", 0.0)) + ";vocal=" + st_get("md_vocal", "") + ";recipes=" + num_str(sel(st_get("md_recipes", 1.0) > 0.5, 1.0, 0.0))
+    bind r = r + ";feel=" + num_str(st_get("md_feelamt", 0.7)) + ";registers=" + list_get(["layer", "guard", "off"], st_get("md_regs", 0.0)) + ";vocal=" + st_get("md_vocal", "") + ";recipes=" + num_str(sel(st_get("md_recipes", 1.0) > 0.5, 1.0, 0.0)) + ";cinema=" + num_str(sel(st_get("md_cinema", 1.0) > 0.5, 1.0, 0.0))
+    bind r = r + ";hype=" + sel(st_get("md_hype", 0.0) > 0.5, "clean", "off") + ";edits=" + list_get(["auto", "light", "off"], st_get("md_edits", 0.0))
     bind r = r + ";acap=" + md_acap_list(true) + ";acapx=" + md_acap_list(false) + ";replace=" + num_str(sel(st_get("md_replace", 1.0) > 0.5, 1.0, 0.0)) + ";stress=" + num_str(sel(st_get("md_stress", 1.0) > 0.5, st_get("md_stramt", 0.5), 0.0)) + ";stressways=" + list_get(["auto", "harmonies", "vocoder", "doubles"], st_get("md_strway", 0.0))
     return r + ";story=" + st_get("md_story", "")
 }
@@ -92,7 +93,11 @@ fn md_tick() {
             st_set("md_msg", st_get("md_msg", "") + "; mixed and mastered (" + num_str(n) + " moves)")
         } else { st_set("md_msg", st_get("md_msg", "") + "; mix skipped: " + list_get(p, 2)) }
         st_set("status", "Medley mixed")
-    } else { st_set("status", "Mixing the medley ... " + num_str(round(list_get(p, 0) * 100.0)) + " %") }
+    } else {
+        bind pct = num_str(round(list_get(p, 0) * 100.0)) + " %, " + num_str(floor(time_now() - st_get("md_mix_t0", time_now()))) + " s"
+        st_set("status", "Mixing the medley ... " + pct + " (every track is played once to measure it)")
+        st_set("md_mixline", "Mixing ... " + pct)
+    }
 }
 
 fn md_build() {
@@ -106,16 +111,30 @@ fn md_build() {
     if st_get("md_mix", 1.0) > 0.5 && str_starts_with(r, "M") {
         bind lu = daw_song_medley_mix(list_get(md_genres(), st_get("md_genre", 1.0)))
         daw_mix_style(list_get(lu, 0), list_get(lu, 1), 0.6, 0.55)
-        if daw_mix_start(0.0) { st_set("md_mixing", 1.0) }
+        if daw_mix_start(0.0) {
+            st_set("md_mixing", 1.0)
+            st_set("md_mix_t0", time_now())
+        }
     }
 }
 
 fn modal_medley() {
-    win_begin("Make Medley from MIDI Files", 1080.0, 714.0)
+    # a window narrower than 1090 px (1024 x 768) shows one column at a time, with two tabs: Music | Story & vocals
+    bind narrow = get_width() < 1090.0
+    bind page = sel(narrow, st_get("md_page", 0.0), 0.0 - 1.0)
+    win_begin("Make Medley from MIDI Files", sel(narrow, 652.0, 1080.0), 714.0)
     bind x = st_get("wx", 0.0)
     bind y = st_get("wy", 0.0)
     bind lx = x + 16.0
     ds_word(lx, y + 2.0, 12.0, "MEDLEY", ds_col("mod"), true)
+    if narrow {
+        if u_tab("md_pg0", lx + 110.0, y - 2.0, 90.0, 22.0, "Music", page < 0.5, 0.0) { st_set("md_page", 0.0) }
+        if u_tab("md_pg1", lx + 204.0, y - 2.0, 130.0, 22.0, "Story & vocals", page > 0.5, 0.0) { st_set("md_page", 1.0) }
+        if u_hot(lx + 110.0, y - 2.0, 224.0, 22.0) { u_tip("The window is narrow: the folder and the music on one tab, the story, feel, mix and acapellas on the other") }
+    }
+    bind mash = st_get("md_style", 1.0) > 0.5
+    bind cipher = st_get("md_mode", 0.0) > 1.5
+    if page < 0.5 {
     g_text(lx, y + 36.0, 12.0, C_TEXT_DIM, "Folder")
     bind dv = u_textfield("md_dir_f", lx + 90.0, y + 32.0, 420.0, 22.0, st_get("md_dir", ""))
     if st_get("focus", "") == "md_dir_f" { st_set("md_dir", dv) }
@@ -163,15 +182,19 @@ fn modal_medley() {
     g_text(lx + 350.0, by + 34.0, 12.0, C_TEXT_DIM, "Sounds")
     bind ng = u_combo("md_genre_c", lx + 410.0, by + 30.0, 198.0, 22.0, md_genres(), st_get("md_genre", 1.0))
     if ng >= 0.0 { st_set("md_genre", ng) }
-    th_wrap(lx + 90.0, by + 60.0, 518.0, 10.0, C_TEXT_DIM, "The story and feel (right) become the energy and mood of each section and a walk on the wheel of fifths: a fifth up or down, to the relative minor or major as the mood turns, a whole step up into the peak, home at the end. Every clip plays on the next patch of its part's role.", 3.0)
+    th_wrap(lx + 90.0, by + 60.0, 518.0, 10.0, C_TEXT_DIM, "The story and feel (Story & vocals) become the energy and mood of each section and a walk on the wheel of fifths: a fifth up or down, to the relative minor or major as the mood turns, a whole step up into the peak, home at the end. Every clip plays on the next patch of its part's role.", 3.0)
     # registers: a muddy bass up an octave, a shrill lead down, every layered part an octave of its own (register.rs)
     g_text(lx, by + 110.0, 12.0, C_TEXT_DIM, "Registers")
     bind rg = ds_selector("md_regs_s", lx + 90.0, by + 106.0, 11.0, ["own octaves", "guard only", "off"], st_get("md_regs", 0.0), ds_col("bind"), "Own octaves: a bass that sits too low for its patch (mud, a fart) goes up whole octaves, a lead or arp too high (shrill) comes down, and the layered parts are spread so no two share an octave - bass, chords, lead, arp sparkle - with the least movement (a pad may sit softer and wide behind; with no octave free a layer is left out). Guard only: just the muddy bass and the shrill lead. Off: the parts as written (a bass still kept on the keyboard). Shapes and keys never change: whole octaves only")
     if rg >= 0.0 { st_set("md_regs", rg) }
+    # the production edits on the chops (ling-daw chops/edits.rs): swells, tape stops, risers, gates, flips ... a few per section
+    g_text(lx + 410.0, by + 110.0, 12.0, C_TEXT_DIM, "Edits")
+    bind ed = ds_selector("md_edits_s", lx + 456.0, by + 107.0, 10.0, ["auto", "light", "off"], st_get("md_edits", 0.0), ds_col("mod"), "Production edits on the chops, chosen per section by the genre and where it sits: a reverse swell, a filter sweep or an air pocket into a drop, a pitch riser over a build, a tape stop or an echo throw where the energy falls or the song changes, a pitch dive at the end, and in the repeats an octave jump, a chipmunk double, a decaying stutter, half / double time, a trance gate, a sample flip, a vocal pad, ear candy, choke cuts, glides, call and response between acapellas. A few per section, never every bar. Light: half as many")
+    if ed >= 0.0 { st_set("md_edits", ed) }
     # vocal chops: a vocal cut into tuned chops, composed around the drums and the hook; breakcore adds chopped breaks
     bind cy0 = by + 144.0
     g_text(lx, cy0 + 4.0, 12.0, C_TEXT_DIM, "Vocal chops")
-    bind vc = ds_selector("md_chops_s", lx + 90.0, cy0, 11.0, ["off", "chops", "breakcore"], st_get("md_chops", 0.0), ds_col("lit"), "Chops: a vocal cut into syllables, each tuned on a sampler and played as a composed part - in the gaps of the beat and the hook, on chord tones, answering itself, stuttering at the phrase ends, layered a third or an octave up when it is loud. Breakcore: denser chops, stutters every bar and amen-style breaks (re-ordered slices, 1/32 snare rolls, double time under 110 bpm) in place of the files' drums. With acapellas the chops are cut from them (lyric-aware EDM chops)")
+    bind vc = ds_selector("md_chops_s", lx + 90.0, cy0, 11.0, ["off", "chops", "breakcore"], st_get("md_chops", 0.0), ds_col("lit"), "Chops: a vocal cut into syllables on a Ling Slicer (a slice per key, tuned to the chord at every beat) and played as a composed part - in the gaps of the beat and the hook, on chord tones, answering itself, stuttering at the phrase ends, layered a third or an octave up when it is loud. Breakcore: denser chops, stutters every bar and amen-style breaks (re-ordered slices, 1/32 snare rolls, double time under 110 bpm) in place of the files' drums. With acapellas the chops are cut from them (lyric-aware EDM chops)")
     if vc >= 0.0 { st_set("md_chops", vc) }
     bind nac = len(st_get("md_acaps", []))
     if st_get("md_chops", 0.0) > 0.5 && nac < 0.5 {
@@ -181,7 +204,7 @@ fn modal_medley() {
             bind vp = dlg_open("A vocal to chop", "wav,mp3,ogg,flac,aiff,m4a")
             if vp != "" { st_set("md_vocal", vp) }
         }
-        if u_hot(lx + 330.0, cy0, 278.0, 22.0) { u_tip("The vocal to chop. Empty: a vocal audio file in the MIDI folder, else syllables sung by Ling Voice (saved in the project's samples folder). Acapellas (right) replace it") }
+        if u_hot(lx + 330.0, cy0, 278.0, 22.0) { u_tip("The vocal to chop. Empty: a vocal audio file in the MIDI folder, else syllables sung by Ling Voice (saved in the project's samples folder). Acapellas (Story & vocals) replace it") }
         # how the chops are taken: how many, how long (and how much that varies), random transients or the strongest
         bind cy = cy0 + 34.0
         g_text(lx + 90.0, cy + 4.0, 11.0, C_TEXT_DIM, "Chops")
@@ -197,12 +220,14 @@ fn modal_medley() {
         if pk >= 0.0 { st_set("md_chopick", pk) }
         if u_hot(lx + 90.0, cy, 340.0, 22.0) { u_tip("How many chops are taken from the vocal (each section uses two of them, others in every section), their length, and how much it varies (up to a third .. three times). Every chop starts at a transient and ends at the quietest point near its length, fading out so it never clicks") }
     }
-    if nac > 0.5 { g_text_fit(lx + 330.0, cy0 + 4.0, 278.0, 10.0, C_TEXT_DIM, sel(st_get("md_replace", 1.0) > 0.5 || st_get("md_chops", 0.0) > 0.5, "cut from the acapellas (right)", "off: the acapellas sing throughout")) }
+    if nac > 0.5 { g_text_fit(lx + 330.0, cy0 + 4.0, 278.0, 10.0, C_TEXT_DIM, sel(st_get("md_replace", 1.0) > 0.5 || st_get("md_chops", 0.0) > 0.5, "cut from the acapellas", "off: the acapellas sing throughout")) }
 
+    }
     # ── the right column: the story, the feel, sound recipes, mix, acapellas ──
-    bind rx = x + 652.0
+    if page != 0.0 {
+    bind rx = sel(narrow, x + 16.0, x + 652.0)
     bind rw = 412.0
-    g_rect(x + 636.0, y + 30.0, 1.0, 600.0, C_POPUP_LINE)
+    if !narrow { g_rect(x + 636.0, y + 30.0, 1.0, 600.0, C_POPUP_LINE) }
     ds_word(rx, y + 34.0, 10.0, "STORY", ds_col("ink"), false)
     if u_button("md_story_write", rx + rw - 64.0, y + 30.0, 64.0, 20.0, sel(wr_busy() && st_get("wr_key", "") == "md_story", "Writing", "Write"), 0.0) {
         wr_start("story", "md_story", "md_story_box", "md_msg", wr_medley_story_prompt())
@@ -229,7 +254,10 @@ fn modal_medley() {
     if rcs >= 0.0 { st_set("md_recipes", rcs) }
     bind mx = ds_switch("md_mix_s", rx + 210.0, y + 196.0, 13.0, "MIX + MASTER", st_get("md_mix", 1.0) > 0.5, ds_col("ctl"), "After the build, Mix AI levels, pans and masters the project for the genre's loudness (as New AI Song does)")
     if mx >= 0.0 { st_set("md_mix", mx) }
-    th_wrap(rx, y + 218.0, rw, 10.0, C_TEXT_DIM, "Always: drum fills and crashes into every section, a snare roll and a noise sweep into each drop, the breath before it, the expression rules on every part.", 2.0)
+    bind cfx = ds_switch("md_cinema_s", rx, y + 220.0, 13.0, "CINEMA FX", st_get("md_cinema", 1.0) > 0.5, ds_col("mod"), "Ling Cinema on the transitions: an impact (and a sub drop) on every landing after a build, a downlifter out of the drops, a reverse swell into the downbeat the acapella comes back after the chops, a swipe across straight cuts between songs, ambience in the intro and the breaks (a braam in film music). Off: only the noise sweeps. Always: fills, crashes, a snare roll and a noise sweep into each drop, the breath before it")
+    if cfx >= 0.0 { st_set("md_cinema", cfx) }
+    bind hys = ds_switch("md_hype_s", rx + 210.0, y + 220.0, 13.0, "HYPE SHOUT", st_get("md_hype", 0.0) > 0.5, ds_col("mod"), "EDM and trap genres (house, trance, techno, dubstep, drum and bass, future bass, hyperpop, trap ...): a hype shout from the sample pack on a Ling Slicer track ends on the downbeat of each drop, one per drop - the trap 'yo' roll at 135-165 bpm, 'put your hands up' (clean) elsewhere; the chops make room for it. Other genres: none")
+    if hys >= 0.0 { st_set("md_hype", hys) }
     # the acapellas
     bind ay = y + 252.0
     ds_word(rx, ay, 10.0, "ACAPELLAS", ds_col("lit"), true)
@@ -266,6 +294,7 @@ fn modal_medley() {
         if u_hot(rx + 78.0, oy + 72.0, 90.0, 20.0) { u_tip("How many of the singing lines are stressed (the best first, at most two per section); from 70 % the harmonies sing above and below") }
     }
     th_wrap(rx, oy + 104.0, rw, 10.0, C_TEXT_DIM, "The medley takes the singer's tempo and key; every section's excerpt is fitted to its key by whole semitones; the chops are cut from the acapellas, tuned to the chords.", 3.0)
+    }
 
     # ── make ──
     bind gy = y + 640.0
@@ -278,6 +307,64 @@ fn modal_medley() {
             st_set("md_msg", sel(m == "", "No message with that passphrase (or the folder / phrase length differ from when it was made)", "The medley says: " + m))
         }
     }
-    if u_button("md_close", x + 1080.0 - 96.0, gy, 80.0, 30.0, "Close", 0.0) { modal_close() }
-    if st_get("md_msg", "") != "" { th_wrap(lx, y + 490.0, 608.0, 10.0, C_TEXT, st_get("md_msg", ""), 10.0) }
+    if u_button("md_close", x + sel(narrow, 652.0, 1080.0) - 96.0, gy, 80.0, 30.0, "Close", 0.0) { modal_close() }
+    # the mix runs after the build: its progress here, and a way to keep the medley unmixed
+    if st_get("md_mixing", 0.0) > 0.5 {
+        bind sx = x + sel(narrow, 652.0, 1080.0) - 196.0
+        if u_button("md_skipmix", sx, gy, 92.0, 30.0, "Skip mix", 0.0) {
+            daw_mix_cancel()
+            st_set("md_mixing", 0.0)
+            st_set("md_msg", st_get("md_msg", "") + "; mix skipped")
+            st_set("status", "Medley made (mix skipped)")
+        }
+        if u_hot(sx, gy, 92.0, 30.0) { u_tip("Stop the automatic mix: the medley stays as it was built") }
+        bind tx = lx + sel(cipher, 360.0, 180.0)
+        g_text_fit(tx, gy + 9.0, sx - tx - 10.0, 11.0, C_YELLOW, st_get("md_mixline", "Mixing ..."))
+    }
+    # the result lives under the music; the narrow Story & vocals tab has the acapellas there, so it only points to it
+    if st_get("md_msg", "") != "" {
+        if page > 0.5 { g_text_fit(lx, y + 616.0, 608.0, 10.0, C_TEXT_DIM, "The result is on the Music tab") }
+        else { md_result(lx, y + 490.0, 608.0, st_get("md_msg", "")) }
+    }
+}
+
+# what a clause of the build's sentence is about: 0 the summary, 1 the vocal / chops, 2 the flow (fills, cinema fx, hype shout, edits),
+# 3 the rest (the arrangement, sound design, recipes, Nova: long lists)
+fn md_clause_kind(i, p) {
+    if i < 0.5 { return 0.0 }
+    if str_starts_with(p, "acapellas:") || str_starts_with(p, "vocal plan") || str_starts_with(p, "chops") || str_starts_with(p, "vocal chops") || str_starts_with(p, "stressed lines") || str_starts_with(p, "no vocal chops") { return 1.0 }
+    if str_starts_with(p, "flow:") || str_starts_with(p, "cinema fx:") || str_starts_with(p, "hype shout") || str_starts_with(p, "edits:") || str_starts_with(p, "mixed") { return 2.0 }
+    return 3.0
+}
+
+# The build's sentence, clause by clause: the summary, then the vocal and the chops, then the flow (fills, cinema fx, the hype
+# shouts) - each wrapped on its own lines in its colour - and the long lists one line each, while there is room (11 lines)
+fn md_result(x, y, w, msg) {
+    bind parts = str_split(msg, ";")
+    if len(parts) < 1.5 {
+        th_wrap(x, y, w, 10.0, C_TEXT, msg, 10.0)
+        return 0.0
+    }
+    bind n = 0.0
+    bind pass = 0.0
+    while pass < 2.5 {
+        bind i = 0.0
+        while i < len(parts) {
+            bind p = str_trim(list_get(parts, i))
+            bind k = md_clause_kind(i, p)
+            bind mine = (pass < 0.5 && k < 1.5) || (pass > 0.5 && pass < 1.5 && k > 1.5 && k < 2.5) || (pass > 1.5 && k > 2.5)
+            if mine && p != "" && n < 11.0 {
+                bind col = C_TEXT_DIM
+                if k < 0.5 { bind col = C_TEXT }
+                if k > 0.5 && k < 1.5 { bind col = ds_col("mod") }
+                if k > 1.5 && k < 2.5 { bind col = ds_col("ctl") }
+                if k > 2.5 {
+                    g_text_fit(x, y + n * 13.0, w, 10.0, col, p)
+                    bind n = n + 1.0
+                } else { bind n = n + min(2.0, th_wrap(x, y + n * 13.0, w, 10.0, col, p, min(2.0, 11.0 - n))) }
+            }
+            bind i = i + 1.0
+        }
+        bind pass = pass + 1.0
+    }
 }

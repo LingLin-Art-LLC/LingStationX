@@ -1,0 +1,56 @@
+# ━━━ web.ling — LingStationX Online: Render Audio runs on the site ━━━
+# The browser engine renders a dense song far slower than real time, so in the web build a render is a request to the site (its native engine,
+# every core). The page does the talking: the program writes web/render_in.json (the project) and web/render_req.txt (the options); the page
+# answers by writing web/render_state.txt ("state|progress|seconds|message", state 1 running, 2 done, 3 failed, 4 cancelled) and hands the
+# finished file to the browser as a download. On the desktop these all call the daw_render_* builtins.
+
+fn web_on() { return st_get("web", 0.0) > 0.5 }
+
+fn web_rs() {
+    if file_exists("web/render_state.txt") { return str_split(read_file("web/render_state.txt"), "|") }
+    return ["0", "0", "0", ""]
+}
+
+fn rnd_state() {
+    if !web_on() { return daw_render_state() }
+    return to_number(list_get(web_rs(), 0))
+}
+
+fn rnd_progress() {
+    if !web_on() { return daw_render_progress() }
+    return to_number(list_get(web_rs(), 1))
+}
+
+fn rnd_elapsed() {
+    if !web_on() { return daw_render_elapsed() }
+    return to_number(list_get(web_rs(), 2))
+}
+
+fn rnd_message() {
+    if !web_on() { return daw_render_message() }
+    return list_get(web_rs(), 3)
+}
+
+fn rnd_ack() {
+    if !web_on() { daw_render_ack() return 0.0 }
+    write_file("web/render_state.txt", "0|0|0|")
+    return 0.0
+}
+
+fn rnd_cancel() {
+    if !web_on() { daw_render_cancel() return 0.0 }
+    write_file("web/render_cancel.txt", num_str(time_now()))
+    return 0.0
+}
+
+fn rnd_start(fp, s, e, tail, bits, fmt, q, stems, bundle) {
+    if !web_on() { return daw_render_start(fp, s, e, tail, bits, fmt, q, stems, bundle) }
+    bind cur = rnd_state()
+    if cur > 0.5 && cur < 1.5 { return 0.0 }
+    # the site renders the saved project: put it in the studio first (the page uploads it on Save)
+    do_action("file.save")
+    daw_project_save_copy("web/render_in.json")
+    write_file("web/render_state.txt", "1|0|0|")
+    write_file("web/render_req.txt", fmt + "\n" + num_str(bits) + "\n" + num_str(s) + "\n" + num_str(e) + "\n" + num_str(tail) + "\n" + num_str(q) + "\n" + num_str(stems) + "\n" + num_str(bundle) + "\n" + fs_basename(fp))
+    return 1.0
+}

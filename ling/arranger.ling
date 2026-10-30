@@ -93,13 +93,14 @@ fn arranger_view(x, y, w, h) {
     if !cp && u_hot(fx1, y + 5.0, fw, 22.0) { u_tip("While playing, the arranger scrolls to keep the playhead in view") }
     # tools row
     bind ty = y + 32.0
-    bind tools = ["Draw MIDI", "Select (Box)", "Move", "Slice"]
+    bind tools = ["Draw", "Select", "Move", "Slice"]
     bind icons = ["draw", "select", "move", "slice"]
     bind tool = st_get("atool", 1.0)
     bind i = 0.0
     bind tx = x + 12.0
-    bind tw = sel(cp, 30.0, 110.0)
     while i < 4.0 {
+        # each tool button is as wide as its word (the whole row fits a 930 px view at 110 % text)
+        bind tw = sel(cp, 30.0, g_text_w(12.0, list_get(tools, i)) + 40.0)
         bind on = tool == i
         bind hot = u_hot(tx, ty, tw, 22.0)
         px_rect(tx, ty, tw, 22.0, c_mix(C_BG_PANEL, 0.0, 0.3))
@@ -108,7 +109,7 @@ fn arranger_view(x, y, w, h) {
         if on { ds_brackets(tx, ty, tw, 22.0, 5.0, ds_col("call")) }
         icon_draw(list_get(icons, i), sel(cp, tx + tw * 0.5, tx + 16.0), ty + 11.0, 12.0, 14342874.0)
         if !cp { g_text(tx + 30.0, ty + 5.0, 12.0, C_TEXT, list_get(tools, i)) }
-        if hot { u_tip(list_get(["Draw MIDI clips (P)", "Select, box-select, move clips (E)", "Move clips only (Y)", "Slice a clip at the cursor (S)"], i)) }
+        if hot { u_tip(list_get(["Draw: drag in a lane to draw a MIDI clip (P)", "Select: click or box-select clips, drag to move them (E)", "Move clips only (Y)", "Slice a clip at the cursor (S)"], i)) }
         if hot && u_pressed() { st_set("atool", i) }
         bind tx = tx + tw + 6.0
         bind i = i + 1.0
@@ -167,6 +168,7 @@ fn arranger_canvas(x, y, w, h) {
     bind ay = sm_tick("ay", 0.0, hiy)
     bind inp_ok = u_hot(x, y, w, h)
     arr_build_rows(n, row_h)
+    bind mlanes = daw_auto_lanes(0.0 - 1.0)
 
     # wheel: vertical scroll / shift = horizontal / ctrl = zoom
     if inp_ok && u_scroll() != 0.0 {
@@ -257,6 +259,17 @@ fn arranger_canvas(x, y, w, h) {
         }
         bind t = t + 1.0
     }
+    # the master's automation lanes (master effects, master level) under the last track
+    if len(mlanes) > 0.5 {
+        bind mry = top + st_get("rowy_master", 0.0) - ay
+        g_rect_a(gx, mry, gw, 23.0, C_MASTER, 0.12)
+        bind li = 0.0
+        while li < len(mlanes) {
+            bind ly = mry + 24.0 + li * 64.0
+            if ly + 64.0 > top && ly < top + vh { auto_lane_draw(0.0 - 1.0, li, list_get(mlanes, li), gx, gw, ly, 64.0, ax, bw, C_MASTER) }
+            bind li = li + 1.0
+        }
+    }
     # marquee
     if st_get("a_drag", "") == "marquee" {
         bind mx0 = st_get("mq_x", 0.0)
@@ -310,6 +323,17 @@ fn arranger_canvas(x, y, w, h) {
             }
         }
         bind t = t + 1.0
+    }
+    if len(mlanes) > 0.5 {
+        bind mry = top + st_get("rowy_master", 0.0) - ay
+        g_rect_a(x, mry, shelf, 23.0, C_MASTER, 0.16)
+        g_text_fit(x + 12.0, mry + 5.0, shelf - 20.0, 12.0, C_MASTER, "Master automation")
+        if u_hot(x, mry, shelf, 23.0) { u_tip("Automation of the master: its level and the effects in the master chain (right-click a knob in a master effect to add a lane)") }
+        bind li = 0.0
+        while li < len(mlanes) {
+            auto_header(0.0 - 1.0, li, list_get(mlanes, li), x, mry + 24.0 + li * 64.0, shelf, 64.0, C_MASTER)
+            bind li = li + 1.0
+        }
     }
     u_unclip()
     bind td = st_get("tile_drag", 0.0 - 1.0)

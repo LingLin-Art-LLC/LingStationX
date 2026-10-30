@@ -271,7 +271,9 @@ def _ar(members):
 
 
 def linux_deb(dist, ver, out):
-    stage = find_stage(dist, "LingStationX-*-linux-x86_64")
+    larch = "aarch64" if platform.machine().lower() in ("arm64", "aarch64") else "x86_64"
+    darch = "arm64" if larch == "aarch64" else "amd64"
+    stage = find_stage(dist, f"LingStationX-*-linux-{larch}")
     if not stage or not (stage / "LingStationX").exists():
         raise SystemExit("no staged Linux folder in %s (python tools/build.py lin first)" % dist)
     out.mkdir(parents=True, exist_ok=True)
@@ -317,7 +319,7 @@ def linux_deb(dist, ver, out):
         installed += len(data)
     members.insert(0, ("./", None, 0o755))
     control = (
-        f"Package: lingstationx\nVersion: {dver}\nSection: sound\nPriority: optional\nArchitecture: amd64\n"
+        f"Package: lingstationx\nVersion: {dver}\nSection: sound\nPriority: optional\nArchitecture: {darch}\n"
         f"Installed-Size: {installed // 1024 + 1}\nMaintainer: Ling Lin <taellinglin@gmail.com>\nHomepage: https://ling-lang.org\n"
         "Depends: libc6, libasound2 | libasound2t64, libudev1, libxkbcommon0, libx11-6\n"
         "Recommends: ffmpeg\nSuggests: libwayland-client0\n"
@@ -329,7 +331,7 @@ def linux_deb(dist, ver, out):
     postinst = b"#!/bin/sh\nset -e\nif command -v update-desktop-database >/dev/null 2>&1; then update-desktop-database -q /usr/share/applications || true; fi\nexit 0\n"
     ctl = _tar_bytes([("./", None, 0o755), ("./control", control, 0o644), ("./postinst", postinst, 0o755)])
     data = _tar_bytes([("./" + p if not p.startswith("./") else p, d, m) for p, d, m in members])
-    deb = out / f"lingstationx_{dver}_amd64.deb"
+    deb = out / f"lingstationx_{dver}_{darch}.deb"
     deb.write_bytes(_ar([("debian-binary", b"2.0\n"), ("control.tar.gz", ctl), ("data.tar.gz", data)]))
     return deb
 

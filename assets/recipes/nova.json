@@ -1,0 +1,1024 @@
+{
+ "family": "Ling Nova",
+ "recipes": [
+  {
+   "id": "riddim_nova_a",
+   "name": "Nova Riddim A (hollow honk)",
+   "role": "bass",
+   "genres": [
+    "dubstep"
+   ],
+   "styles": [
+    "riddim"
+   ],
+   "tags": [
+    "nova",
+    "growl",
+    "riddim"
+   ],
+   "mood": {
+    "valence": -0.5,
+    "energy": 0.95
+   },
+   "priority": 0.45,
+   "description": "A hollow honking riddim (Ling Nova): sound A of a three-patch switching set.",
+   "inspired_by": "modern bass music: one Ling Nova preset per sound, its macros moved per section",
+   "techniques": [
+    "The preset's macro 2 is the movement: stepped on 1/16 notes in the drop, low elsewhere",
+    "Macro 1 opens through the build",
+    "Bars trade between sibling presets (call and response)"
+   ],
+   "instrument": "nova",
+   "base_patch": "instruments/Nova/Nova_Hollow_Riddim.ling",
+   "params": {},
+   "fx_chain": [
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.5,
+      "attack": 0.04,
+      "hold": 0.08,
+      "release": 0.18,
+      "curve": 0.35,
+      "mix": 1.0
+     },
+     "why": "the bass ducks under the kick"
+    }
+   ],
+   "automation": [
+    {
+     "target": "m1",
+     "sections": [
+      "build"
+     ],
+     "shape": "ramp_exp",
+     "range": [
+      0.1,
+      0.95
+     ],
+     "why": "the honk opens through the build"
+    },
+    {
+     "target": "m2",
+     "sections": [
+      "drop"
+     ],
+     "shape": "square",
+     "range": [
+      0.2,
+      1.0
+     ],
+     "why": "the step movement on 1/8 notes",
+     "period": 2
+    },
+    {
+     "target": "m2",
+     "sections": [
+      "low",
+      "low"
+     ],
+     "shape": "hold",
+     "range": [
+      0.1,
+      0.1
+     ],
+     "why": "still in the breaks"
+    }
+   ],
+   "composition": {
+    "mode": "pattern",
+    "register": [
+     28,
+     43
+    ],
+    "gate": 0.8,
+    "voicing": "single",
+    "patterns": [
+     {
+      "steps": "x-.o-.o.....x-o.",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     },
+     {
+      "steps": "x--.o-.o....b-o-",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     },
+     {
+      "steps": "x---------------",
+      "grid": "1/16",
+      "phases": [
+       "build",
+       "low",
+       "mid",
+       "out"
+      ]
+     }
+    ],
+    "pitch": {
+     "slides": 0.0,
+     "designed": "",
+     "vibrato": false
+    },
+    "rhythm": "1/16 and 1/8 hits with gaps, the snare beat left clear",
+    "note_lengths": "1/16 to 1/4",
+    "voicing_notes": "single notes: the root and its octave",
+    "switching": {
+     "set": [
+      "riddim_nova_a",
+      "riddim_nova_b",
+      "riddim_nova_c"
+     ],
+     "order": "AABA ACBC",
+     "unit": "bar",
+     "bars": 1
+    }
+   },
+   "mix": {
+    "level_db": -10,
+    "width": 0.4,
+    "mono_below_hz": 120,
+    "sidechain": {},
+    "reverb": 0.0,
+    "delay": 0.0,
+    "delay_beats": 0.75,
+    "pan": 0
+   },
+   "sources": [],
+   "notes": "Ling Nova preset Hollow Riddim"
+  },
+  {
+   "id": "riddim_nova_b",
+   "name": "Nova Riddim B (square stomp)",
+   "role": "bass",
+   "genres": [
+    "dubstep"
+   ],
+   "styles": [
+    "riddim"
+   ],
+   "tags": [
+    "nova",
+    "growl",
+    "riddim"
+   ],
+   "mood": {
+    "valence": -0.5,
+    "energy": 0.95
+   },
+   "priority": 0.45,
+   "description": "A stomping PWM square riddim (Ling Nova): sound B of the switching set.",
+   "inspired_by": "modern bass music: one Ling Nova preset per sound, its macros moved per section",
+   "techniques": [
+    "The preset's macro 2 is the movement: stepped on 1/16 notes in the drop, low elsewhere",
+    "Macro 1 opens through the build",
+    "Bars trade between sibling presets (call and response)"
+   ],
+   "instrument": "nova",
+   "base_patch": "instruments/Nova/Nova_Square_Stomp.ling",
+   "params": {},
+   "fx_chain": [
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.5,
+      "attack": 0.04,
+      "hold": 0.08,
+      "release": 0.18,
+      "curve": 0.35,
+      "mix": 1.0
+     },
+     "why": "the bass ducks under the kick"
+    }
+   ],
+   "automation": [
+    {
+     "target": "m1",
+     "sections": [
+      "build"
+     ],
+     "shape": "ramp_exp",
+     "range": [
+      0.1,
+      0.95
+     ],
+     "why": "the honk opens through the build"
+    },
+    {
+     "target": "m2",
+     "sections": [
+      "drop"
+     ],
+     "shape": "square",
+     "range": [
+      0.2,
+      1.0
+     ],
+     "why": "the step movement on 1/8 notes",
+     "period": 2
+    },
+    {
+     "target": "m2",
+     "sections": [
+      "low",
+      "low"
+     ],
+     "shape": "hold",
+     "range": [
+      0.1,
+      0.1
+     ],
+     "why": "still in the breaks"
+    }
+   ],
+   "composition": {
+    "mode": "pattern",
+    "register": [
+     28,
+     43
+    ],
+    "gate": 0.8,
+    "voicing": "single",
+    "patterns": [
+     {
+      "steps": "x-.o-.o.....x-o.",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     },
+     {
+      "steps": "x---------------",
+      "grid": "1/16",
+      "phases": [
+       "build",
+       "low",
+       "mid",
+       "out"
+      ]
+     }
+    ],
+    "pitch": {
+     "slides": 0.0,
+     "designed": "",
+     "vibrato": false
+    },
+    "rhythm": "1/16 and 1/8 hits with gaps, the snare beat left clear",
+    "note_lengths": "1/16 to 1/4",
+    "voicing_notes": "single notes: the root and its octave"
+   },
+   "mix": {
+    "level_db": -10,
+    "width": 0.4,
+    "mono_below_hz": 120,
+    "sidechain": {},
+    "reverb": 0.0,
+    "delay": 0.0,
+    "delay_beats": 0.75,
+    "pan": 0
+   },
+   "sources": [],
+   "notes": "Ling Nova preset Square Stomp"
+  },
+  {
+   "id": "riddim_nova_c",
+   "name": "Nova Riddim C (crunch)",
+   "role": "bass",
+   "genres": [
+    "dubstep"
+   ],
+   "styles": [
+    "riddim"
+   ],
+   "tags": [
+    "nova",
+    "growl",
+    "riddim"
+   ],
+   "mood": {
+    "valence": -0.5,
+    "energy": 0.95
+   },
+   "priority": 0.45,
+   "description": "A crunchy downsampled riddim (Ling Nova): sound C of the switching set.",
+   "inspired_by": "modern bass music: one Ling Nova preset per sound, its macros moved per section",
+   "techniques": [
+    "The preset's macro 2 is the movement: stepped on 1/16 notes in the drop, low elsewhere",
+    "Macro 1 opens through the build",
+    "Bars trade between sibling presets (call and response)"
+   ],
+   "instrument": "nova",
+   "base_patch": "instruments/Nova/Nova_Crunch_Riddim.ling",
+   "params": {},
+   "fx_chain": [
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.5,
+      "attack": 0.04,
+      "hold": 0.08,
+      "release": 0.18,
+      "curve": 0.35,
+      "mix": 1.0
+     },
+     "why": "the bass ducks under the kick"
+    }
+   ],
+   "automation": [
+    {
+     "target": "m1",
+     "sections": [
+      "build"
+     ],
+     "shape": "ramp_exp",
+     "range": [
+      0.1,
+      0.95
+     ],
+     "why": "the honk opens through the build"
+    },
+    {
+     "target": "m2",
+     "sections": [
+      "drop"
+     ],
+     "shape": "square",
+     "range": [
+      0.2,
+      1.0
+     ],
+     "why": "the step movement on 1/8 notes",
+     "period": 2
+    },
+    {
+     "target": "m2",
+     "sections": [
+      "low",
+      "low"
+     ],
+     "shape": "hold",
+     "range": [
+      0.1,
+      0.1
+     ],
+     "why": "still in the breaks"
+    }
+   ],
+   "composition": {
+    "mode": "pattern",
+    "register": [
+     28,
+     43
+    ],
+    "gate": 0.8,
+    "voicing": "single",
+    "patterns": [
+     {
+      "steps": "x-.o-.o.....x-o.",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     },
+     {
+      "steps": "x---------------",
+      "grid": "1/16",
+      "phases": [
+       "build",
+       "low",
+       "mid",
+       "out"
+      ]
+     }
+    ],
+    "pitch": {
+     "slides": 0.0,
+     "designed": "",
+     "vibrato": false
+    },
+    "rhythm": "1/16 and 1/8 hits with gaps, the snare beat left clear",
+    "note_lengths": "1/16 to 1/4",
+    "voicing_notes": "single notes: the root and its octave"
+   },
+   "mix": {
+    "level_db": -10,
+    "width": 0.4,
+    "mono_below_hz": 120,
+    "sidechain": {},
+    "reverb": 0.0,
+    "delay": 0.0,
+    "delay_beats": 0.75,
+    "pan": 0
+   },
+   "sources": [],
+   "notes": "Ling Nova preset Crunch Riddim"
+  },
+  {
+   "id": "nova_growl_a",
+   "name": "Nova Growl A (yoi)",
+   "role": "bass",
+   "genres": [
+    "dubstep"
+   ],
+   "styles": [
+    "brostep",
+    "melodic dubstep"
+   ],
+   "tags": [
+    "nova",
+    "growl",
+    "yoi"
+   ],
+   "mood": {
+    "valence": -0.5,
+    "energy": 0.95
+   },
+   "priority": 0.45,
+   "description": "A talking yoi growl (Ling Nova) trading bars with a colour-bass stab.",
+   "inspired_by": "modern bass music: one Ling Nova preset per sound, its macros moved per section",
+   "techniques": [
+    "The preset's macro 2 is the movement: stepped on 1/16 notes in the drop, low elsewhere",
+    "Macro 1 opens through the build",
+    "Bars trade between sibling presets (call and response)"
+   ],
+   "instrument": "nova",
+   "base_patch": "instruments/Nova/Nova_Yoi_Talker.ling",
+   "params": {},
+   "fx_chain": [
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.5,
+      "attack": 0.04,
+      "hold": 0.08,
+      "release": 0.18,
+      "curve": 0.35,
+      "mix": 1.0
+     },
+     "why": "the bass ducks under the kick"
+    }
+   ],
+   "automation": [
+    {
+     "target": "m1",
+     "sections": [
+      "build"
+     ],
+     "shape": "ramp_exp",
+     "range": [
+      0.1,
+      0.95
+     ],
+     "why": "the growl opens through the build"
+    },
+    {
+     "target": "m2",
+     "sections": [
+      "drop"
+     ],
+     "shape": "triangle",
+     "range": [
+      0.15,
+      0.95
+     ],
+     "why": "the growl moves on 1/8 notes",
+     "period": 2
+    },
+    {
+     "target": "m3",
+     "sections": [
+      "drop"
+     ],
+     "shape": "tail",
+     "range": [
+      0.5,
+      0.9
+     ],
+     "why": "more grit at the end of the drop",
+     "period": 16
+    }
+   ],
+   "composition": {
+    "mode": "pattern",
+    "register": [
+     28,
+     43
+    ],
+    "gate": 0.8,
+    "voicing": "single",
+    "patterns": [
+     {
+      "steps": "x-------x-o-..o-",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     },
+     {
+      "steps": "x---o-o-x-------",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     },
+     {
+      "steps": "x---------------",
+      "grid": "1/16",
+      "phases": [
+       "build",
+       "low",
+       "mid",
+       "out"
+      ]
+     }
+    ],
+    "pitch": {
+     "slides": 0.0,
+     "designed": "",
+     "vibrato": false
+    },
+    "rhythm": "1/16 and 1/8 hits with gaps, the snare beat left clear",
+    "note_lengths": "1/16 to 1/4",
+    "voicing_notes": "single notes: the root and its octave",
+    "switching": {
+     "set": [
+      "nova_growl_a",
+      "nova_colour_b"
+     ],
+     "order": "ABAB",
+     "unit": "bar",
+     "bars": 1
+    }
+   },
+   "mix": {
+    "level_db": -10,
+    "width": 0.4,
+    "mono_below_hz": 120,
+    "sidechain": {},
+    "reverb": 0.0,
+    "delay": 0.0,
+    "delay_beats": 0.75,
+    "pan": 0
+   },
+   "sources": [],
+   "notes": "Ling Nova preset Yoi Talker"
+  },
+  {
+   "id": "nova_colour_b",
+   "name": "Nova Colour B (chord stab)",
+   "role": "bass",
+   "genres": [
+    "dubstep",
+    "future bass"
+   ],
+   "styles": [
+    "melodic dubstep",
+    "colour bass"
+   ],
+   "tags": [
+    "nova",
+    "colour",
+    "chords"
+   ],
+   "mood": {
+    "valence": -0.5,
+    "energy": 0.95
+   },
+   "priority": 0.45,
+   "description": "A colour-bass chord stab (Ling Nova): the answer to the yoi growl.",
+   "inspired_by": "modern bass music: one Ling Nova preset per sound, its macros moved per section",
+   "techniques": [
+    "The preset's macro 2 is the movement: stepped on 1/16 notes in the drop, low elsewhere",
+    "Macro 1 opens through the build",
+    "Bars trade between sibling presets (call and response)"
+   ],
+   "instrument": "nova",
+   "base_patch": "instruments/Nova/Nova_Prism_Colour_Bass.ling",
+   "params": {},
+   "fx_chain": [
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.5,
+      "attack": 0.04,
+      "hold": 0.08,
+      "release": 0.18,
+      "curve": 0.35,
+      "mix": 1.0
+     },
+     "why": "the bass ducks under the kick"
+    }
+   ],
+   "automation": [
+    {
+     "target": "m1",
+     "sections": [
+      "build"
+     ],
+     "shape": "ramp_exp",
+     "range": [
+      0.2,
+      0.95
+     ],
+     "why": ""
+    },
+    {
+     "target": "m2",
+     "sections": [
+      "drop"
+     ],
+     "shape": "sine",
+     "range": [
+      0.1,
+      0.7
+     ],
+     "why": "a filter wobble on 1/4 notes",
+     "period": 1
+    }
+   ],
+   "composition": {
+    "mode": "pattern",
+    "register": [
+     40,
+     60
+    ],
+    "gate": 0.8,
+    "voicing": "spread",
+    "patterns": [
+     {
+      "steps": "x-o-..o-x-..o---",
+      "grid": "1/16",
+      "phases": [
+       "drop"
+      ]
+     },
+     {
+      "steps": "x---------------",
+      "grid": "1/16",
+      "phases": [
+       "build",
+       "low",
+       "mid",
+       "out"
+      ]
+     }
+    ],
+    "pitch": {
+     "slides": 0.0,
+     "designed": "",
+     "vibrato": false
+    },
+    "rhythm": "1/16 and 1/8 hits with gaps, the snare beat left clear",
+    "note_lengths": "1/16 to 1/4",
+    "voicing_notes": "single notes: the root and its octave"
+   },
+   "mix": {
+    "level_db": -10,
+    "width": 0.4,
+    "mono_below_hz": 120,
+    "sidechain": {},
+    "reverb": 0.0,
+    "delay": 0.0,
+    "delay_beats": 0.75,
+    "pan": 0
+   },
+   "sources": [],
+   "notes": "Ling Nova preset Prism Colour Bass"
+  },
+  {
+   "id": "nova_future_chords",
+   "name": "Nova Future Chords",
+   "role": "chord",
+   "genres": [
+    "future bass",
+    "dubstep"
+   ],
+   "styles": [
+    "kawaii future bass",
+    "melodic dubstep"
+   ],
+   "tags": [
+    "nova",
+    "chords",
+    "supersaw"
+   ],
+   "mood": {
+    "valence": 0.5,
+    "energy": 0.85
+   },
+   "priority": 0.4,
+   "description": "Wide future-bass chords on Ling Nova, swelling open through the build and pumping in the drop.",
+   "inspired_by": "future bass and festival EDM, on a Ling Nova preset",
+   "techniques": [
+    "Macro 1 opens the sound across the build",
+    "Macro 4 adds space in the breakdowns"
+   ],
+   "instrument": "nova",
+   "base_patch": "instruments/Nova/Nova_Future_Chord_Swell.ling",
+   "params": {},
+   "fx_chain": [
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.6,
+      "attack": 0.02,
+      "hold": 0.04,
+      "release": 0.3,
+      "curve": 0.5
+     },
+     "why": "the pump"
+    }
+   ],
+   "automation": [
+    {
+     "target": "m1",
+     "sections": [
+      "build"
+     ],
+     "shape": "ramp_exp",
+     "range": [
+      0.2,
+      0.9
+     ],
+     "why": "opens with the build"
+    },
+    {
+     "target": "m4",
+     "sections": [
+      "low",
+      "low"
+     ],
+     "shape": "hold",
+     "range": [
+      0.7,
+      0.7
+     ],
+     "why": "wet in the breaks"
+    },
+    {
+     "target": "m7",
+     "sections": [
+      "drop"
+     ],
+     "shape": "square",
+     "range": [
+      0.0,
+      0.6
+     ],
+     "why": "a filter wobble on alternate bars",
+     "period": 8
+    }
+   ],
+   "composition": {
+    "mode": "pattern",
+    "register": [
+     52,
+     79
+    ],
+    "gate": 0.9,
+    "voicing": "spread",
+    "patterns": [
+     {
+      "steps": "x-o-..o-x-..o---",
+      "grid": "1/16"
+     }
+    ],
+    "pitch": {
+     "vibrato": false
+    },
+    "rhythm": "as the preset's usage says",
+    "note_lengths": "1/16-1/2",
+    "voicing_notes": "spread"
+   },
+   "mix": {
+    "level_db": -12,
+    "width": 0.75,
+    "mono_below_hz": 140,
+    "sidechain": {},
+    "reverb": 0.2,
+    "delay": 0.15,
+    "delay_beats": 0.75,
+    "pan": 0
+   },
+   "sources": [],
+   "notes": "Ling Nova preset Future Chord Swell"
+  },
+  {
+   "id": "nova_supersaw_lead",
+   "name": "Nova Supersaw Lead",
+   "role": "lead",
+   "genres": [
+    "future bass",
+    "trance"
+   ],
+   "styles": [
+    "festival",
+    "melodic dubstep"
+   ],
+   "tags": [
+    "nova",
+    "supersaw",
+    "lead"
+   ],
+   "mood": {
+    "valence": 0.5,
+    "energy": 0.85
+   },
+   "priority": 0.4,
+   "description": "A huge Ling Nova supersaw lead for the drop topline.",
+   "inspired_by": "future bass and festival EDM, on a Ling Nova preset",
+   "techniques": [
+    "Macro 1 opens the sound across the build",
+    "Macro 4 adds space in the breakdowns"
+   ],
+   "instrument": "nova",
+   "base_patch": "instruments/Nova/Nova_Neon_Supersaw.ling",
+   "params": {},
+   "fx_chain": [
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.6,
+      "attack": 0.02,
+      "hold": 0.04,
+      "release": 0.3,
+      "curve": 0.5
+     },
+     "why": "the pump"
+    }
+   ],
+   "automation": [
+    {
+     "target": "m1",
+     "sections": [
+      "build"
+     ],
+     "shape": "ramp_exp",
+     "range": [
+      0.2,
+      0.9
+     ],
+     "why": "opens with the build"
+    },
+    {
+     "target": "m4",
+     "sections": [
+      "low",
+      "low"
+     ],
+     "shape": "hold",
+     "range": [
+      0.7,
+      0.7
+     ],
+     "why": "wet in the breaks"
+    }
+   ],
+   "composition": {
+    "mode": "melody",
+    "register": [
+     60,
+     84
+    ],
+    "gate": 0.9,
+    "voicing": "single",
+    "patterns": [
+     {
+      "steps": "n-n-n-n-n---n-n-",
+      "grid": "1/16"
+     }
+    ],
+    "pitch": {
+     "vibrato": true
+    },
+    "rhythm": "as the preset's usage says",
+    "note_lengths": "1/16-1/2",
+    "voicing_notes": "single"
+   },
+   "mix": {
+    "level_db": -12,
+    "width": 0.75,
+    "mono_below_hz": 140,
+    "sidechain": {},
+    "reverb": 0.2,
+    "delay": 0.15,
+    "delay_beats": 0.75,
+    "pan": 0
+   },
+   "sources": [],
+   "notes": "Ling Nova preset Neon Supersaw"
+  },
+  {
+   "id": "nova_crystal_pluck",
+   "name": "Nova Crystal Pluck",
+   "role": "arp",
+   "genres": [
+    "future bass"
+   ],
+   "styles": [
+    "kawaii future bass",
+    "tropical"
+   ],
+   "tags": [
+    "nova",
+    "pluck",
+    "arp"
+   ],
+   "mood": {
+    "valence": 0.5,
+    "energy": 0.85
+   },
+   "priority": 0.4,
+   "description": "A bright Ling Nova pluck arpeggio over the chords.",
+   "inspired_by": "future bass and festival EDM, on a Ling Nova preset",
+   "techniques": [
+    "Macro 1 opens the sound across the build",
+    "Macro 4 adds space in the breakdowns"
+   ],
+   "instrument": "nova",
+   "base_patch": "instruments/Nova/Nova_Crystal_Pluck.ling",
+   "params": {},
+   "fx_chain": [
+    {
+     "effect": "Ducker",
+     "params": {
+      "depth": 0.6,
+      "attack": 0.02,
+      "hold": 0.04,
+      "release": 0.3,
+      "curve": 0.5
+     },
+     "why": "the pump"
+    }
+   ],
+   "automation": [
+    {
+     "target": "m1",
+     "sections": [
+      "build"
+     ],
+     "shape": "ramp_exp",
+     "range": [
+      0.2,
+      0.9
+     ],
+     "why": "opens with the build"
+    },
+    {
+     "target": "m4",
+     "sections": [
+      "low",
+      "low"
+     ],
+     "shape": "hold",
+     "range": [
+      0.7,
+      0.7
+     ],
+     "why": "wet in the breaks"
+    }
+   ],
+   "composition": {
+    "mode": "pattern",
+    "register": [
+     60,
+     88
+    ],
+    "gate": 0.9,
+    "voicing": "triad",
+    "patterns": [
+     {
+      "steps": "n.n.nn.n.nn.n.n.",
+      "grid": "1/16"
+     }
+    ],
+    "pitch": {
+     "vibrato": false
+    },
+    "rhythm": "as the preset's usage says",
+    "note_lengths": "1/16-1/2",
+    "voicing_notes": "single",
+    "arp": {
+     "order": "updown",
+     "octaves": 1
+    }
+   },
+   "mix": {
+    "level_db": -12,
+    "width": 0.75,
+    "mono_below_hz": 140,
+    "sidechain": {},
+    "reverb": 0.2,
+    "delay": 0.15,
+    "delay_beats": 0.75,
+    "pan": 0
+   },
+   "sources": [],
+   "notes": "Ling Nova preset Crystal Pluck"
+  }
+ ]
+}

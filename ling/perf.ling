@@ -92,8 +92,9 @@ fn pf_header(x, y, w) {
     }
     # row 2 : launch quantize + auto
     bind ry = y + 44.0
-    g_text(x + 12.0, ry + 4.0, 11.0, C_TEXT_DIM, sel(cp, "Quantize", "Launch Quantize"))
-    bind names = sel(cp, ["OFF", "1/4", "1/2", "1B", "1BAR", "2BAR", "4BAR"], ["NONE", "1/4", "1/2", "1 BEAT", "1 BAR", "2 BARS", "4 BARS"])
+    g_text(x + 12.0, ry + 4.0, 11.0, C_TEXT_DIM, "Quantize")
+    if u_hot(x + 12.0, ry, 60.0, 20.0) { u_tip("Launch quantize: a launched clip starts on this grid") }
+    bind names = sel(cp, ["OFF", "1/4", "1/2", "1B", "1BAR", "2BAR", "4BAR"], ["NONE", "1/4", "1/2", "BEAT", "BAR", "2 BAR", "4 BAR"])
     bind vals = [0.0, 0.25, 0.5, 1.0, 4.0, 8.0, 16.0]
     bind q = daw_perf_quant()
     bind qi = 0.0
@@ -102,7 +103,7 @@ fn pf_header(x, y, w) {
         if abs(q - list_get(vals, i)) < 0.01 { bind qi = i }
         bind i = i + 1.0
     }
-    bind qx = x + sel(cp, 74.0, 108.0)
+    bind qx = x + 74.0
     bind nq = ds_selector("pf_qsel", qx, ry + 4.0, 10.0, names, qi, ds_col("bind"), "Launch quantize: clips start on this grid")
     if nq >= 0.0 { daw_perf_set_quant(list_get(vals, nq)) }
     bind ax = qx + ds_selector_w(10.0, names) + sel(cp, 8.0, 18.0)

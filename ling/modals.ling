@@ -5,6 +5,7 @@ fn modal_open(name) {
     st_set("modal_t0", st_get("now", 0.0))
     st_set("modal_tab", 0.0)
     st_set("focus", "")
+    st_set("pb_fire", "")
 }
 fn modal_close() {
     st_set("modal", "")
@@ -25,18 +26,28 @@ fn modal_text(title, kind, initial) {
 fn win_begin(title, w, h) {
     bind W = get_width()
     bind H = get_height()
-    bind x = floor((W - w) * 0.5)
-    bind y = floor((H - h) * 0.5) - 20.0
+    # a window larger than the screen keeps its title bar and its left side (the main buttons) on screen
+    bind x = max(4.0, floor((W - w) * 0.5))
+    bind y = max(4.0, floor((H - h) * 0.5) - 20.0)
     g_rect_a(0.0, 0.0, W, H, 0, 0.45)
     px_rrect(x + 3.0, y + 5.0, w, h, 8.0, 0, 0.5)
     g_rrect(x, y, w, h, 7.0, C_BG_PANEL)
     g_rframe(x, y, w, h, 7.0, C_POPUP_LINE)
+    st_set("win_f", st_get("frame", 0.0))
+    st_set("win_x0", x)
+    st_set("win_x1", min(x + w, W - 4.0))
+    st_set("win_y1", min(y + h, H - 4.0))
     g_rrect(x, y, w, 26.0, 7.0, 2434344.0)
     g_rect(x, y + 14.0, w, 12.0, 2434344.0)
     g_text(x + 12.0, y + 6.0, 13.0, C_TEXT_STRONG, title)
-    bind hot = u_hot(x + w - 26.0, y + 3.0, 20.0, 20.0)
-    if hot { g_rrect(x + w - 26.0, y + 3.0, 20.0, 20.0, 4.0, C_RED) }
-    icon_draw("x", x + w - 16.0, y + 13.0, 10.0, C_TEXT_STRONG)
+    # the close box stays on screen too
+    bind cbx = min(x + w, W - 4.0) - 26.0
+    bind hot = u_hot(cbx, y + 3.0, 20.0, 20.0)
+    if hot {
+        g_rrect(cbx, y + 3.0, 20.0, 20.0, 4.0, C_RED)
+        u_tip("Close (Esc)")
+    }
+    icon_draw("x", cbx + 10.0, y + 13.0, 10.0, C_TEXT_STRONG)
     if hot && u_pressed() { modal_close() }
     u_hsep(x, y + 26.0, w)
     st_set("wx", x)
@@ -67,6 +78,8 @@ fn u_textfield(id, x, y, w, h, value) {
     }
     bind v = value
     if focused { bind v = text_poll() }
+    if focused { bind v = tf_tab_step(id, v) }
+    tf_order_add(id)
     g_rrect(x, y, w, h, 3.0, C_BG_DEEP)
     g_rframe(x, y, w, h, 3.0, sel(focused, C_BLUE, C_LINE))
     bind shown = v
@@ -78,6 +91,30 @@ fn u_textfield(id, x, y, w, h, value) {
         if floor(st_get("now", 0.0) * 2.0) % 2.0 < 0.5 { g_rect(min(cx, x + w - 6.0), y + 4.0, 1.0, h - 8.0, C_TEXT_STRONG) }
     }
     return v
+}
+
+# Tab / Shift+Tab move the keyboard between the text boxes of a window, in the order they were drawn last frame
+fn tf_order_add(id) { st_set("tf_cur", st_get("tf_cur", "") + id + "|") }
+fn tf_order_frame() {
+    st_set("tf_prev", st_get("tf_cur", ""))
+    st_set("tf_cur", "")
+}
+fn tf_tab_step(id, v) {
+    if !key_pressed("tab") || st_get("tf_tab_f", 0.0 - 1.0) == st_get("frame", 0.0) { return v }
+    st_set("tf_tab_f", st_get("frame", 0.0))
+    bind ids = str_split(st_get("tf_prev", ""), "|")
+    bind n = len(ids) - 1.0
+    if n < 1.5 { return str_replace(v, "\t", "") }
+    bind i = 0.0
+    bind at = 0.0
+    while i < n {
+        if list_get(ids, i) == id { bind at = i }
+        bind i = i + 1.0
+    }
+    bind step = sel(key_down("lshift") || key_down("rshift"), n - 1.0, 1.0)
+    st_set("focus", list_get(ids, (at + step) % n))
+    st_set("text_owner", "")
+    return str_replace(v, "\t", "")
 }
 
 fn u_dots(n) {
@@ -135,6 +172,12 @@ fn modal_overlay() {
     else if m == "scripts" { modal_scripts() }
     else if m == "presets" { modal_presets() }
     else if m == "mix" { modal_mix() }
+    else if m == "palette" { modal_palette() }
+    # Tab with no text box active puts the keyboard in the window's first one
+    if st_get("focus", "") == "" && key_pressed("tab") && st_get("tf_prev", "") != "" { st_set("focus", list_get(str_split(st_get("tf_prev", ""), "|"), 0)) }
+    tf_order_frame()
+    dlg_footer_frame()
+    u_enter_frame()
     if key_pressed("escape") { modal_close() }
 }
 
@@ -267,14 +310,14 @@ fn modal_help() {
 }
 
 fn modal_shortcuts() {
-    win_begin("Keyboard Shortcuts", 700.0, 480.0)
+    win_begin("Keyboard Shortcuts", 700.0, min(540.0, get_height() - 40.0))
     bind x = st_get("wx", 0.0)
     bind y = st_get("wy", 0.0)
     bind cols = [
-        ["GLOBAL", "Space|Play / Pause", "Enter|Play from start", "Home / End|Rewind / jump to end", "R|Record", "L|Loop on / off", "F5 F6 F7 F8|Arranger / Params / Roll / Nodes", "F9 F10 F11 F12|Mixer / Settings / Perform / Side", "Tab|Next view (Shift: previous)", "F2|Rename track or clip", "Esc|Deselect", "+ / -|Zoom", ", / .|Grid finer / coarser", "Caps Lock|Typing keyboard = piano", "Shift+M / Shift+S|Mute / solo track"],
+        ["GLOBAL", "Space|Play / Pause", "Enter|Play from start", "Home / End|Rewind / jump to end", "R|Record", "L|Loop on / off", "F5 F6 F7 F8|Arrange / Params / Roll / Nodes", "F4 F11 F3|Tracker / Perform / Sheet", "F9 F10 F12|Mixer / Settings / Sidebar", "Tab|Next view (Shift: previous)", "F2|Rename track or clip", "Esc|Deselect", "+ / -|Zoom", ", / .|Grid finer / coarser", "Caps Lock|Typing keyboard = piano", "Shift+M / Shift+S|Mute / solo track"],
         ["FILE / EDIT", "Ctrl+N / O / S|New / Open / Save", "Ctrl+Shift+S|Save as", "Ctrl+I|Import audio / MIDI", "Ctrl+R|Render audio", "Ctrl+Z / Y|Undo / Redo", "Ctrl+C / X / V|Copy / Cut / Paste", "Ctrl+A|Select all", "Ctrl+B|Duplicate selection", "Ctrl+D|Duplicate track", "Ctrl+L|Loop", "Ctrl+P|Settings", "Delete|Delete selection", "F1|Help", "", ""],
         ["ARRANGER", "P|Draw MIDI", "E|Select", "Y|Move", "S|Slice", "Up / Down|Select track", "Left / Right|Nudge (Shift: bar)", "Ctrl+drag|Copy clip", "Ctrl+scroll|Zoom", "Shift+scroll|Scroll sideways", "", "PIANO ROLL", "P / E|Draw / Select", "Q / Shift+Q|Quantize / Humanize", "[ / ]|Note length", "Up / Down|Semitone (Ctrl: octave)", "Shift+click|Add to selection", "Shift+drag|Copy notes", "Ctrl+click key|Select all that note"],
-        ["PARAMETERS", "PageUp / PageDown|Previous / next preset", "", "PIANO KEYS (Caps Lock)", "A W S E D F T G Y H U J K|Play notes", "Z / X|Octave down / up"]
+        ["PARAMETERS", "PageUp / PageDown|Previous / next preset", "", "CREATE (Ctrl+Shift+...)", "P|Command palette", "N / L|AI Song / Medley", "B / R|Recipes / Re-automate", "M / C / G|Mix / Chops / Sing", "Ctrl+K|Ask the agent", "", "DIALOGS", "Enter / Esc|Main button / Close", "Tab|Next text box", "", "PIANO KEYS (Caps Lock)", "A W S E D F T G Y H U J K|Play notes", "Z / X|Octave down / up"]
     ]
     bind ci = 0.0
     bind cx = list_get([16.0, 176.0, 356.0, 536.0], 0)
@@ -284,12 +327,12 @@ fn modal_shortcuts() {
         while r < len(col) {
             bind row = list_get(col, r)
             bind bx = 16.0 + ci * 170.0
-            if r == 0.0 || row == "PIANO ROLL" || row == "PIANO KEYS (Caps Lock)" {
-                g_text(x + bx, y + 6.0 + r * 25.0, 11.0, C_TEXT_DIM, row)
+            if r == 0.0 || row == "PIANO ROLL" || row == "PIANO KEYS (Caps Lock)" || row == "CREATE (Ctrl+Shift+...)" || row == "DIALOGS" {
+                g_text(x + bx, y + 6.0 + r * 24.0, 11.0, C_TEXT_DIM, row)
             } else if row != "" {
                 bind parts = str_split(row, "|")
-                g_text(x + bx, y + 6.0 + r * 25.0, 11.0, C_YELLOW, list_get(parts, 0))
-                g_text_fit(x + bx, y + 6.0 + r * 25.0 + 12.0, 160.0, 11.0, C_TEXT, list_get(parts, 1))
+                g_text(x + bx, y + 6.0 + r * 24.0, 11.0, C_YELLOW, list_get(parts, 0))
+                g_text_fit(x + bx, y + 6.0 + r * 24.0 + 12.0, 160.0, 11.0, C_TEXT, list_get(parts, 1))
             }
             bind r = r + 1.0
         }
@@ -834,6 +877,12 @@ fn modal_fxpicker() {
     bind rows = ceil(n / cols)
     bind cw = 262.0
     bind ch = 58.0
+    if 78.0 + rows * (ch + 10.0) > get_height() - 30.0 {
+        bind cols = 3.0
+        bind rows = ceil(n / cols)
+        bind cw = min(262.0, floor((get_width() - 72.0) / 3.0))
+        bind ch = clampf(floor((get_height() - 108.0) / rows) - 10.0, 34.0, 58.0)
+    }
     win_begin("Add Effect", 32.0 + cols * cw + (cols - 1.0) * 10.0, 78.0 + rows * (ch + 10.0))
     bind x = st_get("wx", 0.0)
     bind y = st_get("wy", 0.0)
@@ -849,9 +898,14 @@ fn modal_fxpicker() {
         g_rrect(cx, cy, cw, ch, 6.0, c_mix(C_BG_PANEL, col, sel(hot, 0.24, 0.09)))
         g_rframe(cx, cy, cw, ch, 6.0, c_mix(C_BG_PANEL, col, sel(hot, 0.95, 0.4)))
         g_rect(cx + 1.0, cy + 9.0, 3.0, ch - 18.0, col)
-        ki_icon(nm, cx + 38.0, cy + ch * 0.5, 40.0)
-        g_text(cx + 68.0, cy + 11.0, 14.0, C_TEXT_STRONG, nm)
-        g_text_fit(cx + 68.0, cy + 33.0, cw - 78.0, 10.0, C_TEXT_DIM, ki_blurb(nm))
+        ki_icon(nm, cx + 38.0, cy + ch * 0.5, min(40.0, ch - 8.0))
+        if ch >= 44.0 {
+            g_text(cx + 68.0, cy + floor((ch - 36.0) * 0.5), 14.0, C_TEXT_STRONG, nm)
+            g_text_fit(cx + 68.0, cy + floor((ch - 36.0) * 0.5) + 22.0, cw - 78.0, 10.0, C_TEXT_DIM, ki_blurb(nm))
+        } else {
+            g_text(cx + 68.0, cy + floor((ch - 14.0) * 0.5), 14.0, C_TEXT_STRONG, nm)
+            if hot { u_tip(ki_blurb(nm)) }
+        }
         if hot && u_pressed() {
             daw_undo_push()
             daw_fx_add(tgt, nm)
@@ -952,12 +1006,13 @@ fn modal_render() {
     bind tl = st_get("rnd_tail", 2.0)
     bind nv = u_dragval("rnd_tail", x + 110.0, y + 108.0, 70.0, 22.0, tl, 0.0, 30.0, 0.05, fmt1(tl))
     if u_has(nv) { st_set("rnd_tail", nv) }
-    if u_check("rnd_stems_c", x + 170.0, y + 144.0, "Stems (file per track)", st_get("rnd_stems", 0.0) > 0.5 || st_get("rnd_bundle", 0.0) > 0.5) {
+    if u_check("rnd_stems_c", x + 170.0, y + 144.0, "Stems", st_get("rnd_stems", 0.0) > 0.5 || st_get("rnd_bundle", 0.0) > 0.5) {
         st_set("rnd_stems", 1.0 - st_get("rnd_stems", 0.0))
         st_set("rnd_bundle", 0.0)
     }
-    if u_check("rnd_bundle_c", x + 340.0, y + 144.0, "Bundle for other DAWs", st_get("rnd_bundle", 0.0) > 0.5) { st_set("rnd_bundle", 1.0 - st_get("rnd_bundle", 0.0)) }
-    if u_hot(x + 340.0, y + 144.0, 140.0, 20.0) { u_tip("Stems plus MIDI, instrument patches and soundfonts, parameters (params.json) and a .dawproject file, in one folder: for FL Studio, Ableton, Bitwig, Studio One...") }
+    if u_hot(x + 170.0, y + 142.0, 90.0, 20.0) { u_tip("Stems: one audio file per track") }
+    if u_check("rnd_bundle_c", x + 270.0, y + 144.0, "DAW bundle", st_get("rnd_bundle", 0.0) > 0.5) { st_set("rnd_bundle", 1.0 - st_get("rnd_bundle", 0.0)) }
+    if u_hot(x + 270.0, y + 142.0, 120.0, 20.0) { u_tip("Stems plus MIDI, instrument patches and soundfonts, parameters (params.json) and a .dawproject file, in one folder: for FL Studio, Ableton, Bitwig, Studio One...") }
     g_text(x + 16.0, y + 146.0, 12.0, C_TEXT_DIM, "Output file")
     bind fp = st_get("rnd_path", "")
     bind fp2 = u_textfield("rnd_path_f", x + 16.0, y + 164.0, 360.0, 24.0, fp)
@@ -972,12 +1027,12 @@ fn modal_render() {
         bind p = dlg_save("Render audio", ext, path_base(render_default_path(ext)), sdir)
         if p != "" { st_set("rnd_path", p) }
     }
-    bind rs = daw_render_state()
+    bind rs = rnd_state()
     if rs > 0.5 {
         # finished / failed / cancelled: report it once
         if rs > 1.5 {
-            bind msg = daw_render_message()
-            daw_render_ack()
+            bind msg = rnd_message()
+            rnd_ack()
             if rs < 2.5 {
                 st_set("status", msg)
                 st_set("rnd_msg", "")
@@ -986,14 +1041,14 @@ fn modal_render() {
             return 0.0
         }
         # running: progress bar, elapsed time and ETA
-        bind pg = daw_render_progress()
-        bind el = daw_render_elapsed()
+        bind pg = rnd_progress()
+        bind el = rnd_elapsed()
         g_text(x + 16.0, y + 206.0, 12.0, C_TEXT_DIM, sel(pg > 0.985, "Encoding file...", "Rendering..."))
         g_rrect(x + 16.0, y + 226.0, 448.0, 14.0, 5.0, C_BG_DEEP)
         g_rrect(x + 16.0, y + 226.0, max(6.0, 448.0 * pg), 14.0, 5.0, C_GREEN)
         bind eta = sel(pg > 0.02, el * (1.0 - pg) / pg, 0.0)
         g_text(x + 16.0, y + 246.0, 11.0, C_TEXT, num_str(round(pg * 100.0)) + "%   " + fmt1(el) + " s elapsed" + sel(pg > 0.02 && pg < 0.985, "   ~" + fmt1(eta) + " s left", ""))
-        if u_button("rnd_abort", x + 190.0, y + 270.0, 100.0, 28.0, "Cancel render", 0.0) { daw_render_cancel() }
+        if u_button("rnd_abort", x + 190.0, y + 270.0, 100.0, 28.0, "Cancel render", 0.0) { rnd_cancel() }
         return 0.0
     }
     bind go = u_button("rnd_go", x + 150.0, y + 270.0, 120.0, 28.0, "Render", C_SEL)
@@ -1010,7 +1065,7 @@ fn modal_render() {
             bind bits = list_get([16.0, 24.0, 32.0, 16.0, 24.0, 16.0], fi)
             bind fmtname = sel(fi < 2.5, "wav", sel(fi < 4.5, "flac", "ogg"))
             st_set("rnd_msg", "")
-            if daw_render_start(fp, st_get("rnd_s", 0.0), st_get("rnd_e", 0.0), st_get("rnd_tail", 2.0), bits, fmtname, st_get("rnd_qual", 0.6), st_get("rnd_stems", 0.0), st_get("rnd_bundle", 0.0)) < 0.5 { st_set("rnd_msg", "A render is already running.") }
+            if rnd_start(fp, st_get("rnd_s", 0.0), st_get("rnd_e", 0.0), st_get("rnd_tail", 2.0), bits, fmtname, st_get("rnd_qual", 0.6), st_get("rnd_stems", 0.0), st_get("rnd_bundle", 0.0)) < 0.5 { st_set("rnd_msg", "A render is already running.") }
         }
     }
 }
@@ -1134,6 +1189,8 @@ fn u_textarea(id, x, y, w, h, value) {
         st_set("text_owner", id)
     }
     bind v = value
+    if focused { bind v = tf_tab_step(id, v) }
+    tf_order_add(id)
     if focused {
         if key_pressed("enter") { text_set(text_get() + "\n") }
         if (key_down("lctrl") || key_down("rctrl")) && key_pressed("v") { text_set(text_get() + str_replace(daw_clipboard_get(), "\r", "")) }

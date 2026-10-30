@@ -165,7 +165,7 @@ fn knob_action(a) {
     if a == "kn.auto" {
         daw_undo_push()
         kn_ensure_lane()
-        st_set("status", "Automation lane created for " + nm + sel(t < 0.0, " (master: program it with Program shape)", ""))
+        st_set("status", "Automation lane created for " + nm + sel(t < 0.0, " (master: its lanes are under the last track in the Arranger)", ""))
     }
     else if a == "kn.show" { kn_show_lane() }
     else if a == "kn.unauto" {

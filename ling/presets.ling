@@ -11,6 +11,10 @@ fn pc_sources(kind) {
     if kind == "drums" { return [mine, ["instruments", "", "drums"]] }
     # Ling Cinema's presets are built in (instruments/Cinema holds the same sounds as files for the song generator)
     if kind == "cinema" { return [mine] }
+    # Ling Nova's presets are built in too (instruments/Nova holds them as files for the generators)
+    if kind == "nova" { return [mine] }
+    # the Ling Slicer's kits are built in (they point at samples/); a saved patch would not carry its file
+    if kind == "slicer" { return [] }
     return [mine, ["instruments", "", "synth"], ["instruments/Electronic GM", "Electronic: ", "synth"], ["instruments/GM", "GM: ", "synth"]]
 }
 
@@ -59,6 +63,8 @@ fn pc_build(kind) {
 fn pb_current(t) {
     bind cur = st_get("pc_cur" + num_str(t), "")
     if cur == "" { bind cur = daw_meta_get("preset." + daw_track_name(t)) }
+    # the Slicer knows its loaded kit (daw_inst_info "kit"; other instruments are not asked)
+    if cur == "" && daw_track_kind(t) == "slicer" { bind cur = daw_inst_info(t, "kit") }
     if cur == "" && daw_track_patch(t) != "" { bind cur = pc_clean(path_base(daw_track_patch(t)), "") }
     return cur
 }
@@ -387,8 +393,8 @@ fn modal_presets() {
 }
 
 # ── plugin (instrument type) chooser ────────────────────────────────────────
-fn plugin_kinds() { return ["synth", "drums", "growl", "voice", "prism", "pluck", "chip", "cinema", "sf2", "sampler"] }
-fn plugin_names() { return ["Ling Synth X", "Ling Membrane (drums)", "Ling Growl", "Ling Voice", "Ling Prism", "Ling Pluck (strings)", "Ling Chip (8-bit / 16-bit)", "Ling Cinema (sound effects)", "SoundFont (.sf2)...", "Sampler (your own samples)"] }
+fn plugin_kinds() { return ["synth", "drums", "growl", "voice", "prism", "pluck", "chip", "cinema", "nova", "slicer", "sf2", "sampler"] }
+fn plugin_names() { return ["Ling Synth X", "Ling Membrane (drums)", "Ling Growl", "Ling Voice", "Ling Prism", "Ling Pluck (strings)", "Ling Chip (8-bit / 16-bit)", "Ling Cinema (sound effects)", "Ling Nova (wavetable)", "Ling Slicer (chop a sample)", "SoundFont (.sf2)...", "Sampler (your own samples)"] }
 
 # swap the instrument of a track; clips, mixer, effects and automation stay.
 # The swap is queued and done at the start of the next frame: the panel being drawn still reads the old instrument's parameters.

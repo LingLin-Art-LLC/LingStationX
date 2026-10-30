@@ -4,11 +4,25 @@
 
 fn ai_enabled() { return daw_ai_available() }
 
+# how long a Qwen job may run before the built-in backup takes over (Settings key ai_limit scales it; 0 = the default)
+fn ai_limit(secs) {
+    bind k = st_get("ai_limit", 0.0)
+    return sel(k > 0.01, secs * k, secs)
+}
+
+# the import dialog's backup: the same picker by the rules, for the guessed genre
+fn ai_rules_fallback(why) {
+    st_set("ai_state", 0.0)
+    st_set("ai_genre", daw_ai_guess_genre(st_get("imp_path", "")))
+    ai_apply("")
+    st_set("ai_msg", st_get("ai_msg", "") + " (" + why + ": chosen by the rules)")
+}
+
 # the model files: the saved choice, else the usual places
 fn ai_gguf() {
     bind saved = st_get("ai_gguf", "")
     if saved != "" && file_exists(saved) { return saved }
-    bind cands = ["assets/models/Qwen3-1.7B-Q8_0.gguf", "assets/models/Qwen3-0.6B-Q8_0.gguf", "assets/models/Qwen3-4B-Q4_K_M.gguf"]
+    bind cands = ["assets/models/Qwen3-1.7B-Q8_0.gguf", "assets/models/Qwen3-0.6B-Q8_0.gguf", "assets/models/Qwen3-4B-Q4_K_M.gguf", "../Models/Qwen3-1.7B-Q8_0.gguf", "../Models/Qwen3-0.6B-Q8_0.gguf", "../Models/Qwen3-4B-Q4_K_M.gguf", "../../../../Models/Qwen3-1.7B-Q8_0.gguf", "../../../../Models/Qwen3-0.6B-Q8_0.gguf", "../../../../Models/Qwen3-4B-Q4_K_M.gguf"]
     bind i = 0.0
     while i < len(cands) {
         if file_exists(list_get(cands, i)) { return list_get(cands, i) }
@@ -66,12 +80,12 @@ fn ai_plugin_guide_old() {
 }
 
 fn ai_system(genre) {
-    return ai_plugin_guide(genre) + "You are a music producer. For each numbered part of a song, say its musical role, using only the roles you are given. Answer with one JSON object and nothing else, like {\"style\": \"deep house\", \"parts\": [{\"part\": 0, \"role\": \"drums\"}, {\"part\": 1, \"role\": \"sub bass\"}]}. Low single-note parts are basses, sustained chords are pads or strings, short high notes are plucks or arps, single-note lines in the middle or high register are leads. Drum parts are drums."
+    return ai_plugin_guide(genre) + "Ling Nova plays the electronic parts of the club genres (dubstep, drum and bass, house, trance, hardstyle, hyperpop): growl, wobble, reese and sub basses, supersaw and screech leads, plucks, stabs and pads; jazz, rock, folk and orchestral music keep their acoustic General MIDI sounds, so name the role the part plays and the right instrument follows. You are a music producer. For each numbered part of a song, say its musical role, using only the roles you are given. Answer with one JSON object and nothing else, like {\"style\": \"deep house\", \"parts\": [{\"part\": 0, \"role\": \"drums\"}, {\"part\": 1, \"role\": \"sub bass\"}]}. Low single-note parts are basses, sustained chords are pads or strings, short high notes are plucks or arps, single-note lines in the middle or high register are leads. Every part says its voices: mono (one note at a time) or poly (chords, notes ringing over each other). Basses, 808s, subs and leads are mono sounds (Nova's mono and legato voices play one note at a time): give a poly part a pad, chords, stab chord, keys, pluck or arp role, never a bass or a lead, or its chords lose notes. Drum parts are drums."
 }
 
 # one worked example, so even a small model copies the exact shape
 fn ai_example() {
-    bind ex = daw_ai_example()
+    bind ex = daw_ai_example(st_get("ai_genre", ""))
     return "<|user|>
 " + list_get(ex, 0.0) + "
 <|assistant|>
@@ -98,7 +112,9 @@ fn ai_find(names, want) {
 # the import dialog's "Ask Qwen" button
 fn ai_start() {
     if !ai_enabled() {
-        st_set("ai_msg", "This build has no language-model support (build ling with --features llm-cuda)")
+        # no model in this build: the same picker by the rules, for the guessed genre (Nova presets in the club genres)
+        st_set("ai_genre", daw_ai_guess_genre(st_get("imp_path", "")))
+        ai_apply("")
         return 0.0
     }
     st_set("ai_state", 1.0)
@@ -114,7 +130,10 @@ fn ai_tick() {
         if st_get("ai_wait", 0.0) < 1.5 { st_set("ai_wait", st_get("ai_wait", 0.0) + 1.0) return 0.0 }
         st_set("ai_wait", 0.0)
         bind h = ai_load()
-        if h < 0.0 { st_set("ai_state", 0.0) return 0.0 }
+        if h < 0.0 {
+            ai_rules_fallback("no model")
+            return 0.0
+        }
         # first the genre, then the instruments for that genre
         bind job = llm_generate_start(h, ai_genre_system(), "<|user|>
 " + daw_ai_genre_prompt(st_get("imp_path", "")) + "
@@ -125,10 +144,16 @@ fn ai_tick() {
             return 0.0
         }
         st_set("ai_job", job)
+        st_set("ai_t0", time_now())
         st_set("ai_state", 3.0)
         st_set("ai_msg", "Qwen is listening for the genre ...")
     } else if state == 3.0 {
         bind job = st_get("ai_job", "")
+        if !llm_generate_done(job) && time_now() - st_get("ai_t0", time_now()) > ai_limit(45.0) {
+            llm_job_cancel(job)
+            ai_rules_fallback("Qwen took too long")
+            return 0.0
+        }
         if llm_generate_done(job) {
             bind raw = llm_generate_poll(job)
             bind g = daw_ai_parse_genre(raw)
@@ -147,11 +172,17 @@ The song's genre is " + g + "."
                 return 0.0
             }
             st_set("ai_job", job2)
+            st_set("ai_t0", time_now())
             st_set("ai_state", 2.0)
             st_set("ai_msg", "Qwen is choosing instruments for " + g + " ...")
         }
     } else if state == 2.0 {
         bind job = st_get("ai_job", "")
+        if !llm_generate_done(job) && time_now() - st_get("ai_t0", time_now()) > ai_limit(45.0) {
+            llm_job_cancel(job)
+            ai_rules_fallback("Qwen took too long")
+            return 0.0
+        }
         bind part = llm_generate_poll(job)
         st_set("ai_msg", "Qwen is choosing " + st_get("ai_genre", "") + " instruments ... " + num_str(str_len(part)) + " characters")
         if llm_generate_done(job) {
@@ -161,10 +192,76 @@ The song's genre is " + g + "."
     }
 }
 
-# turn the model's answer into dialog choices: daw_ai_choose always covers every part (the model's role, else a guess)
+# the picks (daw_imp_pick: [part, kind, label, value, why, role]*) as dialog choices; only = one part (-1 = all). Each pick is found in
+# the plugin's list by its choice string (the catalogue made both), else by its label. Returns how many parts were set.
+fn ai_apply_picks(picks, only) {
+    bind n = len(st_get("imp_parts", [])) / 8.0
+    bind done = 0.0
+    bind i = 0.0
+    while i < len(picks) / 6.0 {
+        bind pi = list_get(picks, i * 6.0)
+        bind plugin = list_get(picks, i * 6.0 + 1.0)
+        bind label = list_get(picks, i * 6.0 + 2.0)
+        bind value = list_get(picks, i * 6.0 + 3.0)
+        bind why = list_get(picks, i * 6.0 + 4.0)
+        bind k = sel(plugin == "auto", 0.0, list_index(imp_plugin_kinds(), plugin))
+        if pi >= 0.0 && pi < n && (only < 0.0 || pi == only) && k >= 0.0 && list_get(imp_plugin_kinds(), k) == sel(plugin == "auto", "", plugin) {
+            bind c = 0.0 - 1.0
+            bind q = 0.0
+            while q < st_llen("imp_v" + num_str(k)) && c < 0.0 {
+                if st_lget("imp_v" + num_str(k), q) == value { bind c = q }
+                bind q = q + 1.0
+            }
+            if c < 0.0 && label != "" {
+                bind names = []
+                bind q = 0.0
+                while q < st_llen("imp_n" + num_str(k)) {
+                    bind names = list_push(names, st_lget("imp_n" + num_str(k), q))
+                    bind q = q + 1.0
+                }
+                bind c = ai_find(names, label)
+            }
+            st_set("imp_k" + num_str(pi), k)
+            st_set("imp_c" + num_str(pi), sel(c >= 0.0, c, 0.0))
+            st_set("imp_p" + num_str(pi), "")
+            # a library drum sample: the picker's words are what is looked for
+            if plugin == "lib" {
+                st_set("imp_kw" + num_str(pi), label)
+                st_set("imp_c" + num_str(pi), 0.0)
+            }
+            st_set("imp_why" + num_str(pi), why)
+            bind done = done + 1.0
+        }
+        bind i = i + 1.0
+    }
+    return done
+}
+
+# Auto's "pick by role and genre now" for one part: the rules picker (no model) for the genre the production follows
+fn ai_rules_part(i) {
+    bind g = imp_genre_now()
+    bind picks = daw_imp_pick(st_get("imp_path", ""), "", g, floor(time_now() * 10.0) % 100000.0)
+    if ai_apply_picks(picks, i) > 0.5 {
+        if st_get("imp_whyby", "") == "" { st_set("imp_whyby", "Rules") }
+        st_set("ai_msg", "Picked by the rules for " + g + ": " + st_get("imp_why" + num_str(i), ""))
+    }
+}
+
+# turn the model's answer into dialog choices: the picker always covers every part (the model's role, else a guess)
 fn ai_apply(raw) {
     println("[ai] model reply: ", raw)
-    bind picks = daw_ai_choose(st_get("imp_path", ""), raw, st_get("ai_genre", ""))
+    if imp_v2() {
+        # the import catalogue: recipes, kits by genre, Nova, the Sampler ... each pick with its choice string and the reason
+        bind picks = daw_imp_pick(st_get("imp_path", ""), raw, st_get("ai_genre", ""), floor(time_now() * 10.0) % 100000.0)
+        bind done = ai_apply_picks(picks, 0.0 - 1.0)
+        bind n = len(st_get("imp_parts", [])) / 8.0
+        st_set("imp_whyby", sel(raw == "", "Rules", "Qwen"))
+        bind style = daw_ai_style(raw)
+        if raw == "" { st_set("ai_msg", "No model: chose by the rules for " + st_get("ai_genre", "") + " (guessed) - " + num_str(done) + " of " + num_str(n) + " parts") }
+        else { st_set("ai_msg", "Qwen heard " + st_get("ai_genre", "") + sel(style != "", " (" + style + ")", "") + " and chose instruments for " + num_str(done) + " of " + num_str(n) + " parts - change any of them") }
+        return done
+    }
+    bind picks = daw_ai_choose(st_get("imp_path", ""), raw, st_get("ai_genre", ""), floor(time_now() * 10.0) % 100000.0)
     bind parts = st_get("imp_parts", [])
     bind n = len(parts) / 8.0
     bind done = 0.0
@@ -194,7 +291,8 @@ fn ai_apply(raw) {
         bind i = i + 1.0
     }
     bind style = daw_ai_style(raw)
-    st_set("ai_msg", "Qwen heard " + st_get("ai_genre", "") + sel(style != "", " (" + style + ")", "") + " and chose instruments for " + num_str(done) + " of " + num_str(n) + " parts - change any of them")
+    if raw == "" { st_set("ai_msg", "No model: chose by the rules for " + st_get("ai_genre", "") + " (guessed) - " + num_str(done) + " of " + num_str(n) + " parts") }
+    else { st_set("ai_msg", "Qwen heard " + st_get("ai_genre", "") + sel(style != "", " (" + style + ")", "") + " and chose instruments for " + num_str(done) + " of " + num_str(n) + " parts - change any of them") }
 }
 
 # Settings > AI
@@ -287,10 +385,18 @@ fn cmp_ai_tick() {
             return 0.0
         }
         st_set("cmp_job", job)
+        st_set("cmp_t0", time_now())
         st_set("cmp_ai_state", 2.0)
         st_set("cmp_msg", "Qwen is reading your request ...")
     } else if state == 2.0 {
         bind job = st_get("cmp_job", "")
+        if !llm_generate_done(job) && time_now() - st_get("cmp_t0", time_now()) > ai_limit(60.0) {
+            llm_job_cancel(job)
+            st_set("cmp_ai_state", 0.0)
+            cmp_write(st_get("cmp_t", 0.0), st_get("cmp_c", 0.0), "")
+            st_set("cmp_msg", st_get("cmp_msg", "") + " (Qwen took too long: read by keywords)")
+            return 0.0
+        }
         bind part = llm_generate_poll(job)
         if llm_generate_done(job) {
             println("[ai] compose reply: ", part)
@@ -424,6 +530,26 @@ fn artic_start(mode, t) {
     } else {
         artic_local_all()
     }
+}
+
+# Create > Re-automate All: every track with clips gets its lanes again from the song's form (the ruler tags, else the clip names,
+# else the music): an intro that opens up, quiet verses, rising builds, the energetic moves in the drops on the parts that suit them,
+# an outro that closes. Only the lanes the generator wrote before are replaced; lanes drawn by hand stay. One undo step.
+fn artic_reauto(seed) {
+    if st_get("ar_state", 0.0) > 0.5 { return 0.0 }
+    daw_undo_push()
+    bind n = daw_artic_begin("song", 0.0 - 1.0, 0.0, seed, st_get("ar_amt", 0.5), "", 0.0)
+    bind i = 0.0
+    while i < n {
+        daw_artic_apply(i, "")
+        bind i = i + 1.0
+    }
+    bind info = daw_artic_info()
+    daw_artic_end()
+    bind msg = sel(n < 0.5, "Nothing to re-automate: no track has clips with parameters to move", info + " (Ctrl+Z undoes)")
+    st_set("status", msg)
+    println("[artic] ", msg)
+    return n
 }
 
 # no model: the local chooser writes every chunk at once

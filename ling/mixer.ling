@@ -24,8 +24,8 @@ fn mixer_panel(x, y, w, h) {
         bind i = i + 1.0
     }
 
-    # master block is pinned at the bottom
-    bind mh = 214.0
+    # master block is pinned at the bottom, as tall as its chain needs (up to half the panel; it scrolls beyond)
+    bind mh = mixer_master_h(h)
     bind sy = y + 56.0
     bind sh = h - 56.0 - mh
     bind n = daw_track_count()
@@ -139,20 +139,27 @@ fn mixer_fx_row(t, f, x, y, w, col) {
     g_rrect_a(x, y, w, 36.0, 4.0, C_BG_DEEP, 0.5)
     bind lab = num_str(f + 1.0) + ": " + name
     ki_icon(name, x + 12.0, y + 10.0, 16.0)
-    # right to left: the three icon buttons, the bypass check (as wide as its label), then the name in what is left
-    bind ix = x + w - 50.0
+    # right to left: the three icon buttons (shown while the pointer is on the row, 22 x 20 so they are easy to hit),
+    # the bypass check (as wide as its label), then the name in what is left
+    bind hov = u_hot(x, y, w, 36.0)
+    bind ix = x + w - sel(hov, 70.0, 0.0)
     bind bx = ix - 4.0 - (20.0 + g_text_w(12.0, "Byp"))
     g_text_fit(x + 24.0, y + 3.0, bx - 6.0 - (x + 24.0), 11.0, sel(byp, C_TEXT_DIM, C_TEXT), lab)
     if u_check("byp" + id, bx, y + 2.0, "Byp", byp) {
         daw_undo_push()
         daw_fx_bypass(t, f, sel(byp, 0.0, 1.0))
     }
-    if u_icon_button("fu" + id, ix, y + 2.0, 15.0, 16.0, "arrow_up", 8.0, col, false) { daw_undo_push()
-        daw_fx_move(t, f, 0.0 - 1.0) }
-    if u_icon_button("fd" + id, ix + 16.0, y + 2.0, 15.0, 16.0, "arrow_down", 8.0, col, false) { daw_undo_push()
-        daw_fx_move(t, f, 1.0) }
-    if u_icon_button("fx" + id, ix + 32.0, y + 2.0, 15.0, 16.0, "x", 8.0, col, false) { daw_undo_push()
-        daw_fx_remove(t, f) }
+    if hov {
+        if u_hot(ix, y + 1.0, 22.0, 20.0) { u_tip("Move this effect up the chain") }
+        if u_hot(ix + 23.0, y + 1.0, 22.0, 20.0) { u_tip("Move this effect down the chain") }
+        if u_hot(ix + 46.0, y + 1.0, 22.0, 20.0) { u_tip("Remove this effect (Ctrl+Z undoes)") }
+        if u_icon_button("fu" + id, ix, y + 1.0, 22.0, 20.0, "arrow_up", 10.0, col, false) { daw_undo_push()
+            daw_fx_move(t, f, 0.0 - 1.0) }
+        if u_icon_button("fd" + id, ix + 23.0, y + 1.0, 22.0, 20.0, "arrow_down", 10.0, col, false) { daw_undo_push()
+            daw_fx_move(t, f, 1.0) }
+        if u_icon_button("fx" + id, ix + 46.0, y + 1.0, 22.0, 20.0, "x", 10.0, col, false) { daw_undo_push()
+            daw_fx_remove(t, f) }
+    }
     if u_hot(x, y, bx - x - 4.0, 20.0) && u_pressed() && u_double() {
         st_set("fx_view_t", t)
         st_set("fx_view_i", f)
@@ -179,7 +186,12 @@ fn mixer_fx_row(t, f, x, y, w, col) {
     }
 }
 
-# master strip: level, meter, compressor
+# master strip: level, meter, the compressor and safety limiter switches, then the master effect chain
+fn mixer_master_h(h) {
+    bind nfx = daw_fx_count(0.0 - 1.0)
+    return min(max(150.0, floor(h * 0.5)), 104.0 + nfx * 38.0 + 32.0)
+}
+
 fn mixer_master(x, y, w, h) {
     u_hsep(x, y, w)
     g_rrect_a(x + 8.0, y + 6.0, w - 22.0, h - 10.0, 8.0, C_MASTER, 0.16)
@@ -187,7 +199,6 @@ fn mixer_master(x, y, w, h) {
     bind nx = x + 16.0
     bind nw = w - 38.0
     g_text(nx, y + 12.0, 12.0, C_MASTER, "Master")
-    g_text(nx + 36.0, y + 34.0, 11.0, C_TEXT_DIM, "")
     g_text(nx, y + 31.0, 11.0, C_TEXT_DIM, "Level")
     bind mv0 = daw_master_get("vol")
     bind lv = ul_slider(nx + 40.0, y + 37.0, nw - 44.0, mv0, 0.0, 1.5, C_MASTER)
@@ -203,10 +214,13 @@ fn mixer_master(x, y, w, h) {
     if !u_down() { st_set("mlvl_drag", 0.0) }
     u_meter_h(nx, y + 52.0, nw, 6.0, m_level(daw_master_get("meter_l")))
     u_meter_h(nx, y + 60.0, nw, 6.0, m_level(daw_master_get("meter_r")))
-    # compressor lives as the first Compressor slot in the master chain
+    # the compressor is the first Compressor slot in the master chain; Limiter is the engine's safety limiter after the chain
     bind ci = master_comp_index()
     bind on = ci >= 0.0 && daw_fx_bypassed(0.0 - 1.0, ci) < 0.5
-    if u_check("mcomp", nx, y + 74.0, "Compressor", on) {
+    # a narrow mixer says Comp (the tooltip has the whole word)
+    bind cl = sel(60.0 + g_text_w(12.0, "Compressor") + g_text_w(12.0, "Limiter") > nw, "Comp", "Compressor")
+    if u_hot(nx, y + 72.0, 70.0, 20.0) { u_tip("Master glue compressor (the first Compressor in the chain below)") }
+    if u_check("mcomp", nx, y + 74.0, cl, on) {
         daw_undo_push()
         if ci < 0.0 {
             daw_fx_add(0.0 - 1.0, "Compressor")
@@ -215,29 +229,38 @@ fn mixer_master(x, y, w, h) {
         }
     }
     bind lim_on = daw_limiter_get() > 0.5
-    if u_check("mlim", max(nx + nw * 0.5 + 6.0, nx + 32.0 + g_text_w(12.0, "Compressor")), y + 74.0, "Limiter", lim_on) {
+    bind lx = max(nx + nw * 0.5 + 6.0, nx + 32.0 + g_text_w(12.0, cl))
+    if u_hot(lx, y + 72.0, 70.0, 20.0) { u_tip("Safety limiter at the very end, after the chain and the level (catches overs; a Ling Master or Limiter in the chain does the mastering)") }
+    if u_check("mlim", lx, y + 74.0, "Limiter", lim_on) {
         daw_undo_push()
         daw_limiter_set(sel(lim_on, 0.0, 1.0))
     }
-    if ci >= 0.0 {
-        bind ps = daw_fx_params(0.0 - 1.0, ci)
-        bind labels = ["Thresh dB", "Ratio", "Attack ms", "Release ms", "Makeup dB"]
-        bind i = 0.0
-        while i < 5.0 {
-            bind col2 = i % 2.0
-            bind cx = nx + col2 * (nw * 0.5 + 2.0)
-            bind cy = y + 98.0 + floor(i / 2.0) * 38.0
-            bind v = list_get(ps, i * 2.0 + 1.0)
-            bind shown = comp_display(i, v)
-            g_text(cx, cy, 10.0, C_TEXT_DIM, list_get(labels, i))
-            bind nv = u_dragval("mc" + num_str(i), cx, cy + 14.0, nw * 0.5 - 2.0, 18.0, v, 0.0, 1.0, 0.004, shown)
-            if u_has(nv) {
-                if u_pressed() { daw_undo_push() }
-                daw_fx_set(0.0 - 1.0, ci, i, nv)
-            }
-            bind i = i + 1.0
-        }
+    # the chain, in order: reorder, bypass, remove and dry/wet on each row (right-click the slider to automate), double-click opens it
+    bind n = daw_fx_count(0.0 - 1.0)
+    bind cy0 = y + 98.0
+    bind chh = h - 98.0 - 8.0
+    bind total = n * 38.0 + 22.0
+    bind off = 0.0
+    if total > chh {
+        bind off = u_scroll_y("mmix_sb", x + 8.0, cy0, w - 14.0, chh, total, st_get("mmix_scroll", 0.0))
     }
+    st_set("mmix_scroll", off)
+    u_clip(x + 8.0, cy0, w - 22.0, chh)
+    bind f = 0.0
+    while f < n {
+        bind ry = cy0 - off + f * 38.0
+        if ry + 38.0 > cy0 - 2.0 && ry < cy0 + chh + 2.0 { mixer_fx_row(0.0 - 1.0, f, nx, ry, nw - sel(total > chh, 10.0, 0.0), C_MASTER) }
+        bind f = f + 1.0
+    }
+    bind ay = cy0 - off + n * 38.0
+    if ay < cy0 + chh && ay + 18.0 > cy0 {
+        if u_chip("addfx_m", nx, ay, nw - sel(total > chh, 10.0, 0.0), 18.0, "+ Add FX", false, C_MASTER) {
+            modal_open("fxpicker")
+            st_set("fx_target", 0.0 - 1.0)
+        }
+        if u_hot(nx, ay, nw, 18.0) { u_tip("Add an effect to the master chain (Ling Master at the end gives a finished, loud and safe master)") }
+    }
+    u_unclip()
 }
 
 fn master_comp_index() {

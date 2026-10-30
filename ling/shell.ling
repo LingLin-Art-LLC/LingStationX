@@ -2,30 +2,35 @@
 
 # ── menus ────────────────────────────────────────────────────────────────────
 # item format:  "Label|action|Shortcut|icon"   ("-" = separator, label ending in " >" opens a submenu)
-fn menu_titles() { return ["File", "Edit", "View", "Transport", "Help"] }
+fn menu_titles() { return ["File", "Edit", "Create", "View", "Transport", "Help"] }
 fn menu_color(i) {
     if i < 0.5 { return C_MENU_FILE }
     if i < 1.5 { return C_MENU_EDIT }
-    if i < 2.5 { return C_MENU_VIEW }
-    if i < 3.5 { return C_MENU_TRANS }
+    if i < 2.5 { return C_BLUE }
+    if i < 3.5 { return C_MENU_VIEW }
+    if i < 4.5 { return C_MENU_TRANS }
     return C_MENU_HELP
 }
 
 fn menu_def(m) {
     if m == 0.0 {
-        return ["New Project|file.new|Ctrl+N|file", "New From Template >|sub:templates||layers", "New AI Track...|file.new_ai||layers", "Open Project...|file.open|Ctrl+O|folder", "Open Recent >|sub:recent||refresh", "Rename Project...|file.rename||edit", "Save Project|file.save|Ctrl+S|save", "Save Project As...|file.save_as|Ctrl+Shift+S|save", "Save New Version|file.save_version||save", "Save to Cloud...|file.cloud||save", "-", "Import Audio...|file.import_audio|Ctrl+I|folder", "Import MIDI / FL Studio / Tracker...|file.import_midi||folder", "Export MIDI...|file.export_midi||save", "Make Medley from MIDI Files...|file.medley||layers", "-", "Render Audio...|file.render|Ctrl+E|rec", "Transcribe Vocals (SRT)...|file.transcribe||rec", "Export Karaoke...|file.export_karaoke||rec", "Export Sheet Music...|file.export_sheet||save", "Export For MuseScore (.mxl)...|file.export_musescore||save", "Export Tracker (MOD / S3M / XM / IT / MPTM / PDF)...|file.export_tracker||save", "-", "Settings...|file.settings|Ctrl+P|gear", "Quit|file.quit||x"]
+        return ["New Project|file.new|Ctrl+N|file", "New AI Song...|file.new_ai|Ctrl+Shift+N|spark", "New From Template >|sub:templates||layers", "Open...|file.open|Ctrl+O|folder", "Open Recent >|sub:recent||refresh", "Rename...|file.rename||edit", "Save|file.save|Ctrl+S|save", "Save As...|file.save_as|Ctrl+Shift+S|save", "Save New Version|file.save_version||save", "Save to Cloud...|file.cloud||save", "-", "Import Audio...|file.import_audio|Ctrl+I|import", "Import MIDI / FLP / Tracker...|file.import_midi||import", "Medley from MIDI...|file.medley|Ctrl+Shift+L|medley", "-", "Render Audio...|file.render|Ctrl+E|export", "Export MIDI...|file.export_midi||export", "Export Karaoke...|file.export_karaoke||export", "Export Sheet Music...|file.export_sheet||export", "Export MuseScore (.mxl)...|file.export_musescore||export", "Export Tracker / PDF...|file.export_tracker||export", "Transcribe Vocals (SRT)...|file.transcribe||mic", "-", "Settings...|file.settings|Ctrl+P|gear", "Quit|file.quit||x"]
     }
     if m == 1.0 {
-        # the basics, the agent, then everything else grouped by what it works on (the same items are on the right-click menus)
-        return ["Undo|edit.undo|Ctrl+Z|undo", "Redo|edit.redo|Ctrl+Y|redo", "-", "Cut|edit.cut|Ctrl+X|slice", "Copy|edit.copy|Ctrl+C|copy", "Paste|edit.paste|Ctrl+V|layers", "Delete|edit.delete|Del|trash", "Select All|edit.select_all|Ctrl+A|select", "-", "Ask the Project Agent...|agent.open|Ctrl+K|rec", "-", "Selected Clip >|sub:clipedit||layers", "Selected Track >|sub:trackedit||layers", "Song >|sub:songedit||refresh", "-", "Scripts...|scripts.open||edit", "Duplicate Track|track.dup|Ctrl+D|copy"]
+        # the basics, then what works on the selection (the same items are on the right-click menus)
+        return ["Undo|edit.undo|Ctrl+Z|undo", "Redo|edit.redo|Ctrl+Y|redo", "-", "Cut|edit.cut|Ctrl+X|slice", "Copy|edit.copy|Ctrl+C|copy", "Paste|edit.paste|Ctrl+V|paste", "Delete|edit.delete|Del|trash", "Select All|edit.select_all|Ctrl+A|select", "-", "Selected Clip >|sub:clipedit||layers", "Selected Track >|sub:trackedit||layers", "Duplicate Track|track.dup|Ctrl+D|copy", "-", "Scripts...|scripts.open||edit"]
     }
     if m == 2.0 {
-        return ["Sidebar|view.sidebar||folder", "Mixer|view.mixer||layers", "Transport|view.transport||play", "Project Info|view.info||info", "Metadata...|view.metadata||edit"]
+        # the AI and composition tools in one flat list (they were two levels deep under Edit)
+        return ["AI Song...|file.new_ai|Ctrl+Shift+N|spark", "Medley...|file.medley|Ctrl+Shift+L|medley", "Ask the Agent...|agent.open|Ctrl+K|send", "-", "Sound Recipes...|recipes.open|Ctrl+Shift+B|book", "Redo Instrument...|edit.redesign||refresh", "Re-automate All|edit.reautomate|Ctrl+Shift+R|curve", "Automate Parameters...|edit.automate||curve", "-", "Sing Track...|voice.sing|Ctrl+Shift+G|mic", "Generate Vocal...|vocal.gen||mic", "Vocal Chops...|chops.open|Ctrl+Shift+C|wave", "Voice Skin (RVC)...|rvc.open||mic", "Growl Technique...|edit.gskin||wave", "-", "Mix & Master...|mix.open|Ctrl+Shift+M|sliders", "Sidechain Duck...|duck.open||sliders", "Match Key...|key.open||refresh", "Tune Check|edit.tunecheck||check", "Perform With Feel...|feel.open||play", "Glue Phrases...|arr.glue||layers", "-", "Command Palette...|palette.open|Ctrl+Shift+P|cmd"]
     }
     if m == 3.0 {
+        return ["Sidebar|view.sidebar|F12|folder", "Mixer|view.mixer|F9|sliders", "Transport|view.transport||play", "Project Info|view.info||info", "Metadata...|view.metadata||edit"]
+    }
+    if m == 4.0 {
         return ["Play / Pause|transport.play|Space|play", "Stop|transport.stop|Home|stop", "Record|transport.rec|R|rec", "Loop|transport.loop|Ctrl+L|loop"]
     }
-    return ["About LingStationX|help.about||info", "Register LingStationX...|help.register||info", "Shortcuts|help.shortcuts||bars", "Help|help.help|F1|help"]
+    return ["Help|help.help|F1|help", "Keyboard Shortcuts|help.shortcuts||bars", "Command Palette...|palette.open|Ctrl+Shift+P|cmd", "-", "About LingStationX|help.about||info", "Register...|help.register||info"]
 }
 
 fn menu_sub_def(name) {
@@ -40,13 +45,13 @@ fn menu_sub_def(name) {
         return ["Smart|perf.auto_0||slice", "Bar|perf.auto_1||slice", "Phrase (4 bars)|perf.auto_2||slice", "By sections|perf.auto_3||slice"]
     }
     if name == "clipedit" {
-        return ["Decorate Clip (theory-safe variation)|edit.decorate||layers", "Theme and Variations|edit.variations||layers", "Edit Vocal (audio clip)|vox.tuner||rec", "Voice Skin (RVC)...|rvc.open||rec", "Auto Slice To Performance: Smart|perf.auto_0||slice", "Auto Slice: by Bars|perf.auto_1||slice", "Auto Slice: by Phrases|perf.auto_2||slice"]
+        return ["Decorate Clip|edit.decorate||layers", "Theme and Variations|edit.variations||layers", "Edit Vocal|vox.tuner||mic", "Voice Skin (RVC)...|rvc.open||mic", "Auto Slice: Smart|perf.auto_0||slice", "Auto Slice: Bars|perf.auto_1||slice", "Auto Slice: Phrases|perf.auto_2||slice"]
     }
     if name == "trackedit" {
-        return ["Redo Instrument & Sound...|edit.redesign||refresh", "Sound Recipes...|recipes.open||layers", "Growl Technique (dubstep skin)...|edit.gskin||rec", "Automate Parameters...|edit.automate||refresh", "Generate Vocal Track...|vocal.gen||rec", "Vocal Chops...|chops.open||rec", "Duplicate Track|track.dup||copy"]
+        return ["Redo Instrument...|edit.redesign||refresh", "Sound Recipes...|recipes.open|Ctrl+Shift+B|book", "Growl Technique...|edit.gskin||wave", "Automate Parameters...|edit.automate||curve", "Generate Vocal...|vocal.gen||mic", "Vocal Chops...|chops.open|Ctrl+Shift+C|wave", "Duplicate Track|track.dup|Ctrl+D|copy"]
     }
     if name == "songedit" {
-        return ["Match Tracks To Song Key...|key.open||refresh", "Tune Check Tracks|edit.tunecheck||refresh", "Perform With Feel...|feel.open||layers", "Sing Track...|voice.sing||rec", "Sidechain Duck...|duck.open||refresh", "Glue Clips Into Phrases...|arr.glue||layers", "AI Mix & Master...|mix.open||rec"]
+        return ["Match Key...|key.open||refresh", "Tune Check|edit.tunecheck||check", "Perform With Feel...|feel.open||play", "Sing Track...|voice.sing|Ctrl+Shift+G|mic", "Sidechain Duck...|duck.open||sliders", "Glue Phrases...|arr.glue||layers", "Mix & Master...|mix.open|Ctrl+Shift+M|sliders"]
     }
     if name == "recent" {
         bind r = st_get("recent_menu", ["(empty)|none||"])
@@ -131,13 +136,19 @@ fn menu_bar() {
 
 # draws a popup list at (x,y); returns the clicked action or ""
 fn popup_list(items, x, y, mcol, level) {
-    bind w = st_get("popup_w", 236.0)
+    bind w = st_get("popup_w", 200.0)
     bind h = 8.0
     bind i = 0.0
     while i < len(items) {
-        bind h = h + menu_item_h(list_get(items, i))
+        bind it = list_get(items, i)
+        bind h = h + menu_item_h(it)
+        if it != "-" {
+            bind sc = menu_field(it, 2)
+            bind w = max(w, 28.0 + g_text_w(12.0, menu_field(it, 0)) + sel(sc == "", 26.0, g_text_w(11.0, sc) + 36.0))
+        }
         bind i = i + 1.0
     }
+    bind w = min(w, get_width() - 8.0)
     bind W = get_width()
     bind H = get_height()
     if x + w > W { bind x = W - w - 2.0 }
@@ -183,7 +194,7 @@ fn popup_list(items, x, y, mcol, level) {
             bind is_sub = str_ends_with(label, " >")
             bind shown = label
             if is_sub { bind shown = str_slice(label, 0.0, str_len(label) - 2.0) }
-            g_text(x + 28.0, cy + 4.0, 12.0, C_TEXT, shown)
+            g_text(x + 28.0, cy + 4.0, 12.0, sel(hot, C_TEXT_STRONG, C_TEXT), shown)
             if is_sub { icon_draw("chev_r", x + w - 12.0, cy + ih * 0.5, 9.0, C_TEXT_DIM) }
             else if shortcut != "" { g_text_r(x + w - 10.0, cy + 5.0, 11.0, C_TEXT_DIM, shortcut) }
             if hot {
@@ -347,7 +358,7 @@ fn toolbar() {
         st_set("status_t", st_get("now", 0.0))
     }
     bind age = st_get("now", 0.0) - st_get("status_t", 0.0)
-    bind fade = clampf((age - 4.0) / 6.0, 0.0, 1.0)
+    bind fade = clampf((age - 4.0) / 6.0, 0.0, 1.0) * 0.56
     bind sx = 200.0
     bind tmap = daw_tempo_points()
     if len(tmap) > 0.5 {
@@ -363,10 +374,13 @@ fn toolbar() {
     g_text_fit(x + sx, by + 7.0, W - (x + sx) - 240.0, 12.0, c_mix(C_TEXT, 4408131.0, fade * 0.8), cur_status)
     # master peak meter, second row, right aligned
     bind my = y + 34.0
+    bind qa_room = W - 200.0 - 10.0
     if daw_audio_rec_active() {
-        g_text(x + 200.0, my + 1.0, 11.0, C_RED, "REC AUDIO")
-        u_meter_h(x + 270.0, my, 120.0, 7.0, m_level(daw_audio_rec_level()))
+        g_text(W - 400.0, my + 1.0, 11.0, C_RED, "REC AUDIO")
+        u_meter_h(W - 330.0, my, 120.0, 7.0, m_level(daw_audio_rec_level()))
+        bind qa_room = W - 410.0 - 10.0
     }
+    qa_strip(10.0, y + 33.0, qa_room, 20.0)
     g_text_r(W - 180.0, my + 1.0, 12.0, C_TEXT_DIM, "Master")
     u_meter_h(W - 172.0, my, 160.0, 7.0, m_level(daw_master_get("meter_l")))
     u_meter_h(W - 172.0, my + 9.0, 160.0, 7.0, m_level(daw_master_get("meter_r")))

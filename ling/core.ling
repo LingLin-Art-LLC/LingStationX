@@ -245,6 +245,24 @@ fn g_poly(pts, c) {
 # ── widgets ──────────────────────────────────────────────────────────────────
 # egui-style push button: returns true on click (release inside)
 fn u_button(id, x, y, w, h, label, fill) {
+    # in a dialog the button row of Close / Cancel is the footer: it sits at the bottom, Close / Cancel at the right edge,
+    # the filled (main) button at the left edge, every button 28 px high (see dlg_footer)
+    if st_get("modal", "") != "" && st_get("blk", 0.0) < 0.5 && st_get("win_f", 0.0 - 1.0) == st_get("frame", 0.0) {
+        bind fy = st_get("win_y1", 0.0) - 42.0
+        if label == "Close" || label == "Cancel" {
+            st_set("dz_y_cur", y)
+            bind x = st_get("win_x1", 0.0) - 116.0
+            bind w = 100.0
+            bind y = fy
+            bind h = 28.0
+        } else if abs(y - st_get("dz_y_prev", 0.0 - 999.0)) < 8.0 && h >= 20.0 {
+            # the other buttons of the row keep their spacing and line up from the left edge (the main one is first)
+            st_set("dz_x_cur", min(st_get("dz_x_cur", 99999.0), x))
+            bind y = fy
+            bind h = 28.0
+            if st_get("dz_x_prev", 99999.0) < 99000.0 { bind x = x + st_get("win_x0", 0.0) + 16.0 - st_get("dz_x_prev", 0.0) }
+        }
+    }
     bind hot = u_hot(x, y, w, h)
     bind act = u_active() == id
     if hot && u_pressed() { u_set_active(id) }
@@ -257,9 +275,83 @@ fn u_button(id, x, y, w, h, label, fill) {
     if act && hot { px_rect(x, y, w, h, col, 0.25) }
     px_outline(x, y, w, h, col, sel(hot || fill > 0.5, 0.95, 0.6))
     if hot || fill > 0.5 { ds_brackets(x, y, w, h, min(5.0, h * 0.3), col) }
-    g_text_c(x + w * 0.5, y + (h - 12.0) * 0.5 - 1.0, 12.0, C_TEXT_STRONG, label)
+    # a label that does not fit is shortened (the whole label becomes the tooltip); a known action gets its icon in front
+    bind tw = g_text_w(12.0, label)
+    bind ty = y + (h - 12.0) * 0.5 - 1.0
+    bind ic = btn_icon(label)
+    if tw > w - 8.0 {
+        g_text_c(x + w * 0.5, ty, 12.0, C_TEXT_STRONG, px_fit(st_get("font", 0.0), 12.0 * text_k(), w - 8.0, label))
+        if hot { u_tip(label) }
+    } else if ic != "" && tw + 22.0 <= w - 8.0 {
+        bind gx = x + (w - tw - 16.0) * 0.5
+        icon_draw(ic, gx + 5.0, y + h * 0.5, 11.0, sel(fill > 0.5 || hot, C_TEXT_STRONG, C_TEXT))
+        g_text(gx + 16.0, ty, 12.0, C_TEXT_STRONG, label)
+    } else {
+        g_text_c(x + w * 0.5, ty, 12.0, C_TEXT_STRONG, label)
+    }
     if hot { st_set("cursor_hand", 1.0) }
+    # Enter presses a dialog's primary button: the lowest filled one (the footer), see u_enter_frame
+    if fill > 0.5 && u_enter_primary(id, y) { return true }
     return act && hot && u_released()
+}
+
+fn u_enter_primary(id, y) {
+    if st_get("modal", "") == "" || st_get("blk", 0.0) > 0.5 { return false }
+    if st_get("pb_fire", "") == id {
+        st_set("pb_fire", "")
+        return true
+    }
+    if y >= st_get("pb_y", 0.0 - 1.0) {
+        st_set("pb_y", y)
+        st_set("pb_id", id)
+    }
+    return false
+}
+# the footer row found this frame becomes the one moved next frame
+fn dlg_footer_frame() {
+    st_set("dz_y_prev", st_get("dz_y_cur", 0.0 - 999.0))
+    st_set("dz_y_cur", 0.0 - 999.0)
+    st_set("dz_x_prev", st_get("dz_x_cur", 99999.0))
+    st_set("dz_x_cur", 99999.0)
+}
+# called once a frame after the dialog is drawn: Enter (with no text box or list open) presses, next frame, the primary button found
+fn u_enter_frame() {
+    if key_pressed("enter") && st_get("focus", "") == "" && st_get("cb_open", "") == "" && st_get("enter_f", 0.0 - 1.0) != st_get("frame", 0.0) && st_get("modal", "") != "" {
+        st_set("pb_fire", st_get("pb_id", ""))
+    }
+    st_set("pb_y", 0.0 - 1.0)
+    st_set("pb_id", "")
+}
+
+# the icon that goes with a common button label (empty: none), so the same action looks the same in every window
+fn btn_icon(label) {
+    bind l = str_lower(str_trim(label))
+    if l == "close" { return "x" }
+    if l == "browse" || l == "browse..." || l == "load..." || l == "open..." || l == "load" { return "folder" }
+    if l == "write" || str_starts_with(l, "write ") { return "spark" }
+    if l == "enhance" { return "wand" }
+    if l == "generate" || str_starts_with(l, "make ") || str_starts_with(l, "create ") { return "bolt" }
+    if l == "plan" || l == "replan" { return "list" }
+    if l == "roll the dice" || l == "dice" || l == "another" { return "dice" }
+    if l == "paste" { return "paste" }
+    if l == "clear" || l == "clear log" || l == "delete" || l == "remove" { return "trash" }
+    if l == "save" || l == "save..." || str_starts_with(l, "save ") { return "save" }
+    if l == "analyze" || l == "find" || l == "search" { return "search" }
+    if l == "render" || str_starts_with(l, "export") { return "export" }
+    if str_starts_with(l, "import") { return "import" }
+    if l == "add" || l == "add..." { return "plus" }
+    if str_starts_with(l, "apply") || l == "ok" || l == "done" { return "check" }
+    if l == "reload" || l == "rescan" || l == "refresh" || l == "retry" { return "refresh" }
+    if l == "send" { return "send" }
+    if l == "copy" { return "copy" }
+    if l == "options" || l == "settings" || l == "settings..." { return "gear" }
+    if l == "play" || l == "preview" || l == "listen" { return "play" }
+    if l == "stop" { return "stop" }
+    if l == "record" { return "rec" }
+    if l == "to piano roll" { return "note" }
+    if l == "shuffle" { return "dice" }
+    if l == "stutter" { return "wave" }
+    return ""
 }
 
 # ── small screens (1024x768) ──────────────────────────────────────────────────
@@ -325,7 +417,8 @@ fn u_chip(id, x, y, w, h, label, on, col) {
 
 fn u_check(id, x, y, label, on) {
     bind w = 20.0 + g_text_w(12.0, label)
-    bind hot = u_hot(x, y, w, 16.0)
+    # the box is 14 px; the click target is the whole label row, 20 px high
+    bind hot = u_hot(x, y - 2.0, w, 20.0)
     bind act = u_active() == id
     if hot && u_pressed() { u_set_active(id) }
     bind col = sel(on, ds_col("ctl"), ds_col("ink"))

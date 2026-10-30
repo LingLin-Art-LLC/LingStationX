@@ -1,0 +1,289 @@
+# ━━━ palette.ling — command palette (Ctrl+Shift+P) and the quick-action strip under the transport ━━━
+# The palette lists every menu item (sub-menus included) and the editor views; typing filters them fuzzily, Enter runs the chosen one.
+
+# every command as "Label|action|shortcut|icon|where" (where = the menu path it also lives in)
+fn pal_build() {
+    bind out = []
+    bind seen = "|"
+    bind titles = menu_titles()
+    bind m = 0.0
+    while m < len(titles) {
+        bind items = menu_def(m)
+        bind i = 0.0
+        while i < len(items) {
+            bind it = list_get(items, i)
+            if it != "-" {
+                bind lab = menu_field(it, 0)
+                bind act = menu_field(it, 1)
+                if str_starts_with(act, "sub:") {
+                    bind sn = str_slice(act, 4.0, str_len(act))
+                    # templates / recent projects are lists of files, not commands
+                    if sn == "clipedit" || sn == "trackedit" || sn == "songedit" {
+                        bind subs = menu_sub_def(sn)
+                        bind where = list_get(titles, m) + " > " + str_slice(lab, 0.0, str_len(lab) - 2.0)
+                        bind k = 0.0
+                        while k < len(subs) {
+                            bind s = list_get(subs, k)
+                            bind sa = menu_field(s, 1)
+                            if s != "-" && sa != "none" && str_find(seen, "|" + sa + "|") < 0.0 {
+                                bind out = list_push(out, menu_field(s, 0) + "|" + sa + "|" + menu_field(s, 2) + "|" + menu_field(s, 3) + "|" + where)
+                                bind seen = seen + sa + "|"
+                            }
+                            bind k = k + 1.0
+                        }
+                    }
+                } else if act != "none" && str_find(seen, "|" + act + "|") < 0.0 {
+                    bind out = list_push(out, lab + "|" + act + "|" + menu_field(it, 2) + "|" + menu_field(it, 3) + "|" + list_get(titles, m))
+                    bind seen = seen + act + "|"
+                }
+            }
+            bind i = i + 1.0
+        }
+        bind m = m + 1.0
+    }
+    bind views = ["Arranger", "Parameters", "Piano Roll", "Node Editor", "Tracker", "Performance", "Sheet"]
+    bind keys = ["F5", "F6", "F7", "F8", "F4", "F11", "F3"]
+    bind v = 0.0
+    while v < 7.0 {
+        bind out = list_push(out, "Go to " + list_get(views, v) + "|tab:" + num_str(v) + "|" + list_get(keys, v) + "|chev_r|View")
+        bind v = v + 1.0
+    }
+    bind out = list_push(out, "Bigger Text|text.bigger|Ctrl+Shift+=|plus|View")
+    bind out = list_push(out, "Smaller Text|text.smaller|Ctrl+Shift+-|minus|View")
+    bind out = list_push(out, "Text Size 100 %|text.reset|Ctrl+0|refresh|View")
+    return out
+}
+
+fn pal_open() {
+    st_set("pal_all", pal_build())
+    st_set("pal_q", "")
+    st_set("pal_q_last", "-")
+    st_set("pal_sel", 0.0)
+    st_set("pal_off", 0.0)
+    st_set("menu_open", 0.0 - 1.0)
+    modal_open("palette")
+    st_set("focus", "pal_q")
+}
+
+# fuzzy score of query q (lower case) against text t: substring beats word start beats scattered letters; -1 = no match
+fn pal_score(q, t) {
+    if q == "" { return 0.0 }
+    bind l = str_lower(t)
+    bind at = str_find(l, q)
+    if at >= 0.0 {
+        bind word = true
+        if at > 0.5 { bind word = str_slice(l, at - 1.0, at) == " " }
+        return 1000.0 - at + sel(word, 200.0, 0.0)
+    }
+    # every word of the query found somewhere ("mix mast", "ai song")
+    bind ws = str_split(q, " ")
+    if len(ws) > 1.5 {
+        bind all = true
+        bind wi = 0.0
+        while wi < len(ws) {
+            if list_get(ws, wi) != "" && str_find(l, list_get(ws, wi)) < 0.0 { bind all = false }
+            bind wi = wi + 1.0
+        }
+        if all { return 600.0 }
+    }
+    # the letters in order ("aisg" finds "AI Song")
+    bind qi = 0.0
+    bind ti = 0.0
+    bind gaps = 0.0
+    bind last = 0.0 - 1.0
+    bind nq = str_len(q)
+    bind nt = str_len(l)
+    while qi < nq && ti < nt {
+        if str_slice(l, ti, ti + 1.0) == str_slice(q, qi, qi + 1.0) {
+            if last >= 0.0 { bind gaps = gaps + (ti - last - 1.0) }
+            bind last = ti
+            bind qi = qi + 1.0
+        }
+        bind ti = ti + 1.0
+    }
+    if qi < nq { return 0.0 - 1.0 }
+    return max(1.0, 300.0 - gaps * 4.0)
+}
+
+# the indices of the matching commands, best first (recent ones first when nothing is typed)
+fn pal_filter(q) {
+    bind all = st_get("pal_all", [])
+    bind n = len(all)
+    bind idx = []
+    bind sc = []
+    bind recent = st_get("pal_recent", "")
+    bind i = 0.0
+    while i < n {
+        bind it = list_get(all, i)
+        bind s = pal_score(q, menu_field(it, 0) + "  " + menu_field(it, 4))
+        if q == "" {
+            bind ra = str_find(recent, "|" + menu_field(it, 1) + "|")
+            bind s = sel(ra >= 0.0, 5000.0 - ra, 0.0 - i * 0.001)
+        }
+        if s > 0.0 - 1.0 || q == "" {
+            # insertion keeps the list sorted (it is short)
+            bind pos = len(idx)
+            bind more = pos > 0.5
+            while more {
+                if list_get(sc, pos - 1.0) < s { bind pos = pos - 1.0 } else { bind more = false }
+                if pos < 0.5 { bind more = false }
+            }
+            bind idx = list_insert(idx, pos, i)
+            bind sc = list_insert(sc, pos, s)
+        }
+        bind i = i + 1.0
+    }
+    return idx
+}
+
+fn list_insert(l, pos, v) {
+    bind out = []
+    bind i = 0.0
+    while i < len(l) {
+        if i == pos { bind out = list_push(out, v) }
+        bind out = list_push(out, list_get(l, i))
+        bind i = i + 1.0
+    }
+    if pos >= len(l) { bind out = list_push(out, v) }
+    return out
+}
+
+fn pal_run(act) {
+    modal_close()
+    st_set("pal_recent", "|" + act + str_replace(st_get("pal_recent", "|"), "|" + act + "|", "|"))
+    if str_starts_with(act, "tab:") { st_set("tab", to_number(str_slice(act, 4.0, str_len(act)))) }
+    else if act == "text.bigger" { text_size_set(text_k() + 0.1) }
+    else if act == "text.smaller" { text_size_set(text_k() - 0.1) }
+    else if act == "text.reset" { text_size_set(1.0) }
+    else { do_action(act) }
+}
+
+fn modal_palette() {
+    bind W = get_width()
+    bind H = get_height()
+    bind w = min(620.0, W - 40.0)
+    bind rh = 28.0
+    bind rows = clampf(floor((H - 200.0) / rh), 4.0, 12.0)
+    bind h = 58.0 + rows * rh + 28.0
+    bind x = floor((W - w) * 0.5)
+    bind y = 64.0
+    g_rect_a(0.0, 0.0, W, H, 0, 0.45)
+    px_rrect(x + 3.0, y + 5.0, w, h, 8.0, 0, 0.5)
+    g_rrect(x, y, w, h, 7.0, C_POPUP)
+    g_rframe(x, y, w, h, 7.0, C_POPUP_LINE)
+    icon_draw("search", x + 22.0, y + 25.0, 13.0, C_TEXT_DIM)
+    bind q = u_textfield("pal_q", x + 38.0, y + 12.0, w - 50.0, 28.0, st_get("pal_q", ""))
+    st_set("pal_q", q)
+    # the box keeps the keyboard: a click on a row runs it, so nothing else can take the focus
+    st_set("focus", "pal_q")
+    if q == "" { g_text(x + 46.0, y + 19.0, 12.0, C_TEXT_DIM, "Type a command: AI song, render, recipes, mixer ...") }
+    bind ql = str_lower(str_trim(q))
+    if ql != st_get("pal_q_last", "-") {
+        st_set("pal_res", pal_filter(ql))
+        st_set("pal_q_last", ql)
+        st_set("pal_sel", 0.0)
+        st_set("pal_off", 0.0)
+    }
+    bind res = st_get("pal_res", [])
+    bind all = st_get("pal_all", [])
+    bind n = len(res)
+    bind cur = clampf(st_get("pal_sel", 0.0), 0.0, max(0.0, n - 1.0))
+    if key_pressed("down") { bind cur = min(n - 1.0, cur + 1.0) }
+    if key_pressed("up") { bind cur = max(0.0, cur - 1.0) }
+    if key_pressed("pagedown") { bind cur = min(n - 1.0, cur + rows) }
+    if key_pressed("pageup") { bind cur = max(0.0, cur - rows) }
+    bind off = st_get("pal_off", 0.0)
+    if u_mx() >= x && u_mx() < x + w && u_my() >= y + 50.0 && u_my() < y + 50.0 + rows * rh && u_scroll() != 0.0 {
+        bind off = clampf(off - u_scroll() * 3.0, 0.0, max(0.0, n - rows))
+    }
+    if cur < off { bind off = cur }
+    if cur >= off + rows { bind off = cur - rows + 1.0 }
+    bind off = clampf(off, 0.0, max(0.0, n - rows))
+    bind ly = y + 50.0
+    u_hsep(x + 8.0, ly - 2.0, w - 16.0)
+    bind run = ""
+    bind r = 0.0
+    while r < rows {
+        bind k = off + r
+        if k < n {
+            bind it = list_get(all, list_get(res, k))
+            bind ry = ly + r * rh
+            bind hot = u_hot(x + 4.0, ry, w - 8.0, rh)
+            if hot && (u_mx() != st_get("pal_mx", 0.0) || u_my() != st_get("pal_my", 0.0)) { bind cur = k }
+            if k == cur {
+                g_rrect_a(x + 6.0, ry + 1.0, w - 12.0, rh - 2.0, 4.0, C_BLUE, 0.28)
+                g_rect(x + 6.0, ry + 4.0, 3.0, rh - 8.0, C_BLUE)
+            }
+            bind ic = menu_field(it, 3)
+            if ic != "" { icon_draw(ic, x + 26.0, ry + rh * 0.5, 12.0, sel(k == cur, C_TEXT_STRONG, C_TEXT_DIM)) }
+            bind sc = menu_field(it, 2)
+            bind scw = sel(sc == "", 0.0, g_text_w(11.0, sc) + 16.0)
+            bind lab = menu_field(it, 0)
+            bind lw = g_text_w(13.0, lab)
+            bind room = w - 60.0 - scw - 8.0
+            g_text_fit(x + 44.0, ry + 7.0, room, 13.0, sel(k == cur, C_TEXT_STRONG, C_TEXT), lab)
+            if lw + 20.0 < room { g_text_fit(x + 44.0 + lw + 12.0, ry + 8.0, room - lw - 12.0, 11.0, C_TEXT_DIM, menu_field(it, 4)) }
+            if sc != "" {
+                bind sx = x + w - 12.0 - scw + 4.0
+                g_rrect(sx, ry + 5.0, scw - 6.0, rh - 10.0, 3.0, C_BG_DEEP)
+                g_text_c(sx + (scw - 6.0) * 0.5, ry + 8.0, 11.0, C_TEXT, sc)
+            }
+            if hot && u_pressed() { bind run = menu_field(it, 1) }
+        }
+        bind r = r + 1.0
+    }
+    st_set("pal_mx", u_mx())
+    st_set("pal_my", u_my())
+    if n < 0.5 { g_text_c(x + w * 0.5, ly + 16.0, 12.0, C_TEXT_DIM, "No command matches") }
+    st_set("pal_sel", cur)
+    st_set("pal_off", off)
+    g_text(x + 14.0, y + h - 22.0, 11.0, C_TEXT_DIM, "Up / Down choose    Enter run    Esc close")
+    g_text_r(x + w - 14.0, y + h - 22.0, 11.0, C_TEXT_DIM, num_str(n) + " commands")
+    if key_pressed("enter") && n > 0.5 {
+        st_set("enter_f", st_get("frame", 0.0))
+        bind run = menu_field(list_get(all, list_get(res, cur)), 1)
+    }
+    # a click outside closes it
+    if u_pressed() && !(u_mx() >= x && u_mx() < x + w && u_my() >= y && u_my() < y + h) { modal_close() }
+    if run != "" { pal_run(run) }
+}
+
+# ── quick actions: the frequent windows one click away, on the transport's second row ──
+fn qa_items() {
+    return ["Commands|palette.open|Ctrl+Shift+P|cmd|Search and run any command", "AI Song|file.new_ai|Ctrl+Shift+N|spark|Make a new song from a description", "Medley|file.medley|Ctrl+Shift+L|medley|Make a medley from a folder of MIDI files", "Recipes|recipes.open|Ctrl+Shift+B|book|Sound Recipes for the selected track", "Re-automate|edit.reautomate|Ctrl+Shift+R|curve|Write new automation for every track", "Mix & Master|mix.open|Ctrl+Shift+M|sliders|AI Mix & Master: a plan of moves you approve", "Render|file.render|Ctrl+E|export|Render the song to an audio file"]
+}
+
+# draws the strip from x within maxw (labels when they fit, icons alone when not); returns the width used
+fn qa_strip(x, y, maxw, h) {
+    bind items = qa_items()
+    bind n = len(items)
+    bind full = 0.0
+    bind i = 0.0
+    while i < n {
+        bind full = full + g_text_w(12.0, menu_field(list_get(items, i), 0)) + 34.0
+        bind i = i + 1.0
+    }
+    bind compact = full > maxw
+    bind cx = x
+    bind i = 0.0
+    while i < n {
+        bind it = list_get(items, i)
+        bind lab = menu_field(it, 0)
+        bind bw = sel(compact, 30.0, g_text_w(12.0, lab) + 30.0)
+        if cx + bw > x + maxw { return cx - x }
+        bind id = "qa" + num_str(i)
+        if u_button(id, cx, y, bw, h, "", 0.0) { do_action(menu_field(it, 1)) }
+        bind hot = u_hot(cx, y, bw, h)
+        bind tint = sel(hot, C_TEXT_STRONG, C_TEXT)
+        if compact {
+            icon_draw(menu_field(it, 3), cx + bw * 0.5, y + h * 0.5, 12.0, tint)
+        } else {
+            icon_draw(menu_field(it, 3), cx + 13.0, y + h * 0.5, 12.0, tint)
+            g_text(cx + 23.0, y + (h - 12.0) * 0.5 - 1.0, 12.0, tint, lab)
+        }
+        if hot { u_tip(lab + "  (" + menu_field(it, 2) + ")  -  " + menu_field(it, 4)) }
+        bind cx = cx + bw + 4.0
+        bind i = i + 1.0
+    }
+    return cx - x
+}

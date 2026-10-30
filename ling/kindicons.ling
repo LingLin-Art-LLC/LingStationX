@@ -4,7 +4,7 @@
 # Ducker, Vocoder, Ringstorm, OTT, Split Drive, Comb, Phaser, Flanger, Freq Shifter, Imager, Transient).
 
 fn ki_known(name) {
-    bind all = ["synth", "drums", "growl", "voice", "prism", "sf2", "sampler", "EQ", "Compressor", "Drive", "Delay", "Reverb", "Chorus", "Vox Filter", "Vox Reverb", "Vocal Halo", "Rainbow Hypergrowl", "Ducker", "pluck", "script", "Vocoder", "Ringstorm", "chip", "OTT", "Split Drive", "Comb", "Phaser", "Flanger", "Freq Shifter", "Imager", "Transient", "Articulator", "Colour Bass", "Param EQ", "Volume Shaper", "Hyper Chorus", "Stutter", "Limiter", "cinema", "Digitize", "Tape Stop", "Shimmer Verb", "Granular Cloud"]
+    bind all = ["synth", "drums", "growl", "voice", "prism", "sf2", "sampler", "EQ", "Compressor", "Drive", "Delay", "Reverb", "Chorus", "Vox Filter", "Vox Reverb", "Vocal Halo", "Rainbow Hypergrowl", "Ducker", "pluck", "script", "Vocoder", "Ringstorm", "chip", "OTT", "Split Drive", "Comb", "Phaser", "Flanger", "Freq Shifter", "Imager", "Transient", "Articulator", "Colour Bass", "Param EQ", "Volume Shaper", "Hyper Chorus", "Stutter", "Limiter", "cinema", "nova", "Digitize", "Tape Stop", "Shimmer Verb", "Granular Cloud", "slicer", "Ling Warp", "Ling Master"]
     return list_has(all, name)
 }
 
@@ -51,10 +51,14 @@ fn ki_col(name) {
     if name == "Limiter" { return c_rgb(255.0, 80.0, 80.0) }
     # the film / sound-design family: screen amber, digital green, tape brown, shimmer lilac, cloud sky
     if name == "cinema" { return c_rgb(255.0, 186.0, 70.0) }
+    if name == "nova" { return c_rgb(110.0, 214.0, 255.0) }
+    if name == "slicer" { return c_rgb(255.0, 96.0, 150.0) }
     if name == "Digitize" { return c_rgb(90.0, 255.0, 140.0) }
     if name == "Tape Stop" { return c_rgb(220.0, 150.0, 100.0) }
     if name == "Shimmer Verb" { return c_rgb(200.0, 170.0, 255.0) }
     if name == "Granular Cloud" { return c_rgb(130.0, 200.0, 255.0) }
+    if name == "Ling Warp" { return c_rgb(110.0, 230.0, 200.0) }
+    if name == "Ling Master" { return c_rgb(255.0, 196.0, 70.0) }
     return c_rgb(120.0, 134.0, 156.0)
 }
 
@@ -91,6 +95,8 @@ fn ki_blurb(name) {
     if name == "Tape Stop" { return "The tape stops and starts again: a knob or automation" }
     if name == "Shimmer Verb" { return "A huge reverb whose tail climbs an octave; freeze it" }
     if name == "Granular Cloud" { return "Any sound into a cloud of grains: a soundscape" }
+    if name == "Ling Warp" { return "Tempo-synced time and gate shapes: half speed, stutter, scratch, pumps" }
+    if name == "Ling Master" { return "Multiband maximizer: bands, clipper, true-peak limiter, LUFS" }
     return ""
 }
 
@@ -306,6 +312,15 @@ fn ki_glyph(name, cx, cy, s, c) {
         g_disc(cx + h * 0.45, cy - h * 0.8, h * 0.1, 16777215.0)
         return 0.0
     }
+    if name == "nova" {
+        # a star burst over a wave: the wavetable
+        ki_wave(cx - h, cx + h, cy + h * 0.3, h * 0.45, 1.5, 0.0, lite)
+        g_line(cx, cy - h, cx, cy + h * 0.1, c)
+        g_line(cx - h * 0.55, cy - h * 0.45, cx + h * 0.55, cy - h * 0.45, c)
+        g_line(cx - h * 0.4, cy - h * 0.85, cx + h * 0.4, cy - h * 0.05, c)
+        g_line(cx + h * 0.4, cy - h * 0.85, cx - h * 0.4, cy - h * 0.05, c)
+        return 0.0
+    }
     if name == "cinema" {
         # a clapperboard: the striped clapper over the slate
         g_rect(cx - h, cy - h * 0.25, h * 2.0, h * 1.15, c_mix(c, C_BG_DEEP, 0.55))
@@ -317,6 +332,16 @@ fn ki_glyph(name, cx, cy, s, c) {
         }
         g_line(cx - h * 0.7, cy + h * 0.2, cx + h * 0.7, cy + h * 0.2, lite)
         g_line(cx - h * 0.7, cy + h * 0.5, cx + h * 0.3, cy + h * 0.5, lite)
+        return 0.0
+    }
+    if name == "slicer" {
+        # a waveform cut by three slice markers
+        ki_wave(cx - h, cx + h, cy, h * 0.6, 2.0, 0.0, lite)
+        bind k = 0.0
+        while k < 3.0 {
+            g_rect(cx - h * 0.55 + k * h * 0.55, cy - h * 0.9, h * 0.12, h * 1.8, c)
+            bind k = k + 1.0
+        }
         return 0.0
     }
     if name == "Digitize" {
@@ -577,6 +602,30 @@ fn ki_glyph(name, cx, cy, s, c) {
         g_rect(cx + h * 0.25, cy - h * 0.5, h * 0.35, h, lite)
         g_rect(cx + h * 0.7, cy - h * 0.5, h * 0.12, h, c)
         g_rect(cx + h * 0.88, cy - h * 0.5, h * 0.12, h, c)
+        return 0.0
+    }
+    if name == "Ling Warp" {
+        # a time curve: straight playback, then a saw-tooth of repeats
+        g_line(cx - h, cy + h * 0.7, cx - h * 0.2, cy - h * 0.1, lite)
+        bind k = 0.0
+        while k < 3.0 {
+            bind x0 = cx - h * 0.2 + k * h * 0.4
+            g_line(x0, cy + h * 0.1, x0 + h * 0.4, cy - h * 0.5, c)
+            g_line(x0 + h * 0.4, cy - h * 0.5, x0 + h * 0.4, cy + h * 0.1, c)
+            bind k = k + 1.0
+        }
+        return 0.0
+    }
+    if name == "Ling Master" {
+        # four band bars under a ceiling line
+        g_line(cx - h, cy - h * 0.7, cx + h, cy - h * 0.7, 16777215.0)
+        bind hs = [0.9, 1.2, 1.0, 0.7]
+        bind k = 0.0
+        while k < 4.0 {
+            bind bh = h * list_get(hs, k)
+            g_rect(cx - h + k * h * 0.52, cy + h * 0.8 - bh, h * 0.38, bh, sel(k % 2.0 == 0.0, c, lite))
+            bind k = k + 1.0
+        }
         return 0.0
     }
     if name == "Limiter" {

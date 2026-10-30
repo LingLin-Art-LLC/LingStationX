@@ -1,0 +1,465 @@
+# Ling Nova panel (dsp/nova): the wavetable synthesizer for modern electronic and bass music. Five pages - oscillators, filters and
+# voicing, modulation (envelopes, LFOs, random), the mod matrix, the effect rack - under a header with the preset browser, what the
+# preset is for and how to play it, and the eight macros. Every knob is an instrument parameter ("gk" + name: right-click automates it).
+
+fn nv_col() { return c_rgb(110.0, 214.0, 255.0) }
+fn nv_tables() { return str_split(daw_inst_info(st_get("sel_t", 0.0), "tables"), "\n") }
+fn nv_warps() { return ["off", "sync", "bend+", "bend-", "pwm", "asym", "mirror", "remap", "quantize", "crush", "fold", "fm", "pm", "am", "rm"] }
+fn nv_ftypes() { return ["lp 12", "lp 24", "hp 12", "hp 24", "bp 12", "bp 24", "notch", "ladder", "diode", "comb +", "comb -", "flange", "phaser", "formant"] }
+fn nv_divs() { return ["8 bar", "4 bar", "2 bar", "1 bar", "1/2", "1/2D", "1/2T", "1/4", "1/4D", "1/4T", "1/8", "1/8D", "1/8T", "1/16", "1/16D", "1/16T", "1/32", "1/32T"] }
+fn nv_sources() { return ["-", "e1", "e2", "e3", "e4", "l1", "l2", "l3", "l4", "r1", "r2", "vel", "note", "press", "timbre", "wheel", "gate", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8"] }
+fn nv_fx() { return ["dist", "flt", "flg", "phs", "hyp", "cho", "ott", "cmp", "eq", "dly", "rev", "img"] }
+fn nv_fx_names() { return ["distortion", "filter", "flanger", "phaser", "hyper", "chorus", "multiband", "compressor", "eq", "delay", "reverb", "imager"] }
+# the parameters each effect shows (after on / mix): name suffix, label
+fn nv_fx_params(k) {
+    if k == 0.0 { return [["drive", "drive"], ["bias", "bias"], ["freq", "freq"], ["q", "q"], ["out", "out"]] }
+    if k == 1.0 { return [["cut", "cut"], ["res", "res"], ["drive", "drive"]] }
+    if k == 2.0 { return [["rate", "rate"], ["depth", "dpth"], ["fb", "fb"], ["delay", "time"]] }
+    if k == 3.0 { return [["rate", "rate"], ["depth", "dpth"], ["fb", "fb"], ["center", "freq"], ["stages", "stg"]] }
+    if k == 4.0 { return [["voices", "vox"], ["detune", "det"], ["rate", "rate"], ["spread", "sprd"]] }
+    if k == 5.0 { return [["rate", "rate"], ["depth", "dpth"]] }
+    if k == 6.0 { return [["depth", "dpth"], ["time", "time"], ["up", "up"], ["down", "down"], ["gain", "gain"], ["low", "low"], ["high", "high"]] }
+    if k == 7.0 { return [["thresh", "thresh"], ["ratio", "ratio"], ["attack", "atk"], ["release", "rel"], ["gain", "gain"]] }
+    if k == 8.0 { return [["low", "low"], ["mid", "mid"], ["high", "high"]] }
+    if k == 9.0 { return [["time", "time"], ["fb", "fb"], ["lo", "lo cut"], ["hi", "hi cut"]] }
+    if k == 10.0 { return [["size", "size"], ["decay", "decay"], ["damp", "damp"], ["lo", "lo cut"]] }
+    return [["width", "width"], ["mono", "mono"]]
+}
+
+# readouts in the instrument's own units
+fn nv_read(name, v) {
+    if str_ends_with(name, " oct") { return list_get(["-4", "-3", "-2", "-1", "0", "+1", "+2", "+3", "+4"], round(v * 8.0)) }
+    if str_ends_with(name, " semi") { return sel(v >= 0.5, "+", "") + num_str(round(v * 24.0) - 12.0) }
+    if str_ends_with(name, " fine") { return sel(v >= 0.5, "+", "") + num_str(round((v - 0.5) * 200.0)) + "c" }
+    if str_ends_with(name, " uni") { return num_str(1.0 + round(v * 15.0)) }
+    if str_ends_with(name, " cut") && str_starts_with(name, "f") { return num_str(round(20.0 * pow(1000.0, v))) }
+    if name == "voices" { return num_str(1.0 + round(v * 15.0)) }
+    if name == "bend range" { return num_str(round(v * 48.0)) + "st" }
+    if name == "porta" { return num_str(round((0.0005 + v * v * 3.0) * 1000.0)) + "ms" }
+    if str_ends_with(name, " a") || str_ends_with(name, " d") || str_ends_with(name, " r") {
+        bind s = 0.0005 * pow(30000.0, v)
+        return sel(s < 1.0, num_str(round(s * 1000.0)) + "ms", fmt2(s) + "s")
+    }
+    if str_ends_with(name, " rate") && str_starts_with(name, "l") { return fmt2(0.02 * pow(2.0, v * 11.0)) + "hz" }
+    if str_ends_with(name, " pan") { return sel(v >= 0.5, "r", "l") + num_str(round(abs(v - 0.5) * 200.0)) }
+    return num_str(round(v * 100.0))
+}
+
+fn nv_get(t, name) { return daw_inst_get(t, name) }
+
+# a knob on an instrument parameter (right-click: automate)
+fn nv_knob(t, cx, cy, name, label, key, tip) {
+    bind v = gr_get(t, name)
+    bind nv = ds_knob("gk" + name, cx, cy, 13.0, label, v, ds_col(key), nv_read(name, v), tip)
+    if u_has(nv) { gr_set(t, name, nv) }
+}
+
+# a selector with many choices: < name > (click the arrows, or the name for the next)
+fn nv_step(t, id, x, y, w, name, names, tip) {
+    bind n = len(names)
+    bind cur = clampf(round(gr_get(t, name) * (n - 1.0)), 0.0, n - 1.0)
+    px_outline(x, y, w, 22.0, ds_col("ink"), 0.5)
+    g_text_fit(x + 22.0, y + 5.0, w - 44.0, 11.0, C_TEXT, list_get(names, cur))
+    bind nc = cur
+    if u_button("nvl" + id, x, y, 20.0, 22.0, "<", 0.0) { bind nc = cur - 1.0 }
+    if u_button("nvr" + id, x + w - 20.0, y, 20.0, 22.0, ">", 0.0) { bind nc = cur + 1.0 }
+    if u_hot(x + 20.0, y, w - 40.0, 22.0) {
+        u_tip(tip + ": " + list_get(names, cur) + "  (click: next, right-click: previous)")
+        if u_pressed() { bind nc = cur + 1.0 }
+        if u_rpressed() { bind nc = cur - 1.0 }
+    }
+    if nc != cur {
+        bind nc = (nc + n) % n
+        gr_set(t, name, nc / max(1.0, n - 1.0))
+    }
+}
+
+# a curve from daw_inst_plot as a hatched area
+fn nv_curve(t, what, x, y, w, h, key, tip) {
+    bind pk = daw_inst_plot(t, what, 64.0)
+    if len(pk) < 2.0 { return 0.0 }
+    ds_area(x, y, w, h, pk, ds_col(key), 45.0, 6.0, tip)
+}
+
+# the oscillator's table as a stack of frames (back to front), the position's frame lit, and the playing cycle under it
+fn nv_table_view(t, o, x, y, w, h) {
+    bind st = daw_inst_plot(t, "stack " + o, 256.0)
+    bind col = nv_col()
+    px_outline(x, y, w, h, ds_col("ink"), 0.5)
+    if len(st) < 256.0 { return 0.0 }
+    bind pos = gr_get(t, o + " pos")
+    bind lit = round(pos * 7.0)
+    bind dx = w * 0.035
+    bind dy = h * 0.06
+    bind fw = w - dx * 8.0 - 8.0
+    bind fh = (h - dy * 8.0) * 0.9
+    bind f = 7.0
+    while f >= 0.0 {
+        bind ox = x + 4.0 + f * dx
+        bind oy = y + h - 4.0 - fh - f * dy
+        bind c = sel(f == lit, col, ds_col("ink"))
+        bind a = sel(f == lit, 1.0, 0.35)
+        bind k = 0.0
+        while k < 31.0 {
+            bind v0 = list_get(st, f * 32.0 + k)
+            bind v1 = list_get(st, f * 32.0 + k + 1.0)
+            px_line(ox + k / 31.0 * fw, oy + (1.0 - v0) * fh, ox + (k + 1.0) / 31.0 * fw, oy + (1.0 - v1) * fh, c, a)
+            bind k = k + 1.0
+        }
+        bind f = f - 1.0
+    }
+    if u_hot(x, y, w, h) { u_tip("The table: its frames from front to back, the lit one is where the position is (drag the pos knob to morph)") }
+}
+
+fn nv_osc(t, o, x, y, w) {
+    bind col = nv_col()
+    bind tip_o = "Oscillator " + str_upper(o)
+    ds_frame(x, y, w, 404.0, col, "osc " + o)
+    gr_switch(t, x + 12.0, y + 16.0, o + " on", "on", "lit", tip_o + " on / off")
+    nv_step(t, "tb" + o, x + 70.0, y + 14.0, w - 82.0, o + " table", nv_tables(), "The wavetable (User = the one you loaded or resampled)")
+    nv_table_view(t, o, x + 12.0, y + 44.0, w - 24.0, 74.0)
+    nv_curve(t, "wave " + o, x + 12.0, y + 122.0, w - 24.0, 34.0, "lit", "One cycle as it plays: the position's frame through the warps")
+    bind cw = (w - 24.0) / 5.0
+    bind ky = y + 186.0
+    nv_knob(t, x + 12.0 + cw * 0.5, ky, o + " pos", "pos", "lit", "Position in the table: morphs smoothly from the first frame to the last")
+    nv_knob(t, x + 12.0 + cw * 1.5, ky, o + " oct", "oct", "ctl", "Octave")
+    nv_knob(t, x + 12.0 + cw * 2.5, ky, o + " semi", "semi", "ctl", "Semitones")
+    nv_knob(t, x + 12.0 + cw * 3.5, ky, o + " fine", "fine", "ctl", "Fine tune (cents)")
+    nv_knob(t, x + 12.0 + cw * 4.5, ky, o + " level", "level", "call", "Level")
+    bind ky = ky + 50.0
+    nv_knob(t, x + 12.0 + cw * 0.5, ky, o + " uni", "uni", "func", "Unison voices (1-16)")
+    nv_knob(t, x + 12.0 + cw * 1.5, ky, o + " det", "det", "func", "Unison detune")
+    nv_knob(t, x + 12.0 + cw * 2.5, ky, o + " blend", "blnd", "func", "Blend: the outer unison voices against the middle ones")
+    nv_knob(t, x + 12.0 + cw * 3.5, ky, o + " width", "wide", "func", "Stereo width of the unison")
+    nv_knob(t, x + 12.0 + cw * 4.5, ky, o + " pan", "pan", "call", "Pan")
+    # the warps
+    bind wy = ky + 34.0
+    bind hw = (w - 30.0) * 0.5
+    nv_step(t, "w1" + o, x + 12.0, wy, hw - 34.0, o + " w1 type", nv_warps(), "Warp 1: sync, bend, PWM, asymmetry, mirror, remap, quantize, crush, fold, or FM / PM / AM / RM from the source")
+    nv_knob(t, x + hw - 4.0, wy + 11.0, o + " w1 amt", "", "asm", "Warp 1 amount")
+    nv_step(t, "w2" + o, x + 18.0 + hw, wy, hw - 34.0, o + " w2 type", nv_warps(), "Warp 2")
+    nv_knob(t, x + w - 22.0, wy + 11.0, o + " w2 amt", "", "asm", "Warp 2 amount")
+    bind ry = wy + 34.0
+    g_text(x + 12.0, ry + 4.0, 10.0, C_TEXT_DIM, "fm src")
+    gr_select(t, x + 56.0, ry + 4.0, 11.0, o + " fm src", ["a", "b", "c", "sub", "noise"], "mod", "The source of the FM / PM / AM / RM warps")
+    g_text(x + 12.0, ry + 26.0, 10.0, C_TEXT_DIM, "to")
+    gr_select(t, x + 56.0, ry + 26.0, 11.0, o + " route", ["f1", "f2", "f1+f2", "dry"], "ctl", "Where the oscillator goes: filter 1, filter 2, both, or past the filters")
+    nv_knob(t, x + 12.0 + cw * 0.5, ry + 64.0, o + " phase", "phase", "ctl", "Start phase")
+    nv_knob(t, x + 12.0 + cw * 1.5, ry + 64.0, o + " rand", "rand", "ctl", "Random phase per note and unison voice")
+}
+
+fn nv_page_osc(t, x, y, w) {
+    # three oscillators side by side; a narrow panel (1024 px window) puts two on a row so their knob labels do not collide
+    bind per = sel(w >= 820.0, 3.0, sel(w >= 540.0, 2.0, 1.0))
+    bind ow = floor((w - 16.0 * (per - 1.0)) / per)
+    bind oi = 0.0
+    while oi < 3.0 {
+        nv_osc(t, list_get(["a", "b", "c"], oi), x + (oi % per) * (ow + 16.0), y + floor(oi / per) * 424.0, ow)
+        bind oi = oi + 1.0
+    }
+    bind orows = ceil(3.0 / per)
+    bind y2 = y + orows * 424.0
+    bind hw = floor((w - 16.0) * 0.5)
+    ds_frame(x, y2, hw, 96.0, ds_col("func"), "sub")
+    gr_switch(t, x + 12.0, y2 + 16.0, "sub on", "on", "func", "The sub oscillator")
+    gr_select(t, x + 70.0, y2 + 18.0, 11.0, "sub shape", ["sine", "triangle", "square", "saw"], "func", "The sub's shape")
+    gr_select(t, x + 12.0, y2 + 44.0, 11.0, "sub oct", ["-2", "-1", "0"], "ctl", "Octaves under the note")
+    gr_select(t, x + 12.0, y2 + 68.0, 11.0, "sub route", ["f1", "f2", "f1+f2", "dry"], "ctl", "Where the sub goes (dry keeps it clean)")
+    nv_knob(t, x + hw - 90.0, y2 + 54.0, "sub level", "level", "call", "Sub level")
+    nv_knob(t, x + hw - 40.0, y2 + 54.0, "sub pan", "pan", "call", "Sub pan")
+    bind nx = x + hw + 16.0
+    ds_frame(nx, y2, hw, 96.0, ds_col("asm"), "noise")
+    gr_switch(t, nx + 12.0, y2 + 16.0, "noise on", "on", "asm", "The noise oscillator")
+    gr_select(t, nx + 64.0, y2 + 19.0, 9.0, "noise type", ["white", "pink", "brown", "crackle", "digital", "metal"], "asm", "The noise: white, pink, brown, crackle, digital steps, metallic")
+    gr_select(t, nx + 12.0, y2 + 68.0, 11.0, "noise route", ["f1", "f2", "f1+f2", "dry"], "ctl", "Where the noise goes")
+    nv_knob(t, nx + hw - 140.0, y2 + 54.0, "noise color", "color", "asm", "Dark to bright")
+    nv_knob(t, nx + hw - 90.0, y2 + 54.0, "noise level", "level", "call", "Noise level")
+    nv_knob(t, nx + hw - 40.0, y2 + 54.0, "noise track", "track", "ctl", "How far the digital / metallic noise follows the key")
+    wt_strip(t, x, y2 + 116.0, w, "nova")
+    return 650.0 + (orows - 1.0) * 424.0
+}
+
+fn nv_filter(t, f, x, y, w) {
+    bind col = ds_col("func")
+    ds_frame(x, y, w, 220.0, col, "filter " + str_slice(f, 1.0, 2.0))
+    gr_switch(t, x + 12.0, y + 16.0, f + " on", "on", "func", "Filter on / off")
+    nv_step(t, "ft" + f, x + 70.0, y + 14.0, 150.0, f + " type", nv_ftypes(), "Type: low / high / band-pass 12 and 24 dB, notch, ladder, diode (acid), comb + / -, flange, phaser, formant (the cutoff walks a-e-i-o-u)")
+    nv_curve(t, "filter" + str_slice(f, 1.0, 2.0), x + 12.0, y + 44.0, w - 24.0, 80.0, "func", "The response from 20 Hz to 20 kHz (-24 to +24 dB)")
+    bind cw = (w - 24.0) / 7.0
+    bind ky = y + 158.0
+    nv_knob(t, x + 12.0 + cw * 0.5, ky, f + " cut", "cut", "func", "Cutoff (the formant filter: the vowel)")
+    nv_knob(t, x + 12.0 + cw * 1.5, ky, f + " res", "res", "func", "Resonance")
+    nv_knob(t, x + 12.0 + cw * 2.5, ky, f + " drive", "drive", "asm", "Drive into the filter")
+    nv_knob(t, x + 12.0 + cw * 3.5, ky, f + " key", "key", "ctl", "Key tracking (100 % = the cutoff follows the note; combs play the note)")
+    nv_knob(t, x + 12.0 + cw * 4.5, ky, f + " fat", "fat", "asm", "Fat: saturation after the resonance")
+    nv_knob(t, x + 12.0 + cw * 5.5, ky, f + " var", "var", "ctl", "Variation: the formant's throat size, the comb's damping, the phaser's spread, the flange's sign")
+    nv_knob(t, x + 12.0 + cw * 6.5, ky, f + " mix", "mix", "call", "Dry / wet")
+}
+
+fn nv_page_filter(t, x, y, w) {
+    # side by side, or one above the other on a narrow panel (seven knobs need about 56 px each)
+    bind two = w >= 820.0
+    bind hw = sel(two, floor((w - 16.0) * 0.5), w)
+    nv_filter(t, "f1", x, y, hw)
+    nv_filter(t, "f2", sel(two, x + hw + 16.0, x), sel(two, y, y + 236.0), hw)
+    bind y = y + sel(two, 0.0, 236.0)
+    g_text(x, y + 236.0, 11.0, C_TEXT_DIM, "filters")
+    gr_select(t, x + 60.0, y + 236.0, 12.0, "f route", ["serial", "parallel"], "ctl", "Serial: filter 1 into filter 2. Parallel: side by side")
+    bind vy = y + 270.0
+    ds_frame(x, vy, w, 120.0, ds_col("ctl"), "voicing")
+    gr_select(t, x + 12.0, vy + 18.0, 12.0, "voice mode", ["poly", "mono", "legato"], "ctl", "Poly, mono (each note again), legato (slides without a new attack)")
+    gr_select(t, x + 12.0, vy + 46.0, 12.0, "porta mode", ["always", "legato"], "ctl", "Glide always, or only between held notes")
+    gr_switch(t, x + 12.0, vy + 76.0, "porta rate", "rate", "ctl", "On: the glide time is per octave (a wider jump glides longer). Off: a fixed time")
+    bind kx = x + 280.0
+    nv_knob(t, kx, vy + 60.0, "voices", "voices", "ctl", "Voice limit (poly)")
+    nv_knob(t, kx + 56.0, vy + 60.0, "porta", "glide", "ctl", "Portamento time")
+    nv_knob(t, kx + 112.0, vy + 60.0, "porta curve", "curve", "ctl", "Glide curve: straight to exponential")
+    nv_knob(t, kx + 168.0, vy + 60.0, "bend range", "bend", "ctl", "Pitch-bend range")
+    nv_knob(t, kx + 224.0, vy + 60.0, "vel amp", "vel", "call", "How much the velocity sets the level")
+    nv_knob(t, kx + 280.0, vy + 60.0, "wheel", "wheel", "mod", "The mod wheel (a matrix source)")
+    nv_knob(t, kx + 336.0, vy + 60.0, "level", "level", "call", "Output level")
+    return 410.0 + sel(two, 0.0, 236.0)
+}
+
+fn nv_env(t, k, x, y, w) {
+    bind e = "e" + num_str(k)
+    ds_frame(x, y, w, 168.0, ds_col(sel(k == 1.0, "call", "mod")), sel(k == 1.0, "env 1 amp", "env " + num_str(k)))
+    nv_curve(t, "env" + num_str(k), x + 12.0, y + 16.0, w - 24.0, 44.0, sel(k == 1.0, "call", "mod"), "The envelope: attack, hold, decay, sustain held, then the release")
+    bind cw = (w - 24.0) / 4.0
+    nv_knob(t, x + 12.0 + cw * 0.5, y + 86.0, e + " a", "atk", "mod", "Attack")
+    nv_knob(t, x + 12.0 + cw * 1.5, y + 86.0, e + " d", "dec", "mod", "Decay")
+    nv_knob(t, x + 12.0 + cw * 2.5, y + 86.0, e + " s", "sus", "mod", "Sustain")
+    nv_knob(t, x + 12.0 + cw * 3.5, y + 86.0, e + " r", "rel", "mod", "Release")
+    bind cw = (w - 24.0) / 4.0
+    nv_knob(t, x + 12.0 + cw * 0.5, y + 128.0, e + " h", "hold", "ctl", "Hold at the top")
+    nv_knob(t, x + 12.0 + cw * 1.5, y + 128.0, e + " ac", "ac", "ctl", "Attack curve")
+    nv_knob(t, x + 12.0 + cw * 2.5, y + 128.0, e + " dc", "dc", "ctl", "Decay curve")
+    nv_knob(t, x + 12.0 + cw * 3.5, y + 128.0, e + " rc", "rc", "ctl", "Release curve")
+}
+
+fn nv_lfo(t, k, x, y, w) {
+    bind l = "l" + num_str(k)
+    ds_frame(x, y, w, 222.0, ds_col("lit"), "lfo " + num_str(k))
+    nv_step(t, "ls" + l, x + 12.0, y + 14.0, 120.0, l + " shape", ["sine", "triangle", "saw up", "saw down", "square", "pulse", "s&h", "smooth", "custom"], "The shape (custom: drag the points on the picture)")
+    bind px = x + 12.0
+    bind py = y + 42.0
+    bind pw = w - 24.0
+    bind ph = 50.0
+    nv_curve(t, "lfo" + num_str(k), px, py, pw, ph, "lit", "One cycle of the LFO")
+    # the custom shape: eight points, drawn by dragging over the picture
+    if round(gr_get(t, l + " shape") * 8.0) == 8.0 && u_hot(px, py, pw, ph) && u_down() {
+        bind i = clampf(floor((u_mx() - px) / pw * 8.0), 0.0, 7.0)
+        gr_set(t, l + " p" + num_str(i + 1.0), clampf(1.0 - (u_my() - py) / ph, 0.0, 1.0))
+    }
+    bind sy = py + ph + 8.0
+    gr_switch(t, x + 12.0, sy, l + " sync", "sync", "lit", "On: a note value at the song's tempo. Off: Hz")
+    if gr_get(t, l + " sync") > 0.5 {
+        nv_step(t, "ld" + l, x + 92.0, sy - 2.0, 96.0, l + " div", nv_divs(), "The note value (T = triplet, D = dotted)")
+    } else {
+        nv_knob(t, x + 128.0, sy + 10.0, l + " rate", "", "lit", "Rate in Hz")
+    }
+    gr_select(t, x + 12.0, sy + 30.0, 11.0, l + " mode", ["trig", "free", "env"], "ctl", "Trig: restarts with every note. Free: runs on. Env: once, then holds")
+    bind cw = (w - 24.0) / 4.0
+    bind ky = sy + 78.0
+    nv_knob(t, x + 12.0 + cw * 0.5, ky, l + " rate", "rate", "lit", "Rate (free), or a speed-up of the note value when modulated")
+    nv_knob(t, x + 12.0 + cw * 1.5, ky, l + " delay", "dly", "ctl", "Delay before it starts")
+    nv_knob(t, x + 12.0 + cw * 2.5, ky, l + " rise", "rise", "ctl", "Fade-in time")
+    nv_knob(t, x + 12.0 + cw * 3.5, ky, l + " smooth", "smth", "ctl", "Custom shape: steps, lines or curves")
+}
+
+fn nv_page_mod(t, x, y, w) {
+    # four envelope + LFO columns, two per row on a narrow panel
+    bind per = sel(w >= 820.0, 4.0, 2.0)
+    bind qw = floor((w - 16.0 * (per - 1.0)) / per)
+    bind k = 1.0
+    while k <= 4.0 {
+        bind qx = x + ((k - 1.0) % per) * (qw + 16.0)
+        bind qy = y + floor((k - 1.0) / per) * 432.0
+        nv_env(t, k, qx, qy, qw)
+        nv_lfo(t, k, qx, qy + 190.0, qw)
+        bind k = k + 1.0
+    }
+    bind mrows = 4.0 / per
+    bind ry = y + mrows * 432.0
+    bind r = 1.0
+    while r <= 2.0 {
+        bind rx = x + (r - 1.0) * (floor(w * 0.5) + 8.0)
+        bind rn = "r" + num_str(r)
+        ds_frame(rx, ry, floor(w * 0.5) - 8.0, 70.0, ds_col("asm"), "random " + num_str(r))
+        gr_select(t, rx + 12.0, ry + 18.0, 11.0, rn + " mode", ["step", "note"], "asm", "Step: a new value every step. Note: one value per note")
+        gr_switch(t, rx + 12.0, ry + 42.0, rn + " sync", "sync", "asm", "Steps on a note value")
+        nv_step(t, "rd" + rn, rx + 90.0, ry + 40.0, 96.0, rn + " div", nv_divs(), "The step's note value")
+        nv_knob(t, rx + 230.0, ry + 40.0, rn + " rate", "rate", "asm", "Rate (free)")
+        nv_knob(t, rx + 280.0, ry + 40.0, rn + " smooth", "smooth", "asm", "Glide between steps")
+        bind r = r + 1.0
+    }
+    return 520.0 + (mrows - 1.0) * 432.0
+}
+
+# the matrix: 32 slots, source > destination, amount (drag the bar), bipolar, aux (scales the slot)
+fn nv_page_matrix(t, x, y, w) {
+    bind dests = str_split(daw_inst_info(t, "dests"), "\n")
+    bind srcs = nv_sources()
+    # two columns of 16 slots, or one of 32 when the panel is narrow
+    bind ncol = sel(w >= 900.0, 2.0, 1.0)
+    bind per = 32.0 / ncol
+    bind cw = floor((w - 16.0 * (ncol - 1.0)) / ncol)
+    bind hc = 0.0
+    while hc < ncol {
+        bind hx = x + hc * (cw + 16.0)
+        g_text(hx + 24.0, y, 11.0, C_TEXT_DIM, "Source")
+        g_text(hx + 102.0, y, 11.0, C_TEXT_DIM, "Destination")
+        g_text(hx + cw - 232.0, y, 11.0, C_TEXT_DIM, "Amount")
+        g_text(hx + cw - 122.0, y, 11.0, C_TEXT_DIM, "Bi")
+        g_text(hx + cw - 70.0, y, 11.0, C_TEXT_DIM, "Via")
+        if u_hot(hx + cw - 70.0, y, 60.0, 14.0) { u_tip("Via (aux): another source that scales the slot") }
+        bind hc = hc + 1.0
+    }
+    bind y = y + 18.0
+    bind s = 0.0
+    while s < 32.0 {
+        bind col_i = floor(s / per)
+        bind cx = x + col_i * (cw + 16.0)
+        bind cy = y + (s % per) * 28.0
+        bind p = "x" + num_str(s + 1.0)
+        g_text(cx, cy + 5.0, 10.0, C_TEXT_DIM, num_str(s + 1.0))
+        nv_step(t, "ms" + p, cx + 22.0, cy, 74.0, p + " src", srcs, "The source")
+        nv_step(t, "md" + p, cx + 100.0, cy, cw - 338.0, p + " dst", dests, "The destination: nearly every parameter, the effects included")
+        # the amount: a bar from the middle, drag it
+        bind bx = cx + cw - 232.0
+        bind bw = 104.0
+        bind av = gr_get(t, p + " amt")
+        px_outline(bx, cy + 4.0, bw, 14.0, ds_col("ink"), 0.5)
+        bind mid = bx + bw * 0.5
+        bind e = bx + av * bw
+        px_rect(min(mid, e), cy + 6.0, max(1.0, abs(e - mid)), 10.0, ds_col("mod"))
+        if u_hot(bx, cy + 2.0, bw, 18.0) {
+            u_tip("Amount -100 % .. +100 %: " + num_str(round((av - 0.5) * 200.0)) + " %  (drag; right-click: zero)")
+            if u_down() { gr_set(t, p + " amt", clampf((u_mx() - bx) / bw, 0.0, 1.0)) }
+            if u_rpressed() { gr_set(t, p + " amt", 0.5) }
+        }
+        gr_switch(t, cx + cw - 122.0, cy + 3.0, p + " bi", "", "mod", "Bipolar: the source swings around zero")
+        nv_step(t, "ma" + p, cx + cw - 72.0, cy, 72.0, p + " aux", srcs, "Aux: another source that scales this slot (- = none)")
+        bind s = s + 1.0
+    }
+    return per * 28.0 + 38.0
+}
+
+fn nv_page_fx(t, x, y, w) {
+    bind order = daw_inst_command(t, "fx_order", "")
+    bind names = nv_fx()
+    bind labels = nv_fx_names()
+    bind i = 0.0
+    bind yy = y
+    while i < len(order) {
+        bind k = list_get(order, i)
+        bind pre = list_get(names, k)
+        bind on = gr_get(t, pre + " on") > 0.5
+        bind col = sel(on, nv_col(), ds_col("ink"))
+        px_outline(x, yy, w, 48.0, col, sel(on, 0.6, 0.3))
+        if u_icon_button("fu" + pre, x + 4.0, yy + 3.0, 22.0, 20.0, "chev_u", 10.0, C_TEXT, false) { daw_undo_push() daw_inst_command(t, "fx_move", num_str(k) + " -1") }
+        if u_icon_button("fd" + pre, x + 4.0, yy + 25.0, 22.0, 20.0, "chev_d", 10.0, C_TEXT, false) { daw_undo_push() daw_inst_command(t, "fx_move", num_str(k) + " 1") }
+        if u_hot(x + 4.0, yy + 3.0, 22.0, 20.0) { u_tip("Move the " + list_get(labels, k) + " earlier in the rack") }
+        if u_hot(x + 4.0, yy + 25.0, 22.0, 20.0) { u_tip("Move the " + list_get(labels, k) + " later in the rack") }
+        gr_switch(t, x + 32.0, yy + 16.0, pre + " on", list_get(labels, k), "lit", "The " + list_get(labels, k) + " on / off (the arrows move it in the rack)")
+        bind kx = x + 214.0
+        nv_knob(t, kx, yy + 22.0, pre + " mix", "mix", "call", "Dry / wet")
+        bind kx = kx + 56.0
+        if k == 0.0 {
+            nv_step(t, "dm", kx - 10.0, yy + 12.0, 100.0, "dist mode", ["tube", "soft", "hard", "diode", "fold", "sine fold", "downsample", "crush", "asym"], "The distortion's shape")
+            nv_step(t, "df", kx + 96.0, yy + 12.0, 90.0, "dist filt", ["off", "pre lp", "pre bp", "pre hp", "post lp", "post bp", "post hp"], "A filter before or after the distortion")
+            bind kx = kx + 210.0
+        }
+        if k == 1.0 {
+            nv_step(t, "xf", kx - 10.0, yy + 12.0, 70.0, "flt type", ["lp", "bp", "hp", "notch"], "The filter type")
+            bind kx = kx + 80.0
+        }
+        if k == 9.0 {
+            gr_switch(t, kx - 10.0, yy + 6.0, "dly sync", "sync", "ctl", "A note value at the tempo")
+            gr_switch(t, kx - 10.0, yy + 28.0, "dly pp", "ping", "ctl", "Ping-pong")
+            nv_step(t, "dd", kx + 60.0, yy + 12.0, 80.0, "dly div", nv_divs(), "The delay's note value")
+            bind kx = kx + 160.0
+        }
+        if k == 10.0 {
+            gr_switch(t, kx - 10.0, yy + 16.0, "rev plate", "plate", "ctl", "Plate (small, bright) or hall")
+            bind kx = kx + 60.0
+        }
+        bind ps = nv_fx_params(k)
+        bind j = 0.0
+        while j < len(ps) && kx < x + w - 24.0 {
+            bind pp = list_get(ps, j)
+            nv_knob(t, kx, yy + 22.0, pre + " " + list_get(pp, 0), list_get(pp, 1), "ctl", list_get(labels, k) + " " + list_get(pp, 1))
+            bind kx = kx + 60.0
+            bind j = j + 1.0
+        }
+        bind yy = yy + 54.0
+        bind i = i + 1.0
+    }
+    return yy - y + 10.0
+}
+
+fn nova_panel(x, y, w, h) {
+    g_rect(x, y, w, h, 0.0)
+    bind t = st_get("sel_t", 0.0)
+    if !u_down() { st_set("gr_drag", "") }
+    bind cw = min(w - 32.0, 1240.0)
+    bind x0 = x + 16.0 + (w - 32.0 - cw) * 0.5
+    bind off = st_get("nv_scroll", 0.0)
+    u_clip(x, y, w, h)
+    bind yy = y + 18.0 - off
+    bind y_start = yy
+    bind col = nv_col()
+    # header: the name plate, the preset browser (categories), random, the plugin
+    ds_frame(x0, yy + 4.0, 118.0, 64.0, col, "")
+    ds_word(x0 + 14.0, yy + 14.0, 18.0, "LING", col, false)
+    ds_word(x0 + 14.0, yy + 40.0, 14.0, "nova", col, true)
+    bind pcw = min(320.0, cw - 138.0 - 210.0 - 70.0)
+    preset_chooser(t, "nv_pc", x0 + 138.0, yy + 14.0, pcw)
+    if fxp_btn(x0 + 152.0 + pcw, yy + 18.0, "rand", ds_col("bind"), "A new sound: a random preset, nudged") {
+        daw_undo_push()
+        daw_inst_random(t, floor(time_now() * 1000.0) % 100000.0)
+    }
+    plugin_chooser(t, "nv_pl", x0 + cw - 196.0, yy + 16.0, 196.0)
+    bind desc = daw_inst_info(t, "preset")
+    if desc != "" { th_wrap(x0 + 138.0, yy + 46.0, cw - 138.0 - 210.0, 11.0, C_TEXT_DIM, desc, 2.0) }
+    bind yy = yy + 84.0
+    bind use = daw_inst_info(t, "usage")
+    if use != "" {
+        bind open = st_get("nv_use_open", 0.0) > 0.5
+        bind lh = 11.0 + 3.0
+        bind nl = th_wrap(x0, yy, cw - 80.0, 11.0, C_TEXT_DIM, use, sel(open, 99.0, 3.0))
+        bind shown = sel(open, nl, min(nl, 3.0))
+        if nl > 3.5 {
+            if u_button("nv_use_more", x0 + cw - 70.0, yy, 70.0, 20.0, sel(open, "Less", "More"), 0.0) { st_set("nv_use_open", sel(open, 0.0, 1.0)) }
+            if u_hot(x0 + cw - 70.0, yy, 70.0, 20.0) { u_tip(sel(open, "Fold the preset notes to three lines", "Show all " + num_str(nl) + " lines of the preset notes")) }
+            if !open && u_hot(x0, yy, cw - 80.0, shown * lh) { u_tip(use) }
+        }
+        bind yy = yy + max(shown * lh, 20.0) + 14.0
+    }
+    # the macros, named by the preset
+    bind ml = str_split(daw_inst_info(t, "macros"), "\n")
+    ds_frame(x0, yy, cw, 74.0, col, "macros")
+    bind mw = cw / 8.0
+    bind m = 0.0
+    while m < 8.0 {
+        bind lab = sel(m < len(ml), list_get(ml, min(m, max(0.0, len(ml) - 1.0))), "macro")
+        nv_knob(t, x0 + mw * (m + 0.5), yy + 36.0, "m" + num_str(m + 1.0), str_lower(lab), "lit", "Macro " + num_str(m + 1.0) + ": " + lab + " (the preset's notes say when to move it; right-click to automate)")
+        bind m = m + 1.0
+    }
+    bind yy = yy + 92.0
+    # the pages
+    bind tabs = ["osc", "filter", "mod", "matrix", "fx"]
+    bind tab = st_get("nv_tab", 0.0)
+    bind r = ds_selector("nvtab", x0, yy, 16.0, tabs, tab, col, "Page")
+    if r >= 0.0 { st_set("nv_tab", r) }
+    bind yy = yy + 32.0
+    bind used = 0.0
+    if tab == 0.0 { bind used = nv_page_osc(t, x0, yy, cw) }
+    if tab == 1.0 { bind used = nv_page_filter(t, x0, yy, cw) }
+    if tab == 2.0 { bind used = nv_page_mod(t, x0, yy, cw) }
+    if tab == 3.0 { bind used = nv_page_matrix(t, x0, yy, cw) }
+    if tab == 4.0 { bind used = nv_page_fx(t, x0, yy, cw) }
+    bind yy = yy + used + 30.0
+    u_unclip()
+    st_set("nv_scroll", u_scroll_y("nv_sb", x, y, w - 1.0, h, yy - y_start + 36.0, off))
+}

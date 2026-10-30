@@ -373,7 +373,7 @@ fn modal_vocalgen() {
         bind mn = list_push(mn, list_get(ms, k * 3.0))
         bind k = k + 1.0
     }
-    if len(mn) < 0.5 { bind mn = ["(no models: Edit > Voice Skin)"] }
+    if len(mn) < 0.5 { bind mn = ["(no models: Create > Voice Skin)"] }
     bind mi = u_combo("vg_rvc_c", lx + 360.0, ry - 2.0, 190.0, 22.0, mn, rvc_model_idx())
     if mi >= 0.0 && len(ms) > 2.5 { st_set("rvc_model", list_get(ms, mi * 3.0)) }
     bind key = round(st_get("rvc_key", 0.0))
@@ -381,7 +381,7 @@ fn modal_vocalgen() {
     bind kv = u_hslider("vg_rk_s", lx + 600.0, ry, 90.0, 16.0, st_get("rvc_key", 0.0), 0.0 - 24.0, 24.0, ds_col("mod"))
     if u_has(kv) { st_set("rvc_key", round(kv)) }
     g_text_r(lx + w, ry + 2.0, 11.0, C_TEXT, sel(key > 0.0, "+", "") + num_str(key))
-    th_wrap(lx, ry + 26.0, w, 10.0, C_TEXT_DIM, "Pitch moves the voice into the model's range: +12 when a male voice feeds a female model, -12 the other way. Index, breaths and the RVC folder: Edit > Voice Skin.", 2.0)
+    th_wrap(lx, ry + 26.0, w, 10.0, C_TEXT_DIM, "Pitch moves the voice into the model's range: +12 when a male voice feeds a female model, -12 the other way. Index, breaths and the RVC folder: Create > Voice Skin.", 2.0)
     # go
     bind by = y + 560.0
     bind busy = st_get("rvc_busy", 0.0) > 0.5

@@ -156,7 +156,7 @@ def stage(exe_src, dest, exe_name):
     for f in ("font.ttf", "icon.png", "startup.wav"):
         if (ROOT / "assets" / f).exists():
             shutil.copy2(ROOT / "assets" / f, dest / "assets" / f)
-    for d in ("fonts", "soundfonts", "templates"):
+    for d in ("fonts", "lexicon", "recipes", "soundfonts", "templates"):
         if (ROOT / "assets" / d).is_dir():
             copy_tree(ROOT / "assets" / d, dest / "assets" / d)
     for f in ("Ling.toml", "README.md"):
@@ -210,7 +210,8 @@ def build_lin(args, out, ver):
         build_lin_docker(args, out)
     else:
         raise Skip("Linux: build on Linux, or install Docker (Docker Desktop) for the container build; or use the GitHub workflow")
-    dest = stage(out / "linux" / NAME, out / f"LingStationX-{ver}-linux-x86_64", "LingStationX")
+    larch = "aarch64" if platform.machine().lower() in ("arm64", "aarch64") else "x86_64"   # an ARM64 Linux runner builds the aarch64 package
+    dest = stage(out / "linux" / NAME, out / f"LingStationX-{ver}-linux-{larch}", "LingStationX")
     import installers
     installers.add_linux_install_scripts(dest)
     made = [dest, archive(dest, "gztar")]
@@ -307,9 +308,13 @@ def lingos_root():
 
 def check_bundle(manifest):
     """the LingOS kernel's bundle_app must point at THIS checkout, or the image carries some other LingStationX"""
-    m = re.search(r'^bundle_app\s*=\s*"[^:"]+:([^"]+)"', manifest.read_text(encoding="utf-8"), re.M)
+    text = manifest.read_text(encoding="utf-8")
+    m = re.search(r'^bundle_app\s*=\s*"[^:"]+:([^"]+)"', text, re.M)
     if not m:
-        raise BuildError(f"{manifest} has no bundle_app line: it would not include LingStationX")
+        # the newer manifests list their built-in apps as tables:  [app.lingstation]  entry = "../../../LingStationX/ling/main.ling"
+        m = re.search(r'^\[app\.lingstation\][^\[]*?^entry\s*=\s*"([^"]+)"', text, re.M | re.S)
+    if not m:
+        raise BuildError(f"{manifest} has no bundle_app line or [app.lingstation] table: it would not include LingStationX")
     target = (manifest.parent / m.group(1)).resolve()
     if target != (ROOT / "ling" / "main.ling").resolve():
         log(f"WARNING: {manifest.name} bundles {target}, not this checkout ({ROOT})")

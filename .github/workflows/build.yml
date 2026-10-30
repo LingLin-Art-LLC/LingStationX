@@ -30,6 +30,7 @@ jobs:
         include:
           - { os: windows-latest, target: win }
           - { os: ubuntu-latest, target: lin }
+          - { os: ubuntu-24.04-arm, target: lin }   # Linux ARM64
           - { os: macos-latest, target: mac }   # Apple Silicon
           - { os: macos-15-intel, target: mac, optional: true }   # Intel
     runs-on: ${{ matrix.os }}

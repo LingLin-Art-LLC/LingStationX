@@ -16,6 +16,7 @@ use "keymatch.ling"
 use "duck.ling"
 use "chops.ling"
 use "shell.ling"
+use "palette.ling"
 use "actions.ling"
 use "modals.ling"
 use "importdlg.ling"
@@ -57,10 +58,13 @@ use "agent.ling"
 use "recipes.ling"
 use "chip.ling"
 use "cinema.ling"
+use "nova.ling"
+use "slicer.ling"
 use "medley.ling"
 use "feel.ling"
 use "singer.ling"
 use "writer.ling"
+use "web.ling"
 
 # ── layout ──
 bind MENU_H = 24.0
@@ -107,11 +111,11 @@ bind C_GREEN = 4573296.0   # 69,200,112
 bind C_BLUE = 3910379.0   # 59,170,235
 bind C_INDIGO = 4875480.0   # 74,100,216
 bind C_VIOLET = 10114006.0   # 154,83,214
-bind C_MENU_FILE = 15417396.0   # 235,64,52
+bind C_MENU_FILE = 15690336.0   # 239,106,96 (lifted from 235,64,52: 4.4:1 -> 5.0:1 on the panel)
 bind C_MENU_EDIT = 16747560.0   # 255,140,40
 bind C_MENU_VIEW = 16108870.0   # 245,205,70
 bind C_MENU_TRANS = 5294200.0   # 80,200,120
-bind C_MENU_HELP = 7885010.0   # 120,80,210
+bind C_MENU_HELP = 10519775.0   # 160,132,223 (lifted from 120,80,210: 3.2:1 -> 5.0:1 on the panel)
 bind C_FOLDER = 7247615.0   # 110,150,255
 bind C_FILEICON = 7915660.0   # 120,200,140
 bind C_POPUP = 1973794.0   # 30,30,34
@@ -150,6 +154,22 @@ fn keyboard() {
     bind shift = key_down("lshift") || key_down("rshift")
     # the vocal editor owns arrows / Delete / Ctrl+A while it is on screen with notes selected
     if ve_keys(ctrl, shift) { return 0.0 }
+    if ctrl && shift {
+        # Ctrl+Shift: the command palette and the frequent windows (shown in the menus and the quick-action tooltips)
+        bind cs = ""
+        if key_pressed("p") { bind cs = "palette.open" }
+        if key_pressed("n") { bind cs = "file.new_ai" }
+        if key_pressed("l") { bind cs = "file.medley" }
+        if key_pressed("m") { bind cs = "mix.open" }
+        if key_pressed("r") { bind cs = "edit.reautomate" }
+        if key_pressed("b") { bind cs = "recipes.open" }
+        if key_pressed("c") { bind cs = "chops.open" }
+        if key_pressed("g") { bind cs = "voice.sing" }
+        if cs != "" {
+            do_action(cs)
+            return 0.0
+        }
+    }
     if ctrl {
         if key_pressed("z") {
             if shift { do_action("edit.redo") } else { do_action("edit.undo") }
@@ -282,6 +302,7 @@ fn jobs_tick() {
     as_tick()
     wr_tick()
     md_tick()
+    imp_tick()
     import_prep_tick()
     agent_tick()
 }
@@ -493,7 +514,8 @@ bind start = do {
     } else {
         open_template("Anthem of Ling Country")
     }
-    if st_get("startup_sound", 1.0) > 0.5 && file_exists("assets/startup.wav") {
+    # headless test runs (--shot) stay silent
+    if st_get("startup_sound", 1.0) > 0.5 && file_exists("assets/startup.wav") && !list_has(get_args(), "--shot") {
         bind ss = audio_sample_load("assets/startup.wav")
         if ss >= 0.0 { audio_sample_play_flat(ss, 0.5, 0.0, 1.0) }
     }
@@ -506,6 +528,8 @@ bind start = do {
         if list_get(args, ai) == "--play" { daw_play() }
         # the launcher passes this when the ling build has no language-model builtins (llm_*): AI stays off instead of the app stopping
         if list_get(args, ai) == "--no-ai" { st_set("ai_off", 1.0) }
+        # LingStationX Online (the browser build) passes this: saving goes to the user's studio, exports are downloads
+        if list_get(args, ai) == "--web" { st_set("web", 1.0) }
         if list_get(args, ai) == "--name" { st_set("shot_name", list_get(args, ai + 1.0)) }
         # profiling: --prof N prints the average frame time of every N frames
         if list_get(args, ai) == "--prof" { st_set("prof_n", to_number(list_get(args, ai + 1.0))) }

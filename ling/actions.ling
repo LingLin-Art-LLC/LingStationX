@@ -235,7 +235,8 @@ fn midi_import_finish(path, beat, choices) {
     daw_undo_push()
     bind n0 = daw_track_count()
     # FL Studio automation clips: the dialog leaves its choice here ("map" / "lanes" / "skip" and one [part, mode] per clip)
-    bind made = daw_midi_import(path, beat, choices, st_get("imp_auto_mode", ""), st_get("imp_auto_over", []))
+    # the 6th argument: the genre the production follows (the sound recipes' space and expression follow it)
+    bind made = daw_midi_import(path, beat, choices, st_get("imp_auto_mode", ""), st_get("imp_auto_over", []), st_get("imp_prod_genre", ""))
     st_set("imp_auto_mode", "")
     st_set("imp_auto_over", [])
     if made > 0.5 {
@@ -249,12 +250,53 @@ fn midi_import_finish(path, beat, choices) {
         st_set("sel_t", n0)
         st_set("sel_c", 0.0)
         st_set("status", daw_status())
+        bind n1 = daw_track_count()
+        # the import dialog's performance and production (importdlg.ling, ling-daw api/import_api.rs): one report like the Medley's
+        bind opts = st_get("imp_prod_opts", "")
+        bind report = ""
+        if opts != "" {
+            bind report = daw_imp_produce(n0, n1 - n0, st_get("imp_prod_genre", ""), opts)
+            # nothing asked for (style off everywhere, every stage off): no report
+            if str_starts_with(report, "Imported as written") { bind report = "" }
+            on_tracks_changed()
+        }
         # the import dialog's Feel: the new tracks played with an emotional arc (from the music, or chosen)
         if st_get("imp_feel", 1.0) > 0.5 {
-            bind fr = daw_song_feel(list_get(feel_arcs(), st_get("imp_feel", 1.0) - 1.0), 0.6, floor(time_now() * 100.0) % 100000.0, n0, daw_track_count() - n0, "")
-            st_set("status", daw_status() + " - " + fr)
+            bind fr = daw_song_feel(list_get(feel_arcs(), st_get("imp_feel", 1.0) - 1.0), 0.6, floor(time_now() * 100.0) % 100000.0, n0, n1 - n0, "")
+            bind report = report + sel(report == "", "", "; ") + fr
         }
+        st_set("imp_msg", report)
+        st_set("status", daw_status() + sel(report == "", "", " - " + report))
+        println("[import] ", report)
+        # Mix AI in the background (as Make Medley runs it): the genre's style, the chosen loudness
+        if str_find(opts, "mix=1") >= 0.0 {
+            bind g = st_get("imp_prod_genre", "")
+            bind ms = daw_imp_mix_style(g)
+            bind li = st_get("imp_loud", 0.0)
+            bind lp = daw_mix_loud_presets()
+            daw_mix_style(sel(li > 0.5, list_get(lp, li * 4.0 + 1.0), 0.0), list_get(ms, 0), list_get(ms, 1), list_get(ms, 2))
+            if daw_mix_start(0.0) { st_set("imp_mixing", 1.0) }
+        }
+        st_set("imp_prod_opts", "")
     } else { st_set("status", daw_status()) }
+}
+
+# Mix AI after a produced import: measured in the background, its plan applied when done (jobs_tick)
+fn imp_tick() {
+    if st_get("imp_mixing", 0.0) < 0.5 { return 0.0 }
+    bind p = daw_mix_poll()
+    if list_get(p, 1) > 0.5 {
+        st_set("imp_mixing", 0.0)
+        bind r = st_get("imp_msg", "")
+        if list_get(p, 2) == "" {
+            bind plan = daw_mix_plan()
+            bind n = daw_mix_apply("")
+            bind r = r + "; Mix AI: " + num_str(n) + " moves (levels, pans, EQ, compression, space, master loudness)"
+        } else { bind r = r + "; mix skipped: " + list_get(p, 2) }
+        st_set("imp_msg", r)
+        st_set("status", r)
+        println("[import] ", r)
+    } else { st_set("status", "Mixing the import ... " + num_str(round(list_get(p, 0) * 100.0)) + " %") }
 }
 
 fn import_file_at(path, beat) {
@@ -321,6 +363,7 @@ fn ctx_items(kind) {
         if is_aud { bind base = list_push(list_push(base, "Edit Vocal|vox.tuner||rec"), "Voice Skin (RVC)...|rvc.open||rec") }
         else { bind base = list_push(list_push(list_push(base, "Add Harmony...|agent.harmony||layers"), "Decorate (theory-safe variation)|edit.decorate||layers"), "Theme and Variations|edit.variations||layers") }
         bind base = list_push(list_push(base, "Resample to Wavetable|clip.wt||rec"), "Bounce to Sampler Track|clip.bounce_smp||layers")
+        bind base = list_push(list_push(base, "Slice into Ling Slicer|clip.slicer||slice"), "Slice into Ling Slicer (replace clip)|clip.slicer_rep||slice")
         return list_push(list_push(list_push(base, "Ask the Agent About This Clip...|agent.open||rec"), "-"), "Delete|edit.delete|Del|trash")
     }
     if kind == "track" {
@@ -423,6 +466,8 @@ fn do_ctx_action(a) {
         }
         else if a == "clip.wt" { wt_resample_ctx() }
         else if a == "clip.bounce_smp" { wt_bounce_ctx() }
+        else if a == "clip.slicer" { slc_clip_ctx(0.0) }
+        else if a == "clip.slicer_rep" { slc_clip_ctx(1.0) }
         else { do_action(a) }
         return 0.0
     }
@@ -825,6 +870,11 @@ I will hold you in the morning light (x2)")
         medley_open()
         return 0.0
     }
+    # test hook: the Make Medley button (build, then the mix in the background)
+    if a == "medley.make" {
+        md_build()
+        return 0.0
+    }
     if str_starts_with(a, "medley:") {
         bind f = str_split(str_slice(a, 7.0, str_len(a) - 7.0), "|")
         st_set("md_dir", list_get(f, 0))
@@ -857,6 +907,15 @@ I will hold you in the morning light (x2)")
     }
     if a == "edit.automate" {
         artic_open(st_get("sel_t", 0.0))
+        return 0.0
+    }
+    if a == "edit.reautomate" {
+        artic_reauto(floor(time_now() * 10.0))
+        return 0.0
+    }
+    if str_starts_with(a, "artic.reauto:") {
+        # test hook: artic.reauto:<seed>  re-automates every track with a fixed seed (the same seed gives the same lanes)
+        artic_reauto(to_number(str_slice(a, 13.0, str_len(a) - 13.0)))
         return 0.0
     }
     # test hooks: agent.say:<request> sends a request to the agent; rd.go:<words> redesigns the selected track
@@ -1141,6 +1200,54 @@ love grows a little stronger")
         st_set("sel_t", to_number(str_slice(a, 10.0, str_len(a))))
         return 0.0
     }
+    if str_starts_with(a, "trk.add:") {
+        # test hook: trk.add:<kind>[:<preset index>]  adds a track of that instrument kind, selected, on the Parameters view
+        bind kp = str_split(str_slice(a, 8.0, str_len(a)), ":")
+        bind nt = daw_track_add(list_get(kp, 0), "")
+        if nt >= 0.0 {
+            if len(kp) > 1.5 {
+                bind ps = daw_inst_presets(nt)
+                bind pi = to_number(list_get(kp, 1))
+                if pi < len(ps) { daw_inst_preset(nt, list_get(ps, pi)) }
+            }
+            on_tracks_changed()
+            st_set("sel_t", nt)
+            st_set("tab", 1.0)
+        }
+        return 0.0
+    }
+    if str_starts_with(a, "slc.demo:") {
+        # test hook: a Ling Slicer track with a factory kit, selected
+        bind nt = daw_slc_new("")
+        if nt >= 0.0 {
+            daw_inst_preset(nt, str_slice(a, 9.0, str_len(a)))
+            on_tracks_changed()
+            st_set("sel_t", nt)
+        }
+        return 0.0
+    }
+    if a == "imp.demo" || str_starts_with(a, "imp.demo:") {
+        # test hook: the import dialog on a library MIDI (imp.demo:1 = on the Production page, with Produce on)
+        bind p = "library/LingAITune.mid"
+        # imp.demo:rules:<genre>@<file> opens another file
+        if str_find(a, "@") >= 0.0 { bind p = str_slice(a, str_find(a, "@") + 1.0, str_len(a)) }
+        bind parts = daw_midi_scan(p)
+        if len(parts) > 0.5 {
+            imp_open(p, 0.0, parts)
+            if a == "imp.demo:1" {
+                st_set("imp_page", 1.0)
+                imp_prod_all(1.0)
+                st_set("imp_perf", 3.0)
+            }
+            # imp.demo:2 = the rules picker for the guessed genre; imp.demo:rules:<genre> = the rules picker for that genre
+            if a == "imp.demo:2" || str_starts_with(a, "imp.demo:rules:") {
+                bind g = sel(a == "imp.demo:2", daw_ai_guess_genre(p), list_get(str_split(str_slice(a, 15.0, str_len(a)), "@"), 0))
+                st_set("ai_genre", g)
+                ai_apply("")
+            }
+        }
+        return 0.0
+    }
     if str_starts_with(a, "imp.open:") {
         # test hook: open the import dialog for a file
         import_file_at(str_slice(a, 9.0, str_len(a)), 0.0)
@@ -1288,6 +1395,44 @@ La la la la", "fit:fit:1:0.3:all:1.0:auto")
         if st_llen("rsel") > 0.5 { roll_dup_selection(list_get(tc, 0), list_get(tc, 1), st_lget("rsel", 0.0)) }
         return 0.0
     }
+    if a == "lw.demo" {
+        # test hook: a synth track with a Ling Warp, its window open
+        bind nt = daw_track_add("synth", "")
+        st_set("sel_t", nt)
+        bind fi = daw_fx_add(nt, "Ling Warp")
+        st_set("fx_view_t", nt)
+        st_set("fx_view_i", fi)
+        modal_open("fxview")
+        return 0.0
+    }
+    if a == "lm.demo" {
+        # test hook: a Ling Master (Club Loud) at the end of the master chain, its window open
+        bind fi = daw_fx_add(0.0 - 1.0, "Ling Master")
+        daw_fx_preset(0.0 - 1.0, fi, 2.0)
+        st_set("fxp_pre:Ling Master", 2.0)
+        st_set("fx_view_t", 0.0 - 1.0)
+        st_set("fx_view_i", fi)
+        modal_open("fxview")
+        return 0.0
+    }
+    if a == "mauto.demo" {
+        # test hook: a master Reverb with a programmed mix lane, the arranger scrolled to the master's lanes
+        bind fi = daw_fx_add(0.0 - 1.0, "Reverb")
+        bind li = daw_auto_lane_add(0.0 - 1.0, "fx" + num_str(fi) + ".0")
+        daw_auto_shape(0.0 - 1.0, li, "sine", 0.0, 32.0, 4.0, 0.2, 0.8, 1.0)
+        sm_set("ay", 99999.0)
+        return 0.0
+    }
+    if a == "arr.bottom" {
+        # test hook: scroll the arranger to its last rows
+        sm_set("ay", 99999.0)
+        return 0.0
+    }
+    if str_starts_with(a, "mfx.add:") {
+        # test hook: put an effect on the master
+        daw_fx_add(0.0 - 1.0, str_slice(a, 8.0, str_len(a)))
+        return 0.0
+    }
     if str_starts_with(a, "fx.add:") {
         # test hook: put an effect on the selected track
         daw_fx_add(st_get("sel_t", 0.0), str_slice(a, 7.0, str_len(a)))
@@ -1364,6 +1509,22 @@ La la la la", "fit:fit:1:0.3:all:1.0:auto")
         # test hook: stfile:<key>=<path>  puts a file's text in a state key (long lyrics for profiling)
         bind kv = str_split(str_slice(a, 7.0, str_len(a)), "=")
         st_set(list_get(kv, 0), read_file(list_get(kv, 1)))
+        return 0.0
+    }
+    if a == "palette.open" {
+        pal_open()
+        return 0.0
+    }
+    if str_starts_with(a, "palq:") {
+        # test hook: palq:<words>  opens the command palette with that search typed
+        pal_open()
+        st_set("pal_q", str_slice(a, 5.0, str_len(a)))
+        text_set(st_get("pal_q", ""))
+        return 0.0
+    }
+    if str_starts_with(a, "modal:") {
+        # test hook: modal:<name>  opens that dialog as it is (for screenshots of windows with no menu entry)
+        modal_open(str_slice(a, 6.0, str_len(a)))
         return 0.0
     }
     if a == "modal.close" {
@@ -1754,7 +1915,7 @@ fn job_bar(x, y, w, pct, msg) {
 # what runs in the background, for the menu bar: "Rendering 45%  |  Voice skin 30%"
 fn jobs_line() {
     bind out = []
-    if daw_render_state() > 0.5 && daw_render_state() < 1.5 { bind out = list_push(out, "Rendering " + num_str(round(daw_render_progress() * 100.0)) + "%") }
+    if rnd_state() > 0.5 && rnd_state() < 1.5 { bind out = list_push(out, "Rendering " + num_str(round(rnd_progress() * 100.0)) + "%") }
     if st_get("rvc_busy", 0.0) > 0.5 { bind out = list_push(out, "Voice skin " + num_str(round(st_get("rvc_pct", 0.0))) + "%") }
     if st_get("ip_busy", 0.0) > 0.5 { bind out = list_push(out, "Importing " + num_str(round(st_get("ip_pct", 0.0) * 100.0)) + "%") }
     if st_get("as_state", 0.0) > 0.5 { bind out = list_push(out, "AI song: " + st_get("as_msg", "working")) }

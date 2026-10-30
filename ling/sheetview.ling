@@ -341,7 +341,7 @@ fn sv_toolbar(x, y, w, cp) {
     if !cp && u_hot(rx, y + 7.0, 150.0, 22.0) { u_tip("Write the score as MusicXML and open it in MuseScore (MuseScore must be installed)") }
     bind w3 = xb_w(150.0, cp)
     bind rx = rx - w3 - 6.0
-    if u_xbtn("sv_xml", rx, y + 7.0, 150.0, 22.0, "Export for MuseScore (.mxl)", "save", cp, C_SEL) { sv_export(false) }
+    if u_xbtn("sv_xml", rx, y + 7.0, 150.0, 22.0, "Export .mxl", "export", cp, C_SEL) { sv_export(false) }
     if !cp && u_hot(rx, y + 7.0, 150.0, 22.0) { u_tip("Write MusicXML (.musicxml) and compressed MusicXML (.mxl): MuseScore, Sibelius, Dorico and Finale open them") }
     # row 2: editing tools
     bind ry = y + 36.0

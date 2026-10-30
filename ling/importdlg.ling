@@ -18,8 +18,40 @@ fn patch_kind(txt) {
 }
 
 # plugins offered per part; the second combo lists the sounds of the chosen plugin
-fn imp_plugin_names() { return ["Auto (module samples / soundfont / GM)", "Original sample(s) (Sampler)", "Shared percussion kit (one Sampler)", "Library drum sample (looked up by name)", "Ling Synth X", "Ling Membrane (drums)", "Ling Growl", "Ling Voice", "Ling Prism", "SoundFont (.sf2)"] }
-fn imp_plugin_kinds() { return ["", "orig", "kit", "lib", "synth", "drums", "growl", "voice", "prism", "sf2"] }
+fn imp_plugin_names() { return ["Auto (module samples / soundfont / GM)", "Original sample(s) (Sampler)", "Shared percussion kit (one Sampler)", "Library drum sample (looked up by name)", "Ling Synth X", "Ling Membrane (drum kits)", "Ling Growl", "Ling Voice", "Ling Prism", "Ling Nova", "Ling Chip", "Ling Cinema (fx / atmos)", "Sound recipe (sound + fx + mix)", "Ling Sampler (sample kits / files)", "SoundFont (.sf2)"] }
+fn imp_plugin_kinds() { return ["", "orig", "kit", "lib", "synth", "drums", "growl", "voice", "prism", "nova", "chip", "cinema", "recipe", "sampler", "sf2"] }
+# the engine has the import catalogue (daw_imp_sounds / daw_imp_pick ...): daw_imp_version 2 and up; checked once per dialog
+fn imp_v2() { return st_get("imp_catv", 0.0) > 0.5 }
+fn imp_plugin_tip(kind) {
+    if kind == "recipe" { return "Sound recipes: a whole designed sound - the instrument, its effect chain in order, the mix (level, width, mono low end), the duck under the kick and the automation over the sections - for riddim and colour basses, 808s, plucks, arps, pads, chord stabs and risers. The part's notes stay as the file wrote them" }
+    if kind == "sampler" { return "Ling Sampler: a drum part as a kit built from sample folders (each General MIDI drum gets the folder's sample for that drum: kick, snare, hats, toms, cymbals ...), or one sample played across the keys (the shipped FX one-shots, or a file you choose). The Slicer is not offered: it plays one slice per key, so GM drum notes would hit the wrong slices" }
+    if kind == "drums" { return "Ling Membrane: synthesized drum kits, one per genre (Trap, House 909, Drum and Bass, Boom Bap, Lo-Fi, Brushes, Jazz, Rock, Metal, Techno Hard ...). Auto and the pickers choose the kit by the genre and the part's name" }
+    if kind == "nova" { return "Ling Nova: wavetable bass music and EDM - growl, wobble, reese and sub basses, supersaw and screech leads, plucks, stabs and pads. With Produce, each Nova part gets its song variant, the story automation, sub and top layers and the pump" }
+    if kind == "chip" { return "Ling Chip: NES / Game Boy / SID / SNES chip sounds for chiptune leads, arps and basses" }
+    if kind == "cinema" { return "Ling Cinema: risers, impacts, soundscapes and atmospheres (for fx and texture parts)" }
+    if kind == "prism" { return "Ling Prism: an analog-style synth with Sytrus / Harmor-named presets (leads, pads, basses, plucks)" }
+    if kind == "growl" { return "Ling Growl: dubstep basses, wobbles and laser leads" }
+    if kind == "sf2" { return "A SoundFont: realistic acoustic instruments, the part's General MIDI program (the files in assets/soundfonts by name, or one you choose)" }
+    if kind == "" { return "Auto: the module's own samples, else the soundfont's General MIDI program, else the built-in GM sound" }
+    return "The plugin that plays this part; the second list has its sounds"
+}
+
+# the patch files of a folder as [names, paths]: "instruments/Nova/Nova_Big_Room_Lead.ling" -> "Big Room Lead"
+fn imp_folder_sounds(k, dir, prefix) {
+    bind items = fs_list(dir)
+    bind n = len(items) / 3.0
+    bind i = 0.0
+    while i < n {
+        bind nm = list_get(items, i * 3.0)
+        if list_get(items, i * 3.0 + 1.0) < 0.5 && ext_of(nm) == "ling" {
+            bind label = str_replace(str_replace(nm, ".ling", ""), "_", " ")
+            if str_starts_with(label, prefix) { bind label = str_slice(label, str_len(prefix), str_len(label)) }
+            st_lpush("imp_n" + num_str(k), label)
+            st_lpush("imp_v" + num_str(k), fs_join(dir, nm))
+        }
+        bind i = i + 1.0
+    }
+}
 
 # words to look for a drum sample with, from a part's name: "Splash Cymbal" -> "splash cymbal"
 fn imp_kw(name) {
@@ -49,7 +81,20 @@ fn imp_sample_roots() {
     return r
 }
 
-# sounds of one plugin: names + values ("kind:x" = its default, "@egm", "@browse", "@sf2", or a patch path)
+# the import catalogue's sounds of one kind (soundcat.rs, the same list the pickers choose from): labels + choice strings
+fn imp_cat_sounds(k, kind) {
+    bind l = daw_imp_sounds(kind, "")
+    bind i = 0.0
+    while i < len(l) / 4.0 {
+        st_lpush("imp_n" + num_str(k), list_get(l, i * 4.0))
+        st_lpush("imp_v" + num_str(k), list_get(l, i * 4.0 + 1.0))
+        bind i = i + 1.0
+    }
+    return len(l) / 4.0
+}
+
+# sounds of one plugin: names + values ("kind:x" = its default, "@egm", "@browse", "@sf2", "@smpfile", "@smpdir", "@rules", a patch path,
+# "recipe:<id>", "smpkit:<folder>", "smpfile:<file>" or "sf2:<file>")
 fn imp_build_plugin(k) {
     bind kind = list_get(imp_plugin_kinds(), k)
     st_lclear("imp_n" + num_str(k))
@@ -57,6 +102,26 @@ fn imp_build_plugin(k) {
     if k == 0.0 {
         st_lpush("imp_n0", "Module samples, else soundfont or built-in GM")
         st_lpush("imp_v0", "auto")
+        if imp_v2() {
+            st_lpush("imp_n0", "Pick by role and genre now (the rules picker)")
+            st_lpush("imp_v0", "@rules")
+        }
+        return 0.0
+    }
+    if kind == "recipe" {
+        if imp_v2() { imp_cat_sounds(k, "recipe") }
+        if st_llen("imp_n" + num_str(k)) < 0.5 {
+            st_lpush("imp_n" + num_str(k), "(no sound recipes found)")
+            st_lpush("imp_v" + num_str(k), "auto")
+        }
+        return 0.0
+    }
+    if kind == "sampler" {
+        if imp_v2() { imp_cat_sounds(k, "sampler") }
+        st_lpush("imp_n" + num_str(k), "A sample file you choose, played across the keys...")
+        st_lpush("imp_v" + num_str(k), "@smpfile")
+        st_lpush("imp_n" + num_str(k), "A drum kit from a folder you choose (by drum name)...")
+        st_lpush("imp_v" + num_str(k), "@smpdir")
         return 0.0
     }
     if kind == "orig" {
@@ -81,12 +146,33 @@ fn imp_build_plugin(k) {
         return 0.0
     }
     if kind == "sf2" {
+        if imp_v2() { imp_cat_sounds(k, "sf2") }
         st_lpush("imp_n" + num_str(k), "Choose a .sf2 file...")
         st_lpush("imp_v" + num_str(k), "@sf2")
         return 0.0
     }
     st_lpush("imp_n" + num_str(k), "(default sound)")
     st_lpush("imp_v" + num_str(k), "kind:" + kind)
+    # the catalogue: every preset of the plugin (grouped by role: Bass, Lead, Chords, Pad, Pluck / Keys, FX), your own presets first
+    if imp_v2() {
+        if kind == "synth" {
+            st_lpush("imp_n" + num_str(k), "General MIDI sound for the program")
+            st_lpush("imp_v" + num_str(k), "gm")
+            st_lpush("imp_n" + num_str(k), "Electronic GM (matches the program)")
+            st_lpush("imp_v" + num_str(k), "@egm")
+        }
+        imp_cat_sounds(k, kind)
+        st_lpush("imp_n" + num_str(k), "Browse for a patch file...")
+        st_lpush("imp_v" + num_str(k), "@browse")
+        return 0.0
+    }
+    # Nova, Chip and Cinema: their factory presets as patch files (the names the AI picker uses)
+    if kind == "nova" || kind == "chip" || kind == "cinema" {
+        imp_folder_sounds(k, fs_join("instruments", sel(kind == "nova", "Nova", sel(kind == "chip", "Chip", "Cinema"))), sel(kind == "nova", "Nova ", sel(kind == "chip", "Chip ", "Cinema ")))
+        st_lpush("imp_n" + num_str(k), "Browse for a patch file...")
+        st_lpush("imp_v" + num_str(k), "@browse")
+        return 0.0
+    }
     if kind == "synth" {
         st_lpush("imp_n" + num_str(k), "General MIDI sound for the program")
         st_lpush("imp_v" + num_str(k), "gm")
@@ -142,8 +228,12 @@ fn imp_open(path, beat, parts) {
     st_set("imp_beat", beat)
     st_set("imp_parts", parts)
     st_set("imp_scroll", 0.0)
-    imp_build_options()
+    # the engine's import catalogue (daw_imp_version 2): asked once, the lists and the pickers use it
+    st_set("imp_catv", sel(daw_imp_version() > 1.5, 1.0, 0.0))
+    st_set("imp_whyby", "")
+    # the sample folders first: the Sampler's kits are found in them
     daw_smp_roots_set(imp_sample_roots())
+    imp_build_options()
     bind n = len(parts) / 8.0
     bind i = 0.0
     while i < n {
@@ -151,8 +241,17 @@ fn imp_open(path, beat, parts) {
         st_set("imp_c" + num_str(i), 0.0)
         st_set("imp_p" + num_str(i), "")
         st_set("imp_kw" + num_str(i), imp_kw(list_get(parts, i * 8.0)))
+        st_set("imp_pp" + num_str(i), 0.0)
         bind i = i + 1.0
     }
+    st_set("imp_page", 0.0)
+    st_set("imp_pscroll", 0.0)
+    if st_has("imp_perf") < 0.5 { st_set("imp_perf", 0.0) }
+    if st_has("imp_perfamt") < 0.5 { st_set("imp_perfamt", 0.6) }
+    if st_has("imp_prod") < 0.5 { imp_prod_all(0.0) }
+    st_set("imp_genre", 0.0)
+    st_set("ai_genre", "")
+    st_set("imp_gguess", daw_ai_guess_genre(path))
     st_set("ai_state", 0.0)
     st_set("ai_msg", "")
     # FL Studio automation clips: [name, guessed part, FL parameter, points] each; every clip starts on its guessed part, mapped
@@ -201,6 +300,17 @@ fn imp_choice(i, program) {
         if sp == "" { return "auto" }
         return "sf2:" + sp
     }
+    if v == "@smpfile" {
+        bind fp = st_get("imp_p" + num_str(i), "")
+        if fp == "" { return "auto" }
+        return "smpfile:" + fp
+    }
+    if v == "@smpdir" {
+        bind fp = st_get("imp_p" + num_str(i), "")
+        if fp == "" { return "auto" }
+        return "smpkit:" + fp
+    }
+    if v == "@rules" { return "auto" }
     return v
 }
 
@@ -236,6 +346,8 @@ fn imp_go() {
     }
     st_set("imp_auto_mode", list_get(modes, st_get("imp_amall", 0.0)))
     st_set("imp_auto_over", over)
+    st_set("imp_prod_opts", imp_prod_opts(n))
+    st_set("imp_prod_genre", imp_genre_now())
     modal_close()
     midi_import_finish(path, st_get("imp_beat", 0.0), choices)
 }
@@ -244,18 +356,34 @@ fn modal_midi_import() {
     bind parts = st_get("imp_parts", [])
     bind n = len(parts) / 8.0
     bind names = st_get("imp_names", [])
-    win_begin(sel(ext_of(st_get("imp_path", "")) == "flp", "Import FL Studio project", sel(list_has(["mod", "xm", "s3m", "it", "mptm"], ext_of(st_get("imp_path", ""))), "Import tracker module", "Import MIDI")) + " - choose an instrument for each part", 720.0, 480.0)
+    win_begin(sel(ext_of(st_get("imp_path", "")) == "flp", "Import FL Studio project", sel(list_has(["mod", "xm", "s3m", "it", "mptm"], ext_of(st_get("imp_path", ""))), "Import tracker module", "Import MIDI")) + " - instruments, performance and production", 720.0, 540.0)
     bind x = st_get("wx", 0.0)
     bind y = st_get("wy", 0.0)
-    g_text(x + 16.0, y + 8.0, 12.0, C_TEXT_DIM, path_base(st_get("imp_path", "")) + "  -  " + num_str(n) + " parts")
+    g_text_fit(x + 16.0, y + 8.0, 228.0, 12.0, C_TEXT_DIM, path_base(st_get("imp_path", "")) + "  -  " + num_str(n) + " parts")
     ai_tick()
+    imp_bottom(x, y)
+    # two pages: the instrument for every part, and how it is played and produced
+    bind page = st_get("imp_page", 0.0)
+    if u_tab("imp_pg0", x + 16.0, y + 32.0, 100.0, 22.0, "Parts", page < 0.5, 0.0) { st_set("imp_page", 0.0) }
+    if u_hot(x + 16.0, y + 32.0, 100.0, 22.0) { u_tip("The plugin and sound for every part of the file") }
+    if u_tab("imp_pg1", x + 120.0, y + 32.0, 120.0, 22.0, "Production", page > 0.5, 0.0) { st_set("imp_page", 1.0) }
+    if u_hot(x + 120.0, y + 32.0, 120.0, 22.0) { u_tip("How the parts are played (performance style, feel) and the production after the import: analysis, clean-up, roles, Nova, ducking, Mix AI and the master") }
+    g_text_fit(x + 250.0, y + 8.0, 454.0, 11.0, C_TEXT_DIM, imp_prod_summary())
+    if page > 0.5 {
+        imp_prod_page(x, y, parts, n)
+        return 0.0
+    }
+    bind y = y + 30.0
     if u_button("imp_ai", x + 250.0, y + 4.0, 170.0, 22.0, sel(st_get("ai_state", 0.0) > 0.5, "Qwen is working...", "Ask Qwen to choose"), sel(st_get("ai_state", 0.0) > 0.5, 0.0, C_SEL)) { if st_get("ai_state", 0.0) < 0.5 { ai_start() } }
     if u_hot(x + 250.0, y + 4.0, 170.0, 22.0) { u_tip("A language model (Qwen3, running inside this program) picks a plugin and patch for every part") }
+    if u_hot(x + 250.0, y + 4.0, 170.0, 22.0) && !ai_enabled() { u_tip("This build has no language model: the same picker chooses by the rules (the part's name, range and playing, the guessed genre), Nova presets for the club genres") }
     if u_button("imp_all_auto", x + 440.0, y + 4.0, 120.0, 22.0, "All: Auto", 0.0) { imp_all(0.0, 0.0) }
+    if u_hot(x + 440.0, y + 4.0, 120.0, 22.0) { u_tip("Every part on Auto: the module's samples, else the soundfont or the built-in General MIDI sound") }
     if u_button("imp_all_egm", x + 566.0, y + 4.0, 138.0, 22.0, "All: Electronic GM", 0.0) { imp_all(4.0, 2.0) }
+    if u_hot(x + 566.0, y + 4.0, 138.0, 22.0) { u_tip("Every part on Ling Synth X's Electronic GM patch for its program") }
     u_hsep(x, y + 30.0, 720.0)
     bind ly = y + 36.0
-    bind lh = 360.0
+    bind lh = 378.0
     bind autos = st_get("imp_autos", [])
     bind na = len(autos) / 4.0
     bind auto_h = sel(na > 0.5, 56.0 + na * 30.0, 0.0)
@@ -273,11 +401,12 @@ fn modal_midi_import() {
             g_text_fit(x + 24.0, ry + 2.0, 230.0, 12.0, C_TEXT_STRONG, label)
             g_text_fit(x + 24.0, ry + 16.0, 230.0, 10.0, C_TEXT_DIM, sub)
             bind why = st_get("imp_why" + num_str(i), "")
-            if why != "" { g_text_fit(x + 262.0, ry + 40.0, 430.0, 10.0, C_GREEN, "Qwen: " + why) }
+            if why != "" { g_text_fit(x + 262.0, ry + 40.0, 436.0, 10.0, C_GREEN, sel(st_get("imp_whyby", "") == "", "Qwen", st_get("imp_whyby", "")) + ": " + why) }
             if prog < 0.0 - 1.5 && prog > 0.0 - 2.5 {
                 g_text(x + 262.0, ry + 9.0, 12.0, C_TEXT_DIM, "audio samples are placed as they are (no instrument)")
             } else {
                 bind pk = st_get("imp_k" + num_str(i), 0.0)
+                if u_hot(x + 262.0, ry + 3.0, 190.0, 24.0) { u_tip(imp_plugin_tip(list_get(imp_plugin_kinds(), pk))) }
                 bind rk = u_combo("imp_pk" + num_str(i), x + 262.0, ry + 3.0, 190.0, 24.0, imp_plugin_names(), pk)
                 if rk >= 0.0 && rk != pk {
                     st_set("imp_k" + num_str(i), rk)
@@ -302,6 +431,7 @@ fn modal_midi_import() {
                     bind hit = daw_smp_pick(st_get("imp_kw" + num_str(i), ""))
                     g_text_fit(x + 520.0, ry + 32.0, 180.0, 10.0, sel(hit != "", C_GREEN, C_ORANGE), sel(hit != "", path_base(hit), "no sample found: its own is used"))
                 }
+                if u_hot(x + 458.0, ry + 3.0, 240.0, 24.0) { u_tip("The sound of the chosen plugin for this part: its presets (grouped by role: Bass, Lead, Chords, Pad, Pluck / Keys, FX), a patch file you browse for, or its default") }
                 bind r = u_combo("imp_cb" + num_str(i), x + 458.0, ry + 3.0, 240.0, 24.0, pnames, cur)
                 if r >= 0.0 {
                     st_set("imp_c" + num_str(i), r)
@@ -318,6 +448,16 @@ fn modal_midi_import() {
                         bind sp = dlg_open("Choose a drum sample", "wav,flac,ogg,mp3,wv,aif,aiff", st_get("smp_dir", ""))
                         if sp != "" { st_set("imp_p" + num_str(i), sp) } else { st_set("imp_c" + num_str(i), 0.0) }
                     }
+                    if pv == "@smpfile" {
+                        bind sp = dlg_open("Choose a sample to play across the keys", "wav,flac,ogg,mp3,wv,aif,aiff", "samples")
+                        if sp != "" { st_set("imp_p" + num_str(i), sp) } else { st_set("imp_c" + num_str(i), 0.0) }
+                    }
+                    if pv == "@smpdir" {
+                        bind sp = dlg_folder("Choose a folder of drum samples", st_get("smp_dir", ""))
+                        if sp != "" { st_set("imp_p" + num_str(i), sp) } else { st_set("imp_c" + num_str(i), 0.0) }
+                    }
+                    # Auto's "pick by role and genre now": the rules picker for this part (switches it to the plugin it picks)
+                    if pv == "@rules" { ai_rules_part(i) }
                 }
 
             }
@@ -326,15 +466,188 @@ fn modal_midi_import() {
     }
     if na > 0.5 { imp_autos_rows(x, ly + 4.0 + n * 52.0 - off, ly, lh, parts, n, autos, na) }
     u_unclip()
-    u_hsep(x, y + 404.0, 720.0)
-    if u_button("imp_ok", x + 500.0, y + 412.0, 100.0, 28.0, "Import", C_SEL) { imp_go() }
-    if u_button("imp_cancel", x + 608.0, y + 412.0, 100.0, 28.0, "Cancel", 0.0) { modal_close() }
-    # the feel the imported parts are played with: off, read from the music, or an arc
+}
+
+# ── the window's bottom row (both pages): Produce with AI, the message, Import / Cancel ──
+fn imp_bottom(x, y) {
+    # the dialog footer (u_button): Import moves to the left edge, Cancel to the right; the switch and the message sit between
+    bind fy = st_get("win_y1", y + 504.0) - 42.0
+    u_hsep(x, fy - 10.0, 720.0)
+    if u_button("imp_ok", x + 500.0, y + 472.0, 100.0, 28.0, "Import", C_SEL) { imp_go() }
+    if u_hot(x + 16.0, fy, 100.0, 28.0) { u_tip("Import with these choices (one undo step); the production runs right after, Mix AI in the background") }
+    if u_button("imp_cancel", x + 608.0, y + 472.0, 100.0, 28.0, "Cancel", 0.0) { modal_close() }
+    bind pr = ds_switch("imp_prod_s", x + 130.0, fy + 7.0, 13.0, "PRODUCE WITH AI", imp_prod_on(), ds_col("ctl"), "After the import: analyse the key, tempo and sections, clean up the notes, give every track a role, produce the Nova parts, duck under the kick where the genre pumps, Mix AI and a Ling Master for the genre. Uses the genre Qwen heard, else the guessed one. Each stage can be switched on the Production page")
+    if pr >= 0.0 { imp_prod_all(pr) }
+    g_text_fit(x + 346.0, fy + 8.0, 240.0, 11.0, sel(st_get("ai_state", 0.0) > 0.5, C_YELLOW, C_TEXT_DIM), sel(st_get("ai_msg", "") != "", st_get("ai_msg", ""), "Mix and match: a Nova growl on the bass, strings there, a Prism pad."))
+    if st_get("ai_msg", "") != "" && u_hot(x + 346.0, fy + 4.0, 240.0, 20.0) { u_tip(st_get("ai_msg", "")) }
+}
+
+# ── production: the stages, each a switch (all on with Produce with AI) ──
+fn imp_stages() { return ["analyse", "clean", "roles", "nova", "duck", "mix", "master"] }
+fn imp_stage_names() { return ["ANALYSE", "CLEAN UP", "ROLES", "NOVA", "DUCKING", "MIX AI", "MASTER"] }
+fn imp_stage_tips() {
+    return ["The key (written as the song's key), the tempo and the sections: intro, build, drop, breakdown, verse, chorus ... tagged on the ruler (kept when it has tags). Feel, Nova and the mix follow them", "Duplicate notes, overlapping notes of one key, stuck notes held far past the part's habit, notes past their clip and slivers shorter than 1/64 beat are fixed; the light quantize comes from the performance style", "Every track gets a role (drums, bass, lead, chords, pad, vocal, fx) from its instrument, name, register and playing, so Mix AI, the ducking and the Nova layers know what it is", "Every Nova part is designed for the song: its song variant (tune-checked), the story automation per section, a sub layer under growls and a top layer in bass-music drops, sibling presets trading drop bars, the low cut by role", "Where the genre pumps (house, trance, dubstep, drum and bass ...) basses, pads, chords, plucks and leads duck under the kick through a Duck route, deeper on pads, light on leads, the release on the tempo", "Mix AI measures every track in the background and sets levels, pans, EQ, compressors, reverb and echo sends for the genre's space, then drives the master to the loudness target", "A Ling Master at the end of the master chain with the genre's preset (Bass Music Slam, Club Loud, Lo-Fi Warmth, Gentle Glue, Streaming Polish ...); Mix AI sets its push for the loudness target"]
+}
+
+fn imp_prod_all(on) {
+    bind st = imp_stages()
+    bind i = 0.0
+    while i < len(st) {
+        st_set("imp_st_" + list_get(st, i), on)
+        bind i = i + 1.0
+    }
+    st_set("imp_prod", on)
+}
+
+fn imp_prod_on() {
+    bind st = imp_stages()
+    bind i = 0.0
+    while i < len(st) {
+        if st_get("imp_st_" + list_get(st, i), 0.0) > 0.5 { return true }
+        bind i = i + 1.0
+    }
+    return false
+}
+
+# the performance styles (importprod.rs STYLES)
+fn imp_perf_styles() { return ["off", "tight", "natural", "live player", "laid back", "pushed", "expressive", "robotic"] }
+fn imp_perf_names() { return ["As written (off)", "Tight", "Natural", "Live player", "Laid back", "Pushed", "Expressive", "Robotic"] }
+fn imp_perf_tip(i) {
+    return list_get(["The notes play exactly as the file has them", "Pulled firmly onto the grid, velocities evened out a little: a clean, programmed groove", "A light quantize, a small shared timing feel and gentle accents: what a careful player does", "No quantize: one human timing feel for the whole band (the bass stays on the kick), accents, a phrase arch, rolled chords and the Articulator's lanes", "Off-beats and snares behind the beat, melodic parts a hair late, notes held a little longer: lo-fi, soul, dub", "The parts lean ahead of the kick, clipped notes, strong accents: urgent, driving", "Big phrase arches and accents, rolled chords, the Articulator's lanes at full: a performance with a shape", "Every note on the grid at one velocity: a machine"], i)
+}
+
+# the genre the production follows: Qwen's answer, else the user's choice, else the guess from the music
+fn imp_genre_now() {
+    bind gi = st_get("imp_genre", 0.0)
+    if gi > 0.5 { return list_get(imp_genre_list(), gi - 1.0) }
+    if st_get("ai_genre", "") != "" { return st_get("ai_genre", "") }
+    return st_get("imp_gguess", "pop")
+}
+fn imp_genre_list() { return str_split(str_replace(daw_ai_genres(), ", ", ","), ",") }
+
+fn imp_prod_summary() {
+    bind pf = list_get(imp_perf_names(), st_get("imp_perf", 0.0))
+    bind on = []
+    bind st = imp_stages()
+    bind i = 0.0
+    while i < len(st) {
+        if st_get("imp_st_" + list_get(st, i), 0.0) > 0.5 { bind on = list_push(on, str_lower(list_get(imp_stage_names(), i))) }
+        bind i = i + 1.0
+    }
+    bind ps = sel(len(on) < 0.5, "production off", sel(len(on) > 6.5, "full production", str_join_list(on)))
+    return "Performance: " + str_lower(pf) + "  -  " + ps + "  -  " + imp_genre_now()
+}
+
+# "k=v;..." for daw_imp_produce
+fn imp_prod_opts(n) {
+    bind o = "perf=" + list_get(imp_perf_styles(), st_get("imp_perf", 0.0)) + ";amt=" + num_str(st_get("imp_perfamt", 0.6)) + ";seed=" + num_str(floor(time_now() * 10.0) % 100000.0) + ";loud=" + num_str(st_get("imp_loud", 0.0))
+    bind pp = ""
+    bind i = 0.0
+    while i < n {
+        bind k = st_get("imp_pp" + num_str(i), 0.0)
+        bind pp = pp + sel(i > 0.5, "|", "") + sel(k < 0.5, "song", list_get(imp_perf_styles(), k - 1.0))
+        bind i = i + 1.0
+    }
+    bind o = o + ";parts=" + pp
+    bind st = imp_stages()
+    bind i = 0.0
+    while i < len(st) {
+        bind o = o + ";" + list_get(st, i) + "=" + sel(st_get("imp_st_" + list_get(st, i), 0.0) > 0.5, "1", "0")
+        bind i = i + 1.0
+    }
+    return o
+}
+
+fn imp_prod_page(x, y, parts, n) {
+    bind lx = x + 16.0
+    bind ty = y + 68.0
+    # ── performance ──
+    ds_word(lx, ty, 10.0, "PERFORMANCE", ds_col("func"), true)
+    g_text(lx, ty + 26.0, 12.0, C_TEXT_DIM, "Style")
+    bind pc = u_combo("imp_perf_c", lx + 70.0, ty + 22.0, 190.0, 22.0, imp_perf_names(), st_get("imp_perf", 0.0))
+    if pc >= 0.0 { st_set("imp_perf", pc) }
+    if u_hot(lx + 70.0, ty + 22.0, 190.0, 22.0) { u_tip("How the imported parts are played: " + imp_perf_tip(st_get("imp_perf", 0.0)) + ". Works with or without the AI and without Produce") }
+    g_text(lx, ty + 58.0, 12.0, C_TEXT_DIM, "Amount")
+    bind av = u_hslider("imp_perfamt_s", lx + 70.0, ty + 54.0, 190.0, 20.0, st_get("imp_perfamt", 0.6), 0.0, 1.0, C_GREEN)
+    if u_has(av) { st_set("imp_perfamt", av) }
+    if u_hot(lx + 70.0, ty + 54.0, 190.0, 20.0) { u_tip("How strongly the style is played: timing, velocity, lengths and the Articulator's lanes (" + num_str(round(st_get("imp_perfamt", 0.6) * 100.0)) + " %)") }
+    g_text(lx + 268.0, ty + 58.0, 11.0, C_TEXT_DIM, num_str(round(st_get("imp_perfamt", 0.6) * 100.0)) + " %")
+    # the feel arc (feel.rs, daw_song_feel): after the production, section by section
     bind feelnames = ["Feel: off", "Feel: from the music", "Feel: release", "Feel: slow burn", "Feel: bittersweet", "Feel: triumph", "Feel: melancholy", "Feel: storm", "Feel: lullaby"]
-    bind fc = u_combo("imp_feel_c", x + 16.0, y + 414.0, 190.0, 24.0, feelnames, st_get("imp_feel", 1.0))
+    g_text(lx, ty + 90.0, 12.0, C_TEXT_DIM, "Feel")
+    bind fc = u_combo("imp_feel_c", lx + 70.0, ty + 86.0, 190.0, 22.0, feelnames, st_get("imp_feel", 1.0))
     if fc >= 0.0 { st_set("imp_feel", fc) }
-    if u_hot(x + 16.0, y + 414.0, 190.0, 24.0) { u_tip("The imported parts played with an emotional arc, section by section: dynamics, articulation, room for the lead, a level and a filter ride. From the music reads the arc from how the energy travels and the mode") }
-    g_text_fit(x + 216.0, y + 420.0, 274.0, 11.0, sel(st_get("ai_state", 0.0) > 0.5, C_YELLOW, C_TEXT_DIM), sel(st_get("ai_msg", "") != "", st_get("ai_msg", ""), "Mix and match: FM pad here, strings there, a Growl bass on the bassline."))
+    if u_hot(lx + 70.0, ty + 86.0, 190.0, 22.0) { u_tip("The imported parts played with an emotional arc, section by section: dynamics, articulation, room for the lead, a level and a filter ride. From the music reads the arc from how the energy travels and the mode") }
+    # ── production stages ──
+    bind sy = ty + 128.0
+    ds_word(lx, sy, 10.0, "PRODUCTION", ds_col("ctl"), true)
+    bind st = imp_stages()
+    bind nm = imp_stage_names()
+    bind tips = imp_stage_tips()
+    bind i = 0.0
+    while i < len(st) {
+        bind col = i % 2.0
+        bind row = floor(i / 2.0)
+        bind key = "imp_st_" + list_get(st, i)
+        bind sw = ds_switch("imp_sw" + num_str(i), lx + col * 150.0, sy + 24.0 + row * 26.0, 13.0, list_get(nm, i), st_get(key, 0.0) > 0.5, ds_col("ctl"), list_get(tips, i))
+        if sw >= 0.0 { st_set(key, sw) }
+        bind i = i + 1.0
+    }
+    bind gy = sy + 136.0
+    g_text(lx, gy + 4.0, 12.0, C_TEXT_DIM, "Genre")
+    bind gn = list_push([], sel(st_get("ai_genre", "") != "", "Qwen heard: " + st_get("ai_genre", ""), "Guessed: " + st_get("imp_gguess", "pop")))
+    bind gl = imp_genre_list()
+    bind gi = 0.0
+    while gi < len(gl) {
+        bind gn = list_push(gn, list_get(gl, gi))
+        bind gi = gi + 1.0
+    }
+    bind gc = u_combo("imp_genre_c", lx + 70.0, gy, 190.0, 22.0, gn, st_get("imp_genre", 0.0))
+    if gc >= 0.0 { st_set("imp_genre", gc) }
+    if u_hot(lx + 70.0, gy, 190.0, 22.0) { u_tip("The genre the production follows: the ducking, the Nova story, Mix AI's space and loudness and the master preset (" + daw_imp_master_preset(imp_genre_now()) + "). Ask Qwen on the Parts page to have it listen; without the model the guess from tempo, drums and harmony is used") }
+    g_text(lx, gy + 36.0, 12.0, C_TEXT_DIM, "Loudness")
+    bind lp = daw_mix_loud_presets()
+    bind ln = []
+    bind li = 0.0
+    while li < len(lp) / 4.0 {
+        bind ln = list_push(ln, list_get(lp, li * 4.0))
+        bind li = li + 1.0
+    }
+    bind lc = u_combo("imp_loud_c", lx + 70.0, gy + 32.0, 190.0, 22.0, ln, st_get("imp_loud", 0.0))
+    if lc >= 0.0 { st_set("imp_loud", lc) }
+    if u_hot(lx + 70.0, gy + 32.0, 190.0, 22.0) { u_tip("The master's loudness target for Mix AI and the Ling Master: " + list_get(lp, st_get("imp_loud", 0.0) * 4.0 + 3.0)) }
+    th_wrap(lx, gy + 66.0, 300.0, 10.0, C_TEXT_DIM, "The stages run after the import, in this order: analyse, clean up, performance, roles, Nova, ducking, master, then the feel and Mix AI in the background. One undo step undoes it all.", 4.0)
+    # ── per part: a performance style of its own ──
+    bind rx = x + 356.0
+    bind rw = 350.0
+    g_rect(x + 340.0, ty, 1.0, 380.0, C_POPUP_LINE)
+    ds_word(rx, ty, 10.0, "PER PART", ds_col("func"), true)
+    if u_hot(rx, ty - 2.0, 80.0, 14.0) { u_tip("A performance style for one part (the drums tight, the keys laid back ...); Song style uses the style on the left") }
+    bind ly = ty + 22.0
+    bind lh = 356.0
+    bind off = u_scroll_y("imp_psb", rx, ly, rw, lh, n * 30.0 + 4.0, st_get("imp_pscroll", 0.0))
+    st_set("imp_pscroll", off)
+    u_clip(rx, ly, rw, lh)
+    bind pnames = list_push([], "Song style")
+    bind q = 0.0
+    while q < len(imp_perf_names()) {
+        bind pnames = list_push(pnames, list_get(imp_perf_names(), q))
+        bind q = q + 1.0
+    }
+    bind i = 0.0
+    while i < n {
+        bind ry = ly + 2.0 + i * 30.0 - off
+        if ry > ly - 30.0 && ry < ly + lh {
+            g_rect(rx, ry + 3.0, 3.0, 20.0, c_pal(i))
+            g_text_fit(rx + 10.0, ry + 7.0, 160.0, 11.0, C_TEXT, list_get(parts, i * 8.0))
+            bind cur = st_get("imp_pp" + num_str(i), 0.0)
+            bind r = u_combo("imp_ppc" + num_str(i), rx + 176.0, ry + 2.0, 160.0, 22.0, pnames, cur)
+            if r >= 0.0 { st_set("imp_pp" + num_str(i), r) }
+            if u_hot(rx + 176.0, ry + 2.0, 160.0, 22.0) { u_tip("How " + list_get(parts, i * 8.0) + " is played" + sel(cur > 0.5, ": " + imp_perf_tip(cur - 1.0), " (the song's style)")) }
+        }
+        bind i = i + 1.0
+    }
+    u_unclip()
 }
 
 # FL Studio automation clips: for each, the part it moves (guessed from the clip's name, "SubSynth - Filter Cutoff") and what to do:

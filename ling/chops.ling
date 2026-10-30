@@ -1,7 +1,7 @@
 # ━━━ chops.ling — Vocal Chops: choppy EDM vocals cut at the syllables ━━━
 # Pick a vocal (a Ling Voice part with lyrics, or an audio track made by SingTTS / Voice Skin, or any audio) and the song's sections. The vocal is cut at its
 # syllables and words (the notes say where; lyrics fitted to the notes say which word), the hook is found (the repeated, stressed words, most of all in the
-# chorus), and chops are arranged on new Sampler tracks, EDM style: a dry hit of the hook on the drop, call and response, a gated rhythm of 1/16s that avoids
+# chorus), and chops are arranged on new Ling Slicer tracks (a slice per key), EDM style: a dry hit of the hook on the drop, call and response, a gated rhythm of 1/16s that avoids
 # the kicks, stutters ("fa-fa-falling"), a reverse swell into the downbeat, and DJ build-ups - the last phrase repeated 1 bar, 1/2, 1/4 ... 1/32 with a high-pass
 # opening, a breath of silence, the drop. Every pitched chop is tuned to the song: a static shift onto a chord tone of what sounds where it plays (else
 # the key), the smallest that fits and never more than 5 semitones; unvoiced chops (s, t, breaths) play as recorded.
@@ -36,7 +36,8 @@ fn cx_tune_opt() {
 fn cx_options() {
     bind b = list_get(["dj", "stutter", "off"], st_get("cx_build", 0.0))
     bind s = list_get(["auto", "all", "chorus,drop,hook,final"], st_get("cx_secs", 0.0))
-    return "density=" + num_str(round(st_get("cx_density", 0.6) * 100.0) / 100.0) + ";stutter=" + num_str(round(st_get("cx_stutter", 0.5) * 100.0) / 100.0) + ";build=" + b + ";sections=" + s + ";layer=" + num_str(st_get("cx_layer", 1.0)) + ";reverse=" + num_str(st_get("cx_rev", 1.0)) + ";dry=" + num_str(st_get("cx_dry", 1.0)) + ";riser=" + num_str(st_get("cx_riser", 0.0)) + ";duck=" + sel(st_get("cx_duck", 1.0) > 0.5, "0.4", "0") + ";seed=" + num_str(st_get("cx_seed", 1.0)) + ";tune=" + cx_tune_opt()
+    bind e = ";edits=" + list_get(["auto", "light", "off"], st_get("cx_edits", 0.0))
+    return "density=" + num_str(round(st_get("cx_density", 0.6) * 100.0) / 100.0) + ";stutter=" + num_str(round(st_get("cx_stutter", 0.5) * 100.0) / 100.0) + ";build=" + b + ";sections=" + s + ";layer=" + num_str(st_get("cx_layer", 1.0)) + ";reverse=" + num_str(st_get("cx_rev", 1.0)) + ";dry=" + num_str(st_get("cx_dry", 1.0)) + ";riser=" + num_str(st_get("cx_riser", 0.0)) + ";duck=" + sel(st_get("cx_duck", 1.0) > 0.5, "0.4", "0") + ";seed=" + num_str(st_get("cx_seed", 1.0)) + ";tune=" + cx_tune_opt() + e
 }
 
 fn chops_open() {
@@ -180,7 +181,11 @@ fn modal_chops() {
     bind sd = u_dragval("cx_seed_d", x + 100.0, cy + 124.0, 70.0, 22.0, st_get("cx_seed", 1.0), 1.0, 99999.0, 1.0, num_str(st_get("cx_seed", 1.0)))
     if u_has(sd) { st_set("cx_seed", round(sd)) }
     if u_button("cx_dice", x + 178.0, cy + 124.0, 80.0, 22.0, "Another", 0.0) { st_set("cx_seed", 1.0 + floor(time_now() * 1000.0) % 99000.0) }
-    g_text_fit(x + 270.0, cy + 130.0, 510.0, 10.0, C_TEXT_DIM, "tracks: Vocal Chops (+ layer); Ctrl+Z undoes")
+    g_text_fit(x + 270.0, cy + 130.0, 160.0, 10.0, C_TEXT_DIM, "Ctrl+Z undoes")
+    # the production edits (ling-daw chops/edits.rs)
+    g_text(ox, cy + 128.0, 12.0, C_TEXT_DIM, "Edits")
+    bind ed = ds_selector("cx_edits_s", ox + 50.0, cy + 127.0, 10.0, ["auto", "light", "off"], st_get("cx_edits", 0.0), ds_col("mod"), "Production edits on the chops, chosen per section by the genre and where it sits: reverse swells, filter sweeps and air pockets into the drops, pitch risers over the builds, tape stops and echo throws where the energy falls, a pitch dive at the end, and in the later choruses octave jumps, chipmunk doubles, decaying stutters, half / double time, trance gates, sample flips, vocal pads, ear candy, choke cuts and glides (on a third track, Vocal Chops edits). A few per section, never every bar. Light: half as many")
+    if ed >= 0.0 { st_set("cx_edits", ed) }
     # tuning: a static shift per chop onto the chord (or key) where it plays
     g_text(x + 16.0, cy + 158.0, 12.0, C_TEXT_DIM, "Tuning")
     bind tnv = st_get("cx_tune", 1.0)

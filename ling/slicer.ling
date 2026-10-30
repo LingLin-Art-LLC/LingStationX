@@ -1,0 +1,404 @@
+# ━━━ slicer.ling — the Ling Slicer panel (dsp/slicer.rs): a file cut into slices, one per key from the root up ━━━
+# The waveform with the slice markers and the note each slice sings, the slicing mode, the selected slice's own settings, the
+# auto-tune (off / key / chords, the reference track, the amount), the sound, and the buttons that write the slices to the piano
+# roll. Click a slice to hear it; double-click to add a marker, drag one to move it, right-click one to delete it; drop a file from
+# the Browser on the waveform to load it. Builtins: daw_slc_* (api/slicer_api.rs). State keys: slc_*.
+
+fn slc_nf() { return 17.0 }
+fn slc_modes() { return ["transients", "beats", "syllables", "equal", "manual"] }
+
+# a slice's field as the 0..1 of its knob, and back
+fn slc_to01(f, x) {
+    if f == 2.0 { return clampf((x + 24.0) / 36.0, 0.0, 1.0) }
+    if f == 3.0 { return clampf((x + 1.0) * 0.5, 0.0, 1.0) }
+    if f == 4.0 { return clampf((x + 24.0) / 48.0, 0.0, 1.0) }
+    if f == 5.0 { return clampf((x + 100.0) / 200.0, 0.0, 1.0) }
+    if f == 7.0 || f == 8.0 { return clampf(x / 0.95, 0.0, 1.0) }
+    if f == 9.0 || f == 10.0 { return clampf(sqrt(x / 1000.0), 0.0, 1.0) }
+    return x
+}
+fn slc_from01(f, v) {
+    if f == 2.0 { return v * 36.0 - 24.0 }
+    if f == 3.0 { return v * 2.0 - 1.0 }
+    if f == 4.0 { return round(v * 48.0 - 24.0) }
+    if f == 5.0 { return round(v * 200.0 - 100.0) }
+    if f == 7.0 || f == 8.0 { return v * 0.95 }
+    if f == 9.0 || f == 10.0 { return v * v * 1000.0 }
+    return v
+}
+fn slc_read(f, x) {
+    if f == 2.0 { return sel(x >= 0.0, "+", "") + fmt1(x) + "dB" }
+    if f == 3.0 { return sel(abs(x) < 0.01, "C", sel(x < 0.0, "L", "R") + num_str(round(abs(x) * 100.0))) }
+    if f == 4.0 { return sel(x >= 0.0, "+", "") + num_str(x) + "st" }
+    if f == 5.0 { return sel(x >= 0.0, "+", "") + num_str(x) + "c" }
+    if f == 7.0 || f == 8.0 { return num_str(round(x * 100.0)) + "%" }
+    if f == 9.0 || f == 10.0 { return num_str(round(x)) + "ms" }
+    return ""
+}
+
+# the global knobs' readouts
+fn slc_gread(name, v) {
+    if name == "root" { return th_note_name(round(v * 127.0)) }
+    if name == "gap" { return num_str(round((0.01 + v * v * 0.49) * 1000.0)) + "ms" }
+    if name == "count" { return num_str(2.0 + round(v * 62.0)) }
+    if name == "attack" { return num_str(round(v * v * 500.0)) + "ms" }
+    if name == "release" { return num_str(round((0.005 + v * v * 2.0) * 1000.0)) + "ms" }
+    if name == "cutoff" { return num_str(round(40.0 * pow(500.0, v))) }
+    if name == "velcurve" { return sel(v < 0.02, "fixed", fmt2(v * 2.0)) }
+    if name == "amount" || name == "sens" || name == "reso" { return num_str(round(v * 100.0)) + "%" }
+    return ""
+}
+
+fn slc_knob(t, cx, cy, name, label, key, tip) {
+    bind v = gr_get(t, name)
+    bind rd = slc_gread(name, v)
+    bind nv = ds_knob("slk" + name, cx, cy, 14.0, label, v, ds_col(key), sel(rd == "", gr_read(name, v), rd), tip)
+    if u_has(nv) { gr_set(t, name, nv) }
+}
+
+# a knob of the selected slice (one undo step per gesture)
+fn slc_sknob(t, csl, sl, cx, cy, f, label, key, tip) {
+    bind x = list_get(sl, csl * slc_nf() + f)
+    bind nv = ds_knob("sls" + num_str(f), cx, cy, 14.0, label, slc_to01(f, x), ds_col(key), slc_read(f, x), tip)
+    if u_has(nv) {
+        if st_get("slc_kdrag", 0.0 - 1.0) != f {
+            daw_undo_push()
+            st_set("slc_kdrag", f)
+        }
+        daw_slc_set(t, csl, f, slc_from01(f, nv))
+    }
+}
+fn slc_sswitch(t, csl, sl, x, y, f, label, key, tip) {
+    bind on = list_get(sl, csl * slc_nf() + f) > 0.5
+    bind r = ds_switch("slw" + num_str(f), x, y, 16.0, label, on, ds_col(key), tip)
+    if r >= 0.0 {
+        daw_undo_push()
+        daw_slc_set(t, csl, f, r)
+    }
+}
+
+fn slc_load(t) {
+    bind p = dlg_open("Load a sample to slice", "wav,flac,ogg,mp3,wv,aif,aiff", st_get("slc_dir", "samples"))
+    if p == "" { return 0.0 }
+    st_set("slc_dir", fs_parent(p))
+    daw_undo_push()
+    daw_slc_open(t, p)
+    st_set("slc_sel" + num_str(t), 0.0)
+}
+
+# the label of a slice: the note it sings (and where the auto-tune puts it), "-" when it has no pitch
+fn slc_note_label(sl, i) {
+    bind b = i * slc_nf()
+    bind heard = list_get(sl, b + 14.0)
+    if heard < 0.0 { return "-" }
+    bind sung = th_note_name(round(heard + list_get(sl, b + 4.0) + list_get(sl, b + 5.0) / 100.0))
+    bind now = list_get(sl, b + 16.0)
+    if now >= 0.0 && abs(now - heard) > 0.4 { return sung + ">" + th_note_name(round(now + list_get(sl, b + 4.0) + list_get(sl, b + 5.0) / 100.0)) }
+    return sung
+}
+
+# the waveform with the slices; clicks select / audition, double-click adds, drag moves, right-click deletes
+fn slc_wave(t, sl, ns, frames, x, y, w, h, col) {
+    px_rect(x, y, w, h, c_rgb(10.0, 12.0, 16.0))
+    px_outline(x, y, w, h, ds_col("ink"), 0.6)
+    bind csl = st_get("slc_sel" + num_str(t), 0.0)
+    if frames < 1.0 {
+        bind err = daw_inst_info(t, "error")
+        bind f = daw_inst_info(t, "file")
+        bind msg = sel(f != "", "The file is missing: " + path_base(f) + " - Load it again or pick another", "Load a sample (load file), drop one here from the Browser, or pick a kit")
+        g_text_c(x + w * 0.5, y + h * 0.5 - 6.0, 12.0, C_TEXT_DIM, msg)
+        if err != "" && f != "" { g_text_fit(x + 8.0, y + h - 18.0, w - 16.0, 10.0, C_TEXT_DIM, err) }
+    } else {
+        # the selected slice under the wave
+        if csl < ns {
+            bind a = list_get(sl, csl * slc_nf()) / frames * w
+            bind b = list_get(sl, csl * slc_nf() + 1.0) / frames * w
+            ds_hatch(x + a, y, max(1.0, b - a), h, col, 45.0, 7.0, 0.22)
+        }
+        bind n = floor(w / 2.0)
+        bind pk = daw_slc_peaks(t, n)
+        px_hline(x, y + h * 0.5, w, ds_col("ink"), 0.4)
+        bind i = 0.0
+        while i < len(pk) / 2.0 {
+            bind lo = list_get(pk, i * 2.0)
+            bind hi = list_get(pk, i * 2.0 + 1.0)
+            px_vline(x + i * 2.0, y + h * 0.5 - hi * h * 0.48, max(1.0, (hi - lo) * h * 0.48), col, 0.9)
+            bind i = i + 1.0
+        }
+        # markers, numbers and notes (labels thin out when the slices are narrow)
+        bind k = 0.0
+        while k < ns {
+            bind mx = x + list_get(sl, k * slc_nf()) / frames * w
+            bind nx = x + list_get(sl, k * slc_nf() + 1.0) / frames * w
+            px_vline(mx, y, h, sel(k == csl, 16777215.0, ds_col("lit")), sel(k == csl, 0.95, 0.6))
+            if nx - mx > 22.0 || k == csl {
+                g_text(mx + 3.0, y + 3.0, 10.0, sel(k == csl, C_TEXT_STRONG, C_TEXT_DIM), num_str(k + 1.0))
+                g_text_fit(mx + 3.0, y + h - 14.0, max(20.0, nx - mx - 4.0), 10.0, sel(k == csl, C_TEXT_STRONG, C_TEXT_DIM), slc_note_label(sl, k))
+            }
+            bind k = k + 1.0
+        }
+    }
+    bind hot = u_hot(x, y, w, h)
+    # a file dropped from the Browser
+    if hot && st_get("drag_live", 0.0) > 0.5 && u_released() {
+        bind dp = st_get("drag_path", "")
+        if dp != "" {
+            daw_undo_push()
+            daw_slc_open(t, dp)
+            st_set("slc_sel" + num_str(t), 0.0)
+        }
+        return 0.0
+    }
+    if frames < 1.0 { return 0.0 }
+    bind fr = clampf((u_mx() - x) / w, 0.0, 1.0) * frames
+    # the marker nearest the mouse within 6 px
+    bind near = 0.0 - 1.0
+    bind bd = 6.0
+    bind k = 0.0
+    while k < ns {
+        bind d = abs(x + list_get(sl, k * slc_nf()) / frames * w - u_mx())
+        if d < bd {
+            bind bd = d
+            bind near = k
+        }
+        bind k = k + 1.0
+    }
+    bind drag = st_get("slc_drag", 0.0 - 1.0)
+    if drag >= 0.0 {
+        px_vline(u_mx(), y, h, 16777215.0, 0.8)
+        if !u_down() {
+            daw_slc_move(t, drag, fr)
+            st_set("slc_drag", 0.0 - 1.0)
+        }
+        return 0.0
+    }
+    if hot { u_tip("Click: select and hear a slice. Double-click: add a marker. Drag a marker: move it. Right-click a marker: delete it. Drop a file here to load it.") }
+    if hot && u_rpressed() && near >= 0.0 {
+        daw_undo_push()
+        daw_slc_del(t, near)
+        return 0.0
+    }
+    if hot && u_pressed() {
+        if u_double() {
+            daw_undo_push()
+            bind ni = daw_slc_add(t, fr)
+            if len(ni) > 0.5 && list_get(ni, 0) >= 0.0 { st_set("slc_sel" + num_str(t), list_get(ni, 0)) }
+            return 0.0
+        }
+        if near > 0.0 || (near == 0.0 && list_get(sl, 0) > 0.5) {
+            daw_undo_push()
+            st_set("slc_drag", near)
+            return 0.0
+        }
+        # the slice under the mouse: select it and play it
+        bind hit = 0.0
+        bind k = 0.0
+        while k < ns {
+            if list_get(sl, k * slc_nf()) <= fr { bind hit = k }
+            bind k = k + 1.0
+        }
+        st_set("slc_sel" + num_str(t), hit)
+        bind key = round(gr_get(t, "root") * 127.0) + hit
+        daw_live(t, key, 0.9, 1.0)
+        st_set("slc_pv", key)
+        st_set("slc_pv_at", st_get("now", 0.0))
+    }
+}
+
+fn slicer_panel(x, y, w, h) {
+    g_rect(x, y, w, h, 0.0)
+    bind t = st_get("sel_t", 0.0)
+    if !u_down() {
+        st_set("gr_drag", "")
+        st_set("slc_kdrag", 0.0 - 1.0)
+    }
+    # the harmony and the tuned slices follow the project (cheap when nothing changed)
+    daw_slc_sync(t, 0.0)
+    # the audition note stops after half a second
+    if st_get("slc_pv", 0.0 - 1.0) >= 0.0 && st_get("now", 0.0) - st_get("slc_pv_at", 0.0) > 0.5 {
+        daw_live(t, st_get("slc_pv", 0.0), 0.0, 0.0)
+        st_set("slc_pv", 0.0 - 1.0)
+    }
+    bind cw = min(w - 32.0, 1180.0)
+    bind x0 = x + 16.0 + (w - 32.0 - cw) * 0.5
+    bind off = st_get("slc_scroll", 0.0)
+    u_clip(x, y, w, h)
+    bind yy = y + 18.0 - off
+    bind y_start = yy
+    bind col = ki_col("slicer")
+    bind sl = daw_slc_slices(t)
+    bind ns = len(sl) / slc_nf()
+    bind bi = daw_slc_bpm(t)
+    bind frames = sel(len(bi) > 2.5, list_get(bi, 1), 0.0)
+    bind rate = sel(len(bi) > 2.5, max(1.0, list_get(bi, 2)), 48000.0)
+    bind csl = clampf(st_get("slc_sel" + num_str(t), 0.0), 0.0, max(0.0, ns - 1.0))
+    st_set("slc_sel" + num_str(t), csl)
+    # header: name plate, kits, load, plugin; the kit's description and how to use it
+    ds_frame(x0, yy + 4.0, 118.0, 64.0, col, "")
+    ds_word(x0 + 14.0, yy + 14.0, 18.0, "LING", col, false)
+    ds_word(x0 + 14.0, yy + 40.0, 14.0, "slicer", col, true)
+    bind pcw = max(160.0, min(300.0, cw - 138.0 - 210.0 - 150.0))
+    preset_chooser(t, "slc_pc", x0 + 138.0, yy + 14.0, pcw)
+    if fxp_btn(x0 + 152.0 + pcw, yy + 18.0, "load file", ds_col("bind"), "Load any audio file of your own (wav, mp3, ogg, flac ...) and slice it") { slc_load(t) }
+    plugin_chooser(t, "slc_pl", x0 + cw - 196.0, yy + 16.0, 196.0)
+    bind what = daw_inst_info(t, "preset")
+    bind how = daw_inst_info(t, "how")
+    bind dw = cw - 138.0
+    bind file = daw_inst_info(t, "file")
+    if what != "" {
+        th_wrap(x0 + 138.0, yy + 46.0, dw, 11.0, C_TEXT, what, 2.0)
+        th_wrap(x0 + 138.0, yy + 74.0, dw, 11.0, C_TEXT_DIM, "How to use it: " + how, 3.0)
+    } else {
+        th_wrap(x0 + 138.0, yy + 46.0, dw, 11.0, C_TEXT_DIM, sel(file != "", path_base(file), "No file yet.") + "  Slices map chromatically from the root key up; To Piano Roll writes them back in their order and timing so you can rearrange them.", 3.0)
+    }
+    bind yy = yy + 122.0
+    # the waveform
+    bind bpm_txt = sel(len(bi) > 0.5 && list_get(bi, 0) > 1.0, fmt1(list_get(bi, 0)) + " bpm", "tempo unknown")
+    ds_frame(x0, yy, cw, 196.0, col, "slices")
+    g_text_fit(x0 + 130.0, yy + 6.0, cw - 140.0, 10.0, C_TEXT_DIM, num_str(ns) + " slices   " + sel(frames > 0.5, fmt2(frames / rate) + " s at " + num_str(rate) + " Hz   " + bpm_txt, "") + "   keys " + th_note_name(round(gr_get(t, "root") * 127.0)) + " up")
+    slc_wave(t, sl, ns, frames, x0 + 12.0, yy + 22.0, cw - 24.0, 160.0, col)
+    bind yy = yy + 214.0
+    # how it is cut
+    ds_frame(x0, yy, cw, 96.0, ds_col("ctl"), "slicing")
+    bind names = slc_modes()
+    gr_select(t, x0 + 12.0, yy + 18.0, 14.0, "mode", names, "ctl", "How the file is cut: at its transients, on a beat grid, at the syllables of a vocal, into equal parts, or by hand (your markers)")
+    bind md = round(gr_get(t, "mode") * 4.0)
+    bind mx = x0 + 24.0 + ds_selector_w(14.0, names)
+    if md < 0.5 {
+        slc_knob(t, mx + 22.0, yy + 52.0, "sens", "sens", "ctl", "Sensitivity: higher finds softer hits")
+        slc_knob(t, mx + 78.0, yy + 52.0, "gap", "gap", "ctl", "The least time between two slices")
+        gr_switch(t, mx + 110.0, yy + 40.0, "snap", "attack", "ctl", "On: each slice starts at the real attack. Off: at the zero crossing just before it")
+    } else if md < 1.5 {
+        gr_select(t, mx + 6.0, yy + 18.0, 14.0, "grid", ["1/4", "1/8", "1/16"], "ctl", "The grid: a slice every quarter, eighth or sixteenth note at the file's tempo (from its name, else measured)")
+    } else if md > 2.5 && md < 3.5 {
+        slc_knob(t, mx + 22.0, yy + 52.0, "count", "count", "ctl", "How many equal slices")
+    }
+    slc_knob(t, x0 + cw - 40.0, yy + 52.0, "root", "root", "lit", "The key of the first slice; the others follow chromatically")
+    if fxp_btn(x0 + 12.0, yy + 70.0, "reslice", ds_col("ctl"), "Cut the file again by the mode (your markers are replaced)") {
+        daw_undo_push()
+        daw_slc_reslice(t)
+    }
+    if ns > 1.5 && fxp_btn(x0 + 28.0 + ds_word_w(12.0, "reslice"), yy + 70.0, "delete marker", ds_col("ctl"), "Delete the selected slice's marker (it joins the slice before)") {
+        daw_undo_push()
+        daw_slc_del(t, csl)
+    }
+    bind yy = yy + 114.0
+    # the selected slice
+    ds_frame(x0, yy, cw, 156.0, ds_col("func"), "slice " + num_str(csl + 1.0))
+    if ns > 0.5 {
+        bind kx = x0 + 34.0
+        slc_sknob(t, csl, sl, kx, yy + 46.0, 2.0, "gain", "func", "This slice's level")
+        slc_sknob(t, csl, sl, kx + 56.0, yy + 46.0, 3.0, "pan", "func", "This slice's pan")
+        slc_sknob(t, csl, sl, kx + 112.0, yy + 46.0, 4.0, "semi", "lit", "This slice's pitch in semitones (on top of the auto-tune)")
+        slc_sknob(t, csl, sl, kx + 168.0, yy + 46.0, 5.0, "cent", "lit", "This slice's fine pitch")
+        slc_sknob(t, csl, sl, kx + 224.0, yy + 46.0, 7.0, "cut<", "ctl", "Cut off the start of the slice")
+        slc_sknob(t, csl, sl, kx + 280.0, yy + 46.0, 8.0, "cut>", "ctl", "Cut off the end of the slice")
+        slc_sknob(t, csl, sl, kx + 336.0, yy + 46.0, 9.0, "in", "call", "Fade in")
+        slc_sknob(t, csl, sl, kx + 392.0, yy + 46.0, 10.0, "out", "call", "Fade out")
+        slc_sswitch(t, csl, sl, x0 + 16.0, yy + 98.0, 6.0, "reverse", "mod", "Play the slice backwards")
+        slc_sswitch(t, csl, sl, x0 + 160.0, yy + 98.0, 11.0, "gate", "mod", "On: the slice stops when the key is let go. Off: one-shot, it plays to its end")
+        slc_sswitch(t, csl, sl, x0 + 262.0, yy + 98.0, 12.0, "loop", "mod", "Loop the slice while the key is held")
+        bind ch = list_get(sl, csl * slc_nf() + 13.0)
+        g_text(x0 + 360.0, yy + 101.0, 11.0, C_TEXT_DIM, "choke")
+        bind r = ds_selector("slc_ch", x0 + 402.0, yy + 98.0, 12.0, ["off", "1", "2", "3", "4"], min(ch, 4.0), ds_col("mod"), "Choke group: a new slice of the same group cuts the one sounding (group 1 = mono, like a hi-hat). Off: slices overlap")
+        if r >= 0.0 {
+            daw_undo_push()
+            daw_slc_set(t, csl, 13.0, r)
+        }
+        if fxp_btn(x0 + 16.0, yy + 126.0, "all slices", ds_col("mod"), "Give every slice this slice's choke group, gate and loop") {
+            daw_undo_push()
+            daw_slc_set_all(t, 13.0, ch)
+            daw_slc_set_all(t, 11.0, list_get(sl, csl * slc_nf() + 11.0))
+            daw_slc_set_all(t, 12.0, list_get(sl, csl * slc_nf() + 12.0))
+        }
+        bind heard = list_get(sl, csl * slc_nf() + 14.0)
+        bind px = x0 + 460.0
+        if cw > 700.0 {
+            if heard >= 0.0 {
+                g_text(px, yy + 30.0, 12.0, C_TEXT_STRONG, "sings " + th_note_name(round(heard)) + sel(heard - round(heard) >= 0.0, " +", " ") + num_str(round((heard - round(heard)) * 100.0)) + "c")
+                g_text(px, yy + 48.0, 11.0, C_TEXT_DIM, "confidence " + num_str(round(list_get(sl, csl * slc_nf() + 15.0) * 100.0)) + "%   plays " + slc_note_label(sl, csl))
+            } else {
+                g_text(px, yy + 30.0, 12.0, C_TEXT_STRONG, "unpitched")
+                g_text(px, yy + 48.0, 11.0, C_TEXT_DIM, "noise, a drum or a breath: the auto-tune leaves it alone")
+            }
+        }
+    }
+    bind yy = yy + 174.0
+    # auto-tune and sound, side by side
+    bind hw = floor((cw - 16.0) * 0.5)
+    bind tx = x0
+    bind sx = x0 + hw + 16.0
+    ds_frame(tx, yy, hw, 180.0, ds_col("lit"), "auto-tune")
+    gr_select(t, tx + 12.0, yy + 18.0, 14.0, "tune", ["off", "key", "chords"], "lit", "Move every pitched slice to the nearest tone of the key, or of the chord sounding where the note plays (key and chord changes followed note by note); unpitched slices are never moved")
+    slc_knob(t, tx + hw - 36.0, yy + 40.0, "amount", "amount", "lit", "How far the slices move to the target: 0 = as recorded, 100 % = on it")
+    gr_switch(t, tx + 12.0, yy + 46.0, "keeplen", "keep length", "lit", "On: tuned slices keep their length (pitch-shifted ahead with WSOLA). Off: varispeed, a slice gets shorter as it goes up")
+    g_text(tx + 12.0, yy + 82.0, 11.0, C_TEXT_DIM, "follow")
+    bind refs = daw_slc_refs(t)
+    bind rnames = ["the whole song"]
+    bind rids = [0.0 - 1.0]
+    bind q = 0.0
+    while q < len(refs) / 2.0 {
+        bind rnames = list_push(rnames, list_get(refs, q * 2.0 + 1.0))
+        bind rids = list_push(rids, list_get(refs, q * 2.0))
+        bind q = q + 1.0
+    }
+    bind curref = daw_slc_get_ref(t)
+    bind ci = 0.0
+    bind q = 0.0
+    while q < len(rids) {
+        if list_get(rids, q) == curref { bind ci = q }
+        bind q = q + 1.0
+    }
+    bind rr = u_combo("slc_ref", tx + 60.0, yy + 78.0, min(240.0, hw - 72.0), 24.0, rnames, ci)
+    if rr >= 0.0 {
+        daw_undo_push()
+        daw_slc_ref(t, list_get(rids, rr))
+    }
+    if fxp_btn(tx + 12.0, yy + 118.0, "show harmony", ds_col("lit"), "The keys and chords the auto-tune reads from the reference (in the status bar)") {
+        bind tl = daw_slc_timeline(t)
+        st_set("status", sel(tl == "", "No harmony yet: the reference has no notes", "Harmony (beat, key, chord): " + str_replace(tl, "\n", " | ")))
+    }
+    ds_frame(sx, yy, hw, 180.0, ds_col("call"), "sound")
+    slc_knob(t, sx + 34.0, yy + 46.0, "attack", "atk", "call", "Attack of every note")
+    slc_knob(t, sx + 90.0, yy + 46.0, "release", "rel", "call", "Release when a gated slice is let go")
+    slc_knob(t, sx + 146.0, yy + 46.0, "velcurve", "vel", "call", "Velocity curve: fixed (left), linear (middle), steep (right)")
+    slc_knob(t, sx + 202.0, yy + 46.0, "level", "lvl", "call", "Output level")
+    slc_knob(t, sx + 34.0, yy + 112.0, "cutoff", "cut", "func", "Low-pass filter cutoff (Hz); fully open = off")
+    slc_knob(t, sx + 90.0, yy + 112.0, "reso", "res", "func", "Filter resonance")
+    gr_switch(t, sx + 12.0, yy + 150.0, "stretch", "stretch to tempo", "call", "Time-stretch the file from its own tempo to the song's (WSOLA): loops stay locked at any tempo")
+    bind yy = yy + 198.0
+    # write to the piano roll
+    ds_frame(x0, yy, cw, 70.0, ds_col("bind"), "arrange")
+    if u_button("slc_roll", x0 + 14.0, yy + 24.0, 130.0, 26.0, "To Piano Roll", 1.0) {
+        daw_undo_push()
+        bind c = daw_slc_roll(t, 0.0, 0.0)
+        if c >= 0.0 { st_set("sel_c", c) }
+    }
+    if u_hot(x0 + 14.0, yy + 24.0, 130.0, 26.0) { u_tip("A MIDI clip at the playhead's bar that plays the slices in their original order and timing at the song's tempo (slice i on key root + i): rearrange the notes to rearrange the chops") }
+    if u_button("slc_shuf", x0 + 154.0, yy + 24.0, 100.0, 26.0, "Shuffle", 0.0) {
+        daw_undo_push()
+        daw_slc_roll(t, 1.0, floor(time_now() * 1000.0) % 100000.0)
+    }
+    if u_hot(x0 + 154.0, yy + 24.0, 100.0, 26.0) { u_tip("The same rhythm with the slices dealt again: a new variation every click") }
+    if u_button("slc_stut", x0 + 264.0, yy + 24.0, 100.0, 26.0, "Stutter", 0.0) {
+        daw_undo_push()
+        daw_slc_roll(t, 2.0, floor(time_now() * 1000.0) % 100000.0)
+    }
+    if u_hot(x0 + 264.0, yy + 24.0, 100.0, 26.0) { u_tip("The original with 1/16 and 1/32 rolls and repeats: fills and build-ups") }
+    if cw > 560.0 { g_text_fit(x0 + 380.0, yy + 30.0, cw - 392.0, 11.0, C_TEXT_DIM, "Right-click an audio or MIDI clip > Slice into Ling Slicer to chop anything in the song.") }
+    bind yy = yy + 88.0
+    u_unclip()
+    st_set("slc_scroll", u_scroll_y("slc_sb", x, y, w - 1.0, h, yy - y_start + 36.0, off))
+}
+
+# the clip of the context menu into a new Ling Slicer track, with a clip that replays it in place (`replace` 1 removes the original)
+fn slc_clip_ctx(replace) {
+    bind ck = wt_ctx_clip()
+    daw_undo_push()
+    bind nt = daw_slc_from_clip(list_get(ck, 0.0), list_get(ck, 1.0), replace)
+    if nt >= 0.0 {
+        on_tracks_changed()
+        st_set("sel_t", nt)
+    }
+    st_set("status", daw_status())
+}

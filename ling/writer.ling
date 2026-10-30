@@ -1,6 +1,7 @@
 # ━━━ writer.ling — "Write" buttons: Qwen writes a song description, a story or lyrics into a box ━━━
 # One job at a time (wr_state 0 idle, 1 load + start, 2 writing). Without a language model the description and the story are
-# made up from word lists; lyrics need the model.
+# made up from word lists; lyrics need the model. Enhance rewrites what is in a box; the dice (wr_chain_start) write several boxes
+# one after the other, each from what the last one wrote, with random creative sparks and a hotter temperature.
 
 fn wr_busy() { return st_get("wr_state", 0.0) > 0.5 }
 
@@ -8,6 +9,37 @@ fn wr_pick(xs) { return list_get(xs, floor(rand() * len(xs)) % len(xs)) }
 
 # start a job: kind "desc" | "story" | "lyrics"; key = the st key the text goes to; box = its text box id; msgkey = where the
 # window shows messages; prompt = the request
+# like wr_start, at a sampling temperature of its own (the dice run hot)
+fn wr_start_t(kind, key, box, msgkey, prompt, temp) {
+    st_set("wr_temp", temp)
+    wr_start(kind, key, box, msgkey, prompt)
+}
+
+# write several boxes one after the other: jobs are names the caller's wr_job_start(job) knows; `after` runs when all are done
+fn wr_chain_start(jobs, after) {
+    st_set("wr_chain", jobs)
+    st_set("wr_after", after)
+    wr_chain_next()
+}
+
+fn wr_chain_next() {
+    bind ch = st_get("wr_chain", [])
+    if len(ch) < 0.5 {
+        bind af = st_get("wr_after", "")
+        st_set("wr_after", "")
+        if af == "as_dice" { as_dice_done() }
+        return 0.0
+    }
+    bind rest = []
+    bind i = 1.0
+    while i < len(ch) {
+        bind rest = list_push(rest, list_get(ch, i))
+        bind i = i + 1.0
+    }
+    st_set("wr_chain", rest)
+    wr_job_start(list_get(ch, 0))
+}
+
 fn wr_start(kind, key, box, msgkey, prompt) {
     if wr_busy() {
         st_set(msgkey, "Still writing the " + st_get("wr_kind", "") + " ...")
@@ -22,6 +54,7 @@ fn wr_start(kind, key, box, msgkey, prompt) {
         wr_fallback(sel(kind == "lyrics", "this ling.exe has no language model", "no language model"))
         return 0.0
     }
+    if st_get("wr_temp", 0.0) < 0.01 { st_set("wr_temp", sel(kind == "lyrics", 0.8, 0.95)) }
     st_set("wr_state", 1.0)
     st_set(msgkey, "Loading Qwen3 to write the " + wr_what(kind) + " ...")
 }
@@ -54,6 +87,8 @@ fn wr_fallback(why) {
         wr_put(wr_made_story())
         st_set(mk, "Story picked from the built-in ones (" + why + ")")
     } else { st_set(mk, "No lyrics written: " + why + " (Settings > AI chooses a Qwen3 .gguf)") }
+    st_set("wr_temp", 0.0)
+    wr_chain_next()
 }
 
 fn wr_clean(raw, kind) {
@@ -82,13 +117,17 @@ fn wr_tick() {
             return 0.0
         }
         bind sys = sel(kind == "lyrics", "You are a professional songwriter. You write singable, original lyrics.", "You are a creative music producer and songwriter. You answer with only the requested text.")
-        bind toks = sel(kind == "lyrics", 700.0, sel(kind == "story", 220.0, 140.0))
-        bind job = llm_generate_start(h, sys, "<|user|>\n" + st_get("wr_prompt", "") + " /no_think\n", toks, sel(kind == "lyrics", 0.8, 0.95), 0.95)
+        bind toks = sel(kind == "lyrics", 900.0, sel(kind == "story", 260.0, 180.0))
+        bind temp = st_get("wr_temp", 0.0)
+        if temp < 0.01 { bind temp = sel(kind == "lyrics", 0.8, 0.95) }
+        st_set("wr_temp", 0.0)
+        bind job = llm_generate_start(h, sys, "<|user|>\n" + st_get("wr_prompt", "") + " /no_think\n", toks, temp, 0.95)
         if job == "" {
             wr_fallback("the model did not start")
             return 0.0
         }
         st_set("wr_job", job)
+        st_set("wr_t0", time_now())
         st_set("wr_state", 2.0)
         st_set(mk, "Qwen is writing the " + wr_what(kind) + " ...")
         return 0.0
@@ -104,7 +143,12 @@ fn wr_tick() {
         }
         wr_put(out)
         st_set(mk, "The " + wr_what(kind) + " was written by Qwen")
-    } else { st_set(mk, "Qwen is writing the " + wr_what(kind) + " ... " + num_str(str_len(part)) + " characters") }
+        wr_chain_next()
+    } else if time_now() - st_get("wr_t0", time_now()) > ai_limit(sel(kind == "lyrics", 120.0, 60.0)) {
+        # a slow computer (Qwen on the CPU) must not hold the window up: stop it and use the built-in one
+        llm_job_cancel(job)
+        wr_fallback("Qwen took too long")
+    } else { st_set(mk, "Qwen is writing the " + wr_what(kind) + " ... " + num_str(str_len(part)) + " characters, " + num_str(floor(time_now() - st_get("wr_t0", time_now()))) + " s") }
 }
 
 # ── the requests ──
@@ -158,6 +202,63 @@ fn wr_clip_lyrics_prompt(t, c, topic, lang) {
     bind r = r + " Natural to sing, concrete images, open vowels on long notes, rhymes at line ends; no section labels, no notes, only the lines."
     if lang == "ja" { return r + " Write in Japanese using only hiragana and katakana (no kanji)." }
     return r + " Write in English."
+}
+
+# ── enhance: rewrite what is in a box, better ──
+
+fn wr_enhance_desc_prompt(desc, genre) {
+    bind r = "Rewrite and enhance this description of a song for an AI music generator. Keep its idea and everything it names (genre, tempo, key, instruments, singer), then make it more specific and vivid: the sub-genre, the mood and its emotional journey, tempo in bpm, key, the signature sounds and production techniques (e.g. sidechained pads, a detuned supersaw, a growling reese, tape-warm keys), the singer, and two or three arrangement moments (an intro, a build-up, a drop or breakdown, an ending). One paragraph of 40 to 70 words."
+    if genre != "" { bind r = r + " The genre is " + genre + "." }
+    return r + " The description: " + desc + " Answer with only the new description."
+}
+
+fn wr_enhance_story_prompt(story, desc) {
+    bind r = "Rewrite and enhance this emotional story of a song. Keep its events and their order; make every part vivid and felt: one short sentence per part of the song (intro, verses, chorus, breakdown, final chorus, ending), a clear rise and fall in energy, a quiet moment of doubt and a strong turn right before the last chorus. 4 to 6 sentences."
+    if str_trim(desc) != "" { bind r = r + " The song: " + desc + "." }
+    return r + " The story: " + story + " Answer with only the new story."
+}
+
+fn wr_enhance_lyrics_prompt(lyrics, desc) {
+    bind r = "Improve these song lyrics. Keep the section labels in square brackets ([Verse], [Chorus] ...), the meaning, the number of lines and about the same number of syllables per line, so they still fit the melody. Make them better: concrete, surprising images instead of cliches, stronger rhymes and internal rhymes, open vowels on the long notes, a chorus hook that is short and unforgettable and repeats the same way each time."
+    if str_trim(desc) != "" { bind r = r + " The song: " + desc + "." }
+    return r + " The lyrics:\n" + lyrics + "\nAnswer with only the improved lyrics."
+}
+
+# ── the dice: creative sparks, so a roll is never the model's default song ──
+
+# a random pick that mixes the clock in (two rolls in the same second still differ)
+fn wr_roll(xs) {
+    bind n = len(xs)
+    return list_get(xs, floor(rand() * n + time_now() * 7919.0) % n)
+}
+
+fn wr_sparks() {
+    bind place = wr_roll(["a lighthouse at the edge of the world", "a night bus through a sleeping megacity", "a flooded cathedral", "the last arcade on earth", "a greenhouse on Mars", "a rooftop in Seoul during a blackout", "an abandoned ice rink", "a desert motel with a flickering sign", "a train crossing Siberia", "an underwater nightclub", "a library that burns every night and rebuilds by morning", "the inside of a music box", "a hospital corridor at 4 a.m.", "a carnival packed up in the rain", "a satellite falling slowly", "a karaoke bar in Osaka", "a glacier cave", "a city made of paper lanterns", "a ferry between two islands", "a server farm in the snow", "a wedding in a ghost town", "a skate park at dawn", "a submarine's sonar room", "a field of wind turbines", "a dream that keeps repeating", "a bamboo forest in a thunderstorm", "a space station's empty gym", "a laundromat at midnight", "a volcano observatory", "a mirror maze"])
+    bind who = wr_roll(["a retired astronaut", "two rival DJs", "a girl who collects voicemails", "a robot learning to cry", "a ghost who misses dancing", "a lighthouse keeper", "a runaway prince", "a street racer with one last race", "twins separated at birth", "a deep-sea diver", "a hacker who falls for an AI", "a ballerina with a broken ankle", "a firefighter off duty", "an old jazz pianist", "a kid who can hear colours", "a time traveller stuck in one day", "a fox spirit in the city", "a war photographer", "a pop star who lost her voice", "the last bee", "a night-shift nurse", "a stray cat", "a cosmonaut's daughter", "a magician whose tricks are real"])
+    bind feel = wr_roll(["euphoric but guilty", "furious and tender", "nostalgic for a future that never came", "calm before a storm", "giddy first love", "grief turning into gratitude", "defiant joy", "lonely in a crowd", "homesick for a place that is gone", "victorious and exhausted", "dreamy and dangerous", "bittersweet relief", "electric anticipation", "quiet awe", "reckless freedom", "shy hope", "cold revenge melting"])
+    bind img = wr_roll(["neon in puddles", "a cassette tape unspooling", "static on an old TV", "fireflies in a jar", "a paper plane", "a red umbrella", "glass breaking in slow motion", "a heartbeat on a monitor", "headlights through fog", "a key that opens nothing", "snow falling upward", "a burning letter", "a polaroid fading", "an empty swing", "a compass spinning", "an orchestra tuning", "a ringing payphone", "salt on the wind", "a moth to a streetlight", "a clock with no hands"])
+    bind twist = wr_roll(["it was all one night", "the narrator is the city itself", "it ends where it began, changed", "the chorus is a promise that gets broken, then kept", "the last line answers the first", "the villain turns out to be time", "the song is a letter never sent", "every verse is a different season", "it is told backwards", "the bridge is a phone call", "the hero never says the word love", "the ending is a sunrise nobody expected"])
+    return "Place: " + place + ". Character: " + who + ". Feeling: " + feel + ". Image to use: " + img + ". Twist: " + twist + "."
+}
+
+# a whole new song idea's description: genre (or a two-genre fusion), the sparks, a tempo and key that fit
+fn wr_dice_desc_prompt(genre, fuse, sparks) {
+    bind r = "Invent a surprising, original song (not a typical one) and describe it for an AI music generator in one paragraph of 40 to 70 words: genre and sub-genre, mood and emotional journey, tempo in bpm, key, the signature sounds and production techniques, the singer (female vocal, male vocal, duet, choir or instrumental) and two or three arrangement moments."
+    bind r = r + " The genre is " + genre
+    if fuse != "" { bind r = r + ", fused with " + fuse }
+    return r + ". Build it around these sparks: " + sparks + " Answer with only the description."
+}
+
+fn wr_dice_story_prompt(desc, sparks) {
+    return "Write the emotional story of this song in 4 to 6 short sentences, one per part (intro, verses, chorus, breakdown, final chorus, ending), with a clear rise and fall in energy and a strong turn before the last chorus. The song: " + desc + " Its sparks: " + sparks + " Answer with only the story."
+}
+
+# full-song lyrics with section labels, from the description and the story
+fn wr_song_lyrics_prompt(desc, story) {
+    bind r = "Write original lyrics for this song, with section labels in square brackets: [Verse 1], [Pre-Chorus], [Chorus], [Verse 2], [Chorus], [Bridge], [Chorus]. Verses 4 lines, choruses 4 lines with a short, unforgettable hook that repeats the same way every time, 6 to 10 syllables a line, concrete images, rhymes at line ends, open vowels on long notes; no notes or explanations."
+    bind r = r + " The song: " + desc + "."
+    if str_trim(story) != "" { bind r = r + " The story it tells: " + story }
+    return r + " Answer with only the lyrics."
 }
 
 # ── without a model ──
