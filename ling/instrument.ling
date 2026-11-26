@@ -1,0 +1,420 @@
+# ━━━ instrument.ling — Ask Qwen for instrumentation ━━━
+#
+# instr.open (Create menu, Ctrl+Shift+I): Qwen reads the song (tempo, key, every track's register and playing) and picks a
+# General MIDI instrument per melodic track from a short menu; the rules pick when no model answers. Written only on
+# daw_* / llm_* builtins both engines have (desktop ling-daw and the LingOS kernel lingdaw).
+
+# ── shared helpers ───────────────────────────────────────────────────────────
+
+fn in_on_lingos() { return num_str(tm_sys_os()) == "()" }
+
+fn in_pc_name(pc) { return list_get(["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"], pc) }
+
+fn in_note_name(k) { return in_pc_name(k - floor(k / 12.0) * 12.0) + num_str(floor(k / 12.0) - 1.0) }
+
+fn in_mod12(v) { return v - floor(v / 12.0) * 12.0 }
+
+# a track that plays drums (no key, no melody): its instrument, kind or name says so
+fn in_is_drums(t) {
+    bind s = str_lower(daw_track_kind(t) + " " + daw_track_inst(t) + " " + daw_track_name(t))
+    if str_find(s, "drum") >= 0.0 { return true }
+    if str_find(s, "kit") >= 0.0 { return true }
+    if str_find(s, "perc") >= 0.0 { return true }
+    return false
+}
+
+# every note of a track, on the song's time line: flat [start, len, key, vel]*
+fn in_track_notes(t) {
+    bind out = []
+    bind c = 0.0
+    while c < daw_clip_count(t) {
+        if daw_clip_get(t, c, "audio") < 0.5 {
+            bind cs = daw_clip_get(t, c, "start")
+            bind cl = daw_clip_get(t, c, "len")
+            bind nl = daw_clip_notes(t, c)
+            bind i = 0.0
+            while i + 6.0 < len(nl) {
+                bind s0 = list_get(nl, i)
+                if s0 < cl {
+                    bind out = list_push(out, cs + s0)
+                    bind out = list_push(out, min(list_get(nl, i + 1.0), cl - s0))
+                    bind out = list_push(out, list_get(nl, i + 2.0))
+                    bind out = list_push(out, list_get(nl, i + 3.0))
+                }
+                bind i = i + 7.0
+            }
+        }
+        bind c = c + 1.0
+    }
+    return out
+}
+
+# the app's General MIDI patches (instruments/GM/"001 Acoustic Grand Piano.ling" ...): [program 0..127, name, path]*
+fn in_gm() {
+    if st_llen("in_gm") > 0.5 { return 0.0 }
+    bind items = fs_list("instruments/GM")
+    bind i = 0.0
+    while i + 2.0 < len(items) {
+        bind nm = list_get(items, i)
+        if list_get(items, i + 1.0) < 0.5 && str_ends_with(nm, ".ling") && str_len(nm) > 9.0 {
+            bind nr = to_number(str_slice(nm, 0.0, 3.0))
+            if nr >= 1.0 && nr <= 128.0 {
+                st_lpush("in_gm", nr - 1.0)
+                st_lpush("in_gm", str_replace(str_slice(nm, 4.0, str_len(nm) - 9.0), "_", " "))
+                st_lpush("in_gm", "instruments/GM/" + nm)
+            }
+        }
+        bind i = i + 3.0
+    }
+    return 0.0
+}
+
+fn in_gm_find(prog, field) {
+    in_gm()
+    bind i = 0.0
+    while i + 2.0 < st_llen("in_gm") {
+        if st_lget("in_gm", i) == prog { return st_lget("in_gm", i + field) }
+        bind i = i + 3.0
+    }
+    return ""
+}
+
+fn in_gm_name(prog) {
+    bind n = in_gm_find(prog, 1.0)
+    if n == "" { return "Program " + num_str(prog + 1.0) }
+    return n
+}
+
+# give a track the GM program's patch; true when the patch file is there
+fn in_set_program(t, prog) {
+    bind p = in_gm_find(prog, 2.0)
+    if p == "" { return false }
+    daw_inst_load(t, p)
+    return true
+}
+
+# Krumhansl-Kessler key profiles; [tonic pc, minor 0/1] of notes (flat [start, len, key, vel]*), weighted by length
+fn in_key_of(notes) {
+    bind maj = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88]
+    bind mnr = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17]
+    bind h = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    bind hs = []
+    bind q = 0.0
+    while q < 12.0 {
+        bind w = 0.0
+        bind i = 0.0
+        while i + 3.0 < len(notes) {
+            if in_mod12(list_get(notes, i + 2.0)) == q { bind w = w + min(list_get(notes, i + 1.0), 4.0) }
+            bind i = i + 4.0
+        }
+        bind hs = list_push(hs, w)
+        bind q = q + 1.0
+    }
+    bind best = 0.0 - 1000000.0
+    bind bt = 0.0
+    bind bm = 0.0
+    bind tn = 0.0
+    while tn < 12.0 {
+        bind mi = 0.0
+        while mi < 2.0 {
+            # dot product of the histogram with the profile rotated to the tonic (enough to rank keys)
+            bind sc = 0.0
+            bind q = 0.0
+            while q < 12.0 {
+                bind pf = sel(mi > 0.5, list_get(mnr, in_mod12(q - tn)), list_get(maj, in_mod12(q - tn)))
+                bind sc = sc + list_get(hs, q) * pf
+                bind q = q + 1.0
+            }
+            if sc > best {
+                bind best = sc
+                bind bt = tn
+                bind bm = mi
+            }
+            bind mi = mi + 1.0
+        }
+        bind tn = tn + 1.0
+    }
+    return [bt, bm]
+}
+
+fn in_key_name(k) { return in_pc_name(list_get(k, 0)) + sel(list_get(k, 1) > 0.5, " minor", " major") }
+
+
+# ── Ask Qwen for instrumentation ─────────────────────────────────────────────
+
+fn instr_open() {
+    st_set("in_state", 0.0)
+    st_set("in_msg", "")
+    st_set("in_result", "")
+    modal_open("instrument")
+}
+
+# one line per melodic track: what the model reads (and what the rules decide on)
+fn instr_tracks() {
+    st_lclear("in_t")
+    st_lclear("in_desc")
+    st_lclear("in_avg")
+    st_lclear("in_stack")
+    st_lclear("in_dur")
+    bind roles = ["bass", "chords", "held", "high", "fast", "lead"]
+    bind ri = 0.0
+    while ri < len(roles) {
+        st_set("in_rc_" + list_get(roles, ri), 0.0)
+        bind ri = ri + 1.0
+    }
+    bind all = []
+    bind t = 0.0
+    while t < daw_track_count() {
+        if daw_track_get(t, "audio") < 0.5 && !in_is_drums(t) {
+            bind nl = in_track_notes(t)
+            bind cnt = len(nl) / 4.0
+            if cnt > 0.5 {
+                bind lo = 127.0
+                bind hi = 0.0
+                bind sum = 0.0
+                bind dur = 0.0
+                bind stack = 0.0
+                bind i = 0.0
+                while i + 3.0 < len(nl) {
+                    bind k = list_get(nl, i + 2.0)
+                    bind lo = min(lo, k)
+                    bind hi = max(hi, k)
+                    bind sum = sum + k
+                    bind dur = dur + list_get(nl, i + 1.0)
+                    if i + 4.0 < len(nl) {
+                        if abs(list_get(nl, i + 4.0) - list_get(nl, i)) < 0.05 { bind stack = stack + 1.0 }
+                    }
+                    bind all = list_push(all, list_get(nl, i))
+                    bind all = list_push(all, list_get(nl, i + 1.0))
+                    bind all = list_push(all, k)
+                    bind all = list_push(all, list_get(nl, i + 3.0))
+                    bind i = i + 4.0
+                }
+                bind avg = sum / cnt
+                bind playing = sel(stack / cnt > 0.4, "chords", sel(dur / cnt > 2.0, "long held notes", sel(dur / cnt < 0.4, "short fast notes", "a single line")))
+                st_lpush("in_t", t)
+                st_lpush("in_desc", daw_track_name(t) + ": " + num_str(cnt) + " notes, " + in_note_name(lo) + " to " + in_note_name(hi) + " (average " + in_note_name(round(avg)) + "), " + playing + ", now " + daw_track_inst(t))
+                st_lpush("in_avg", avg)
+                st_lpush("in_stack", stack / cnt)
+                st_lpush("in_dur", dur / cnt)
+            }
+        }
+        bind t = t + 1.0
+    }
+    st_set("in_key", in_key_name(in_key_of(all)))
+    return st_llen("in_t")
+}
+
+# the instruments Qwen chooses from (GM numbers 1..128, named as the app's GM patches): a short menu a small
+# model can keep apart, enough for bands, orchestras and electronic songs
+fn instr_menu() { return [1.0, 5.0, 12.0, 13.0, 25.0, 28.0, 31.0, 34.0, 39.0, 41.0, 43.0, 46.0, 47.0, 49.0, 53.0, 57.0, 61.0, 62.0, 66.0, 69.0, 72.0, 74.0, 76.0, 81.0, 82.0, 89.0, 90.0, 109.0] }
+
+fn instr_prompt() {
+    bind s = "A song at " + num_str(round(daw_bpm())) + " BPM in " + st_get("in_key", "C major") + ". Its tracks:
+"
+    bind i = 0.0
+    while i < st_llen("in_t") {
+        bind s = s + num_str(i + 1.0) + ". " + st_lget("in_desc", i) + "
+"
+        bind i = i + 1.0
+    }
+    bind s = s + "Instruments to choose from:
+"
+    bind menu = instr_menu()
+    bind i = 0.0
+    while i < len(menu) {
+        bind s = s + num_str(list_get(menu, i)) + " " + in_gm_name(list_get(menu, i) - 1.0) + "
+"
+        bind i = i + 1.0
+    }
+    bind s = s + "Pick one instrument from the list for each track so the band sounds good together: a bass for the lowest line, a clear lead for the melody, keys, strings or pads for chords, and not the same instrument for every track. Reply with one line per track, the track number, a colon, the instrument number and its name, nothing else, for example:
+1: 34 Finger Bass
+2: 74 Flute
+/no_think"
+    return s
+}
+
+# the rules (no model, or it did not answer): register and playing give the role, and each role has a few sounds
+# that take turns, so two lead lines do not end up on the same instrument (GM programs, 0-based)
+fn instr_role(i) {
+    bind avg = st_lget("in_avg", i)
+    bind stack = st_lget("in_stack", i)
+    bind dur = st_lget("in_dur", i)
+    if avg < 50.0 { return "bass" }
+    if stack > 0.4 { return "chords" }
+    if dur > 2.0 { return "held" }
+    if avg > 76.0 { return "high" }
+    if dur < 0.35 { return "fast" }
+    return "lead"
+}
+
+fn instr_rule(i) {
+    bind role = instr_role(i)
+    bind cands = [80.0, 73.0, 65.0, 56.0, 40.0, 81.0]
+    if role == "bass" { bind cands = [33.0, 38.0, 32.0] }
+    if role == "chords" { bind cands = [0.0, 4.0, 48.0, 89.0, 24.0] }
+    if role == "held" { bind cands = [48.0, 89.0, 52.0, 60.0] }
+    if role == "high" { bind cands = [73.0, 72.0, 79.0, 10.0] }
+    if role == "fast" { bind cands = [46.0, 11.0, 12.0, 45.0] }
+    bind k = st_get("in_rc_" + role, 0.0)
+    st_set("in_rc_" + role, k + 1.0)
+    return list_get(cands, k - floor(k / len(cands)) * len(cands))
+}
+
+# apply "N: program ..." lines (the model's answer); tracks it did not name get the rules. Returns a report.
+fn instr_apply(raw) {
+    st_lclear("in_pick")
+    bind i = 0.0
+    while i < st_llen("in_t") {
+        st_lpush("in_pick", 0.0 - 1.0)
+        bind i = i + 1.0
+    }
+    bind lines = str_split(str_replace(raw, "\r", ""), "
+")
+    bind got = 0.0
+    bind li = 0.0
+    while li < len(lines) {
+        bind ln = str_trim(list_get(lines, li))
+        bind colon = str_find(ln, ":")
+        if colon > 0.0 {
+            bind ti = to_number(str_trim(str_replace(str_slice(ln, 0.0, colon), ".", ""))) - 1.0
+            bind rest = str_split(str_trim(str_slice(ln, colon + 1.0, str_len(ln))), " ")
+            bind pr = to_number(str_replace(list_get(rest, 0), ".", "")) - 1.0
+            if ti >= 0.0 && ti < st_llen("in_t") && pr >= 0.0 && pr <= 127.0 {
+                st_lset("in_pick", ti, pr)
+                bind got = got + 1.0
+            }
+        }
+        bind li = li + 1.0
+    }
+    bind rep = ""
+    bind i = 0.0
+    while i < st_llen("in_t") {
+        bind pr = st_lget("in_pick", i)
+        bind by = "Qwen"
+        if pr < 0.0 {
+            bind pr = instr_rule(i)
+            bind by = "rules"
+        }
+        bind t = st_lget("in_t", i)
+        bind tname = daw_track_name(t)
+        bind okp = in_set_program(t, pr)
+        daw_track_set_name(t, tname)
+        bind rep = rep + tname + " -> " + in_gm_name(pr) + sel(okp, "", " (patch missing)") + " [" + by + "]
+"
+        bind i = i + 1.0
+    }
+    on_tracks_changed()
+    return rep
+}
+
+fn instr_start() {
+    bind n = instr_tracks()
+    if n < 0.5 {
+        st_set("in_msg", "No instrument tracks with notes to dress (drum and audio tracks keep their sound)")
+        return 0.0
+    }
+    daw_undo_push()
+    st_set("in_state", 1.0)
+    st_set("in_wait", 0.0)
+    st_set("in_msg", "Loading Qwen ... the first time takes a little while")
+}
+
+# the model handle: LingOS's own (the default Qwen on the data drive), else the desktop's Settings > AI model
+fn instr_model() {
+    if in_on_lingos() {
+        if st_get("in_handle", 0.0 - 1.0) >= 0.0 { return st_get("in_handle", 0.0) }
+        bind h = llm_load("")
+        if h >= 0.0 { st_set("in_handle", h) }
+        return h
+    }
+    # a desktop ling built without the language model: calling llm_* would stop the app
+    if !ai_enabled() { return 0.0 - 1.0 }
+    return ai_load()
+}
+
+fn instr_tick() {
+    bind state = st_get("in_state", 0.0)
+    if state < 0.5 { return 0.0 }
+    if state == 1.0 {
+        # one frame so the message is on screen before the (blocking) load
+        if st_get("in_wait", 0.0) < 1.5 { st_set("in_wait", st_get("in_wait", 0.0) + 1.0) return 0.0 }
+        bind h = instr_model()
+        if h < 0.0 {
+            instr_finish("", "no model: chosen by the rules")
+            return 0.0
+        }
+        st_set("in_h", h)
+        st_set("in_t0", time_now())
+        st_set("in_state", 2.0)
+    }
+    if state == 2.0 {
+        # LingOS loads in the background: start the question once the model takes it
+        bind job = llm_generate_start(st_get("in_h", 0.0), "You are an arranger who picks General MIDI instruments. Answer only in the requested format.", "<|user|>
+" + instr_prompt() + "
+", 40.0 + st_llen("in_t") * 20.0, 0.2, 0.9)
+        if job != "" {
+            st_set("in_job", job)
+            st_set("in_t0", time_now())
+            st_set("in_state", 3.0)
+            st_set("in_msg", "Qwen is choosing instruments for " + num_str(st_llen("in_t")) + " tracks ...")
+        } else if time_now() - st_get("in_t0", time_now()) > ai_limit(90.0) {
+            instr_finish("", "the model did not start: chosen by the rules")
+        } else { st_set("in_msg", "Waiting for Qwen to load ... " + num_str(floor(time_now() - st_get("in_t0", time_now()))) + " s") }
+        return 0.0
+    }
+    if state == 3.0 {
+        bind job = st_get("in_job", "")
+        if !llm_generate_done(job) && time_now() - st_get("in_t0", time_now()) > ai_limit(90.0) {
+            llm_job_cancel(job)
+            instr_finish(llm_generate_poll(job), "Qwen took too long: the rest chosen by the rules")
+            return 0.0
+        }
+        bind part = llm_generate_poll(job)
+        st_set("in_msg", "Qwen is choosing instruments ... " + num_str(str_len(part)) + " characters")
+        if llm_generate_done(job) { instr_finish(part, "") }
+    }
+    return 0.0
+}
+
+fn instr_finish(raw, why) {
+    st_set("in_state", 0.0)
+    println("[instrument] model reply: ", raw)
+    bind rep = instr_apply(raw)
+    st_set("in_result", rep)
+    println("[instrument] applied: ", str_replace(rep, "
+", " | "))
+    bind m = sel(why == "", "Done: Qwen chose, the rules filled any gaps", "Done (" + why + ")")
+    st_set("in_msg", m)
+    st_set("status", "Instrumentation: " + m)
+}
+
+fn modal_instrument() {
+    win_begin("Ask Qwen for Instrumentation", 620.0, 420.0)
+    bind x = st_get("wx", 0.0)
+    bind y = st_get("wy", 0.0)
+    bind lx = x + 16.0
+    th_wrap(lx, y + 4.0, 588.0, 11.0, C_TEXT_DIM, "Qwen reads the song (tempo, key, every track's range and how it plays) and picks a General MIDI instrument for each instrument track. Drum and audio tracks keep their sound. Without a model the rules pick by register. Undo puts the old sounds back.", 3.0)
+    bind busy = st_get("in_state", 0.0) > 0.5
+    if !busy && u_button("in_go", lx, y + 60.0, 160.0, 26.0, "Ask Qwen", C_BLUE) { instr_start() }
+    if !busy && u_button("in_rules", lx + 170.0, y + 60.0, 160.0, 26.0, "Rules only", 0.0) {
+        if instr_tracks() > 0.5 {
+            daw_undo_push()
+            instr_finish("", "rules only")
+        } else { st_set("in_msg", "No instrument tracks with notes") }
+    }
+    if busy && u_button("in_cancel", lx, y + 60.0, 160.0, 26.0, "Cancel", 0.0) {
+        if st_get("in_state", 0.0) > 2.5 { llm_job_cancel(st_get("in_job", "")) }
+        st_set("in_state", 0.0)
+        st_set("in_msg", "Cancelled")
+    }
+    g_text_fit(lx, y + 100.0, 588.0, 11.0, C_TEXT, st_get("in_msg", "Press Ask Qwen"))
+    bind lines = str_split(st_get("in_result", ""), "
+")
+    bind i = 0.0
+    while i < len(lines) && i < 18.0 {
+        g_text_fit(lx, y + 124.0 + i * 15.0, 588.0, 10.0, C_TEXT_DIM, list_get(lines, i))
+        bind i = i + 1.0
+    }
+    if u_button("in_close", x + 520.0, y + 370.0, 84.0, 24.0, "Close", 0.0) && !busy { modal_close() }
+}

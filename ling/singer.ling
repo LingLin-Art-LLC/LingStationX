@@ -17,8 +17,16 @@ fn singtts_refs() {
     return out
 }
 
+# the Python SingTTS runs on: the one set, else the RVC WebUI runtime shipped with the complete download / USB stick (it has
+# onnxruntime, numpy, scipy, soundfile and yaml), else "" = python on PATH
+fn singtts_python() {
+    if file_exists("RVC/runtime/python.exe") { return "RVC/runtime/python.exe" }
+    if file_exists("../RVC/runtime/python.exe") { return "../RVC/runtime/python.exe" }
+    return ""
+}
+
 fn singtts_start(t) {
-    bind ok = daw_singer_singtts(t, singtts_refs(), st_get("stts_pkg", "models/singtts"), st_get("stts_python", ""), st_get("stts_seed", 1.0), st_get("stts_lang", "en"))
+    bind ok = daw_singer_singtts(t, singtts_refs(), st_get("stts_pkg", "models/singtts"), st_get("stts_python", singtts_python()), st_get("stts_seed", 1.0), st_get("stts_lang", "en"))
     if ok {
         st_set("rvc_busy", 1.0)
         st_set("rvc_pct", 0.0)

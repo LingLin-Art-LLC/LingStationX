@@ -42,6 +42,7 @@ fn settings_load() {
             else if k == "startup_sound" { st_set("startup_sound", to_number(v)) }
             else if k == "theme_black" { st_set("theme_black", to_number(v)) }
             else if k == "reduce_motion" { st_set("reduce_motion", to_number(v)) }
+            else if k == "pause_hidden" { st_set("pause_hidden", to_number(v)) }
             else if k == "ai_gguf" { st_set("ai_gguf", v) }
             else if k == "ai_tok" { st_set("ai_tok", v) }
             else if k == "ai_dev" { st_set("ai_dev", to_number(v)) }
@@ -58,6 +59,18 @@ fn settings_load() {
         bind i = i + 1.0
     }
     recent_menu_rebuild()
+    pause_hidden_apply()
+}
+
+# "Pause playback when minimized or not focused" (Settings > General). On LingOS the
+# kernel pauses the transport when the app goes off screen (Alt+Tab, Minimize) if this
+# is on; off (the default), the music plays on under other apps. tm_sys_os() answers on
+# a desktop host and not at all on LingOS, which is how the two are told apart.
+fn pause_hidden_apply() {
+    if num_str(tm_sys_os()) == "()" {
+        os_option("pause_when_hidden", st_get("pause_hidden", 0.0) > 0.5)
+    }
+    return 0.0
 }
 
 fn settings_save() {
@@ -99,6 +112,7 @@ fn settings_save() {
 "
     bind s = s + "load_last=" + num_str(st_get("load_last", 0.0)) + "\n" + "font_scale=" + num_str(st_get("font_scale", 1.0)) + "\n" + "wp_path=" + st_get("wp_path", "") + "\n" + "cl_token=" + st_get("cl_token", "") + "\n" + "cl_user=" + st_get("cl_user", "") + "\n" + "cl_display=" + st_get("cl_display", "") + "\n" + "cl_base=" + st_get("cl_base", "") + "\n" + "cl_login=" + st_get("cl_login", "") + "\n" + "wp_opacity=" + num_str(st_get("wp_opacity", 0.18)) + "\n"
     bind s = s + "startup_sound=" + num_str(st_get("startup_sound", 1.0)) + "\n"
+    bind s = s + "pause_hidden=" + num_str(st_get("pause_hidden", 0.0)) + "\n"
     bind s = s + "theme_black=" + num_str(st_get("theme_black", 0.0)) + "\n"
     bind s = s + "rvc_dir=" + st_get("rvc_dir", "") + "\n" + "rvc_model=" + st_get("rvc_model", "") + "\n" + "rvc_key=" + num_str(st_get("rvc_key", 0.0)) + "\n"
     bind s = s + "rvc_method=" + num_str(st_get("rvc_method", 0.0)) + "\n" + "rvc_index=" + num_str(st_get("rvc_index", 0.66)) + "\n" + "rvc_protect=" + num_str(st_get("rvc_protect", 0.33)) + "\n"
@@ -325,9 +339,18 @@ fn import_file_at(path, beat) {
     }
     if is_audio_ext(e) {
         bind t = st_get("sel_t", 0.0)
-        if daw_track_count() < 0.5 || daw_track_get(t, "audio") < 0.5 {
+        bind need = daw_track_count() < 0.5 || daw_track_get(t, "audio") < 0.5
+        # dropped on the arrangement: the audio track it landed on, else a new one (not whatever track was selected)
+        if st_get("drop_on", 0.0) > 0.5 {
+            st_set("drop_on", 0.0)
+            bind t = st_get("drop_t", 0.0 - 1.0)
+            bind need = t < 0.0 || t >= daw_track_count()
+            if !need { bind need = daw_track_get(t, "audio") < 0.5 }
+        }
+        if need {
             bind t = daw_track_add("audio", "")
             st_set("sel_t", t)
+            on_tracks_changed()
         }
         bind c = daw_clip_add_audio(t, path, beat)
         if c >= 0.0 {
@@ -370,7 +393,7 @@ fn ctx_items(kind) {
         bind tt = to_number(st_get("ctx_arg", "0"))
         bind solo_lbl = sel(daw_track_get(tt, "solo") > 0.5, "Unsolo", "Solo")
         bind mute_lbl = sel(daw_track_get(tt, "mute") > 0.5, "Unmute", "Mute")
-        bind items = ["Clone Track Only|track.clone_only||copy", "Duplicate Track With Clips|track.dup||layers", "Rename...|mixer.rename||edit", "Color >|sub:trackcolor||layers", "-", solo_lbl + "|track.solo||play", mute_lbl + "|track.mute||stop", "-"]
+        bind items = ["Add MIDI Clip at Playhead|clip.add|Ctrl+Shift+A|plus", "Clone Track Only|track.clone_only||copy", "Duplicate Track With Clips|track.dup||layers", "Rename...|mixer.rename||edit", "Color >|sub:trackcolor||layers", "-", solo_lbl + "|track.solo||play", mute_lbl + "|track.mute||stop", "-"]
         if daw_track_kind(tt) != "audio" {
             bind items = list_push(list_push(list_push(items, "Redo Instrument & Sound...|edit.redesign||refresh"), "Sound Recipes...|recipes.open||layers"), "Automate Parameters...|edit.automate||refresh")
             if daw_track_kind(tt) == "growl" { bind items = list_push(items, "Growl Technique (dubstep skin)...|edit.gskin||rec") }
@@ -771,6 +794,35 @@ I will hold you in the morning light (x2)")
         pb_open(nt)
         return 0.0
     }
+    # test hooks for the plugin sweep: "kind:<instrument kind>" = a new track of that kind, selected, on the
+    # Parameters tab; "fxv:<effect name>" = that effect on the selected track with its window open; "fxv.close"
+    if str_starts_with(a, "kind:") {
+        bind kk = str_slice(a, 5.0, str_len(a))
+        daw_undo_push()
+        bind nt = daw_track_add("synth", "")
+        daw_track_set_kind(nt, kk)
+        st_set("sel_t", nt)
+        st_set("tab", 1.0)
+        on_tracks_changed()
+        println("[sweep] kind ", kk, " on track ", num_str(nt), " -> ", daw_track_kind(nt), " / ", daw_track_inst(nt))
+        return 0.0
+    }
+    if str_starts_with(a, "fxv:") {
+        # underscores for spaces (a LingOS args file is split on spaces)
+        bind fname = str_replace(str_slice(a, 4.0, str_len(a)), "_", " ")
+        bind nt = st_get("sel_t", 0.0)
+        if daw_track_count() < 0.5 { bind nt = daw_track_add("synth", "") }
+        bind fi = daw_fx_add(nt, fname)
+        st_set("fx_view_t", nt)
+        st_set("fx_view_i", fi)
+        modal_open("fxview")
+        println("[sweep] fx ", fname, " -> slot ", num_str(fi), " params ", num_str(len(daw_fx_params(nt, fi)) / 2.0))
+        return 0.0
+    }
+    if a == "fxv.close" {
+        modal_close()
+        return 0.0
+    }
     if a == "rig.demo" {
         # test hook: a track with a Ringstorm (a preset loaded) and its window open
         bind nt = daw_track_add("synth", "")
@@ -839,6 +891,30 @@ I will hold you in the morning light (x2)")
         medley_open()
         return 0.0
     }
+    # Add MIDI Clip at Playhead (arranger.ling) and Ask Qwen for instrumentation (instrument.ling)
+    if a == "clip.add" {
+        clip_add_at_playhead()
+        return 0.0
+    }
+    if a == "instr.open" {
+        instr_open()
+        return 0.0
+    }
+    # test hooks: "instr.ask" (Qwen, rules on failure), "instr.rules"
+    if a == "instr.ask" {
+        instr_open()
+        instr_start()
+        return 0.0
+    }
+    if a == "instr.rules" {
+        if instr_tracks() > 0.5 {
+            daw_undo_push()
+            instr_finish("", "rules only")
+        }
+        println("[instrument] ", st_get("in_msg", ""), " | ", str_replace(st_get("in_result", ""), "
+", " | "))
+        return 0.0
+    }
     # test hook: medley:<folder>|<mode>|<passphrase>|<message>[|<story>[|<chops off/chops/breakcore>] = build it]
     if a == "voice.sing" {
         sing_open()
@@ -873,6 +949,18 @@ I will hold you in the morning light (x2)")
     # test hook: the Make Medley button (build, then the mix in the background)
     if a == "medley.make" {
         md_build()
+        return 0.0
+    }
+    # test hooks: the Medley window's Build and Decode with its current settings (medley:<folder>|<mode>|<pass>|<message>
+    # opens it with those; set:md_style= / md_bars= / md_count= / md_layer= / md_rolls= / md_mix= set the rest)
+    if a == "md.build" {
+        md_build()
+        println("[medley] ", st_get("md_msg", ""))
+        return 0.0
+    }
+    if a == "md.decode" {
+        bind dm = daw_song_medley_decode(st_get("md_dir", ""), list_get([0.0, 2.0, 4.0, 8.0, 16.0], st_get("md_bars", 0.0)), st_get("md_pass", ""))
+        println("[medley] decoded: '", dm, "'")
         return 0.0
     }
     if str_starts_with(a, "medley:") {
@@ -1785,12 +1873,49 @@ La la la la", "fit:fit:1:0.3:all:1.0:auto")
         import_file_at(str_slice(a, 7.0, str_len(a)), daw_position())
         return 0.0
     }
+    # test hook: press the MIDI import dialog's Import button; then print what the project holds
+    if a == "imp.go" {
+        if st_get("modal", "") == "midi_import" { imp_go() }
+        println("[import] status: ", st_get("status", ""), " | tracks: ", num_str(daw_track_count()), " | modal: ", st_get("modal", ""))
+        return 0.0
+    }
+    if a == "proj.dump" {
+        bind t = 0.0
+        while t < daw_track_count() {
+            bind nn = 0.0
+            bind c = 0.0
+            while c < daw_clip_count(t) {
+                bind nn = nn + len(daw_clip_notes(t, c)) / 7.0
+                bind c = c + 1.0
+            }
+            println("[dump] ", num_str(t), " ", daw_track_name(t), " | ", daw_track_kind(t), " / ", daw_track_inst(t), " | clips ", num_str(daw_clip_count(t)), " notes ", num_str(nn))
+            bind t = t + 1.0
+        }
+        println("[dump] bpm ", num_str(daw_bpm()), " end ", num_str(daw_end_beat()))
+        println("[dump] status: ", st_get("status", ""))
+        if daw_track_count() > 0.5 && daw_clip_count(0.0) > 0.5 {
+            bind nl0 = daw_clip_notes(0.0, 0.0)
+            bind sk = ""
+            bind q = 0.0
+            while q < min(len(nl0), 42.0) {
+                bind sk = sk + num_str(round(list_get(nl0, q) * 100.0) / 100.0) + ":" + num_str(list_get(nl0, q + 2.0)) + " "
+                bind q = q + 7.0
+            }
+            println("[dump] clip 0.0: ", num_str(len(nl0) / 7.0), " notes: ", sk)
+        }
+        return 0.0
+    }
     if str_starts_with(a, "tpl:") {
         guard_unsaved(a)
         return 0.0
     }
     if str_starts_with(a, "recent:") {
         guard_unsaved("recentgo:" + str_slice(a, 7.0, str_len(a)))
+        return 0.0
+    }
+    # LingOS Files asked to open a project ("osopen:<path>", after the unsaved-changes question)
+    if str_starts_with(a, "osopen:") {
+        open_project(str_slice(a, 7.0, str_len(a)))
         return 0.0
     }
     if str_starts_with(a, "recentgo:") {

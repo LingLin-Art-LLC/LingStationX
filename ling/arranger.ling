@@ -607,6 +607,11 @@ fn arranger_input(x, y, w, h, gx, gw, top, vh, ax, ay, bw, row_h, n, tool, hit_t
     if st_get("drag_live", 0.0) > 0.5 && u_released() && lane_hot {
         bind p = st_get("drag_path", "")
         if row >= 0.0 && row < n { st_set("sel_t", row) }
+        # where it landed, for an audio file: the audio track under the cursor, else (another kind of track, or the empty
+        # space under the tracks) a new audio track -- import_file_at reads it once the file is prepared
+        st_set("drop_on", sel(is_audio_ext(ext_of(p)), 1.0, 0.0))
+        st_set("drop_t", sel(row >= 0.0 && row < n, row, 0.0 - 1.0))
+        println("[drop] ", path_base(p), " on row ", num_str(row), " of ", num_str(n), " at beat ", num_str(max(0.0, snap_floor(mb))))
         import_file_at(p, max(0.0, snap_floor(mb)))
     }
 
@@ -863,4 +868,38 @@ fn arr_delete_selected() {
         st_ldel("selclips", best)
     }
     st_set("sel_c", 0.0 - 1.0)
+}
+
+# ── Add MIDI Clip at Playhead (clip.add: Edit menu, track right-click, Ctrl+Shift+A) ─
+
+fn clip_add_at_playhead() {
+    bind n = daw_track_count()
+    bind t = st_get("sel_t", 0.0)
+    if n < 0.5 || t >= n || daw_track_get(t, "audio") > 0.5 {
+        # no instrument track selected: make one
+        daw_undo_push()
+        bind t = daw_track_add("synth", "")
+        st_set("sel_t", t)
+        on_tracks_changed()
+    } else { daw_undo_push() }
+    bind bar = floor(max(0.0, daw_position()) / 4.0) * 4.0
+    # a clip already there: the new one goes right after the last clip that starts at or after the bar
+    bind at = bar
+    bind c = 0.0
+    while c < daw_clip_count(t) {
+        bind cs = daw_clip_get(t, c, "start")
+        bind ce = cs + daw_clip_get(t, c, "len")
+        if ce > at && cs < at + 4.0 { bind at = ceil(ce / 4.0) * 4.0 }
+        bind c = c + 1.0
+    }
+    bind nc = daw_clip_add_midi(t, at, 4.0)
+    if nc < 0.0 {
+        st_set("status", "Could not add a clip on " + daw_track_name(t))
+        return 0.0
+    }
+    sel_clear()
+    sel_add(t, nc)
+    st_set("sel_c", nc)
+    st_set("status", "Added a 1-bar MIDI clip on " + daw_track_name(t) + " at bar " + num_str(at / 4.0 + 1.0) + " (Enter opens it in the Piano Roll; Ctrl+B duplicates it)")
+    return nc
 }

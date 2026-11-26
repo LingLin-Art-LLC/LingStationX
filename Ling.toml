@@ -10,8 +10,8 @@ icon = "assets/icon.png"
 description = "LingStationX: a DAW in Ling with a piano roll, arranger, performance view, theory-aware score fixing, Qwen instrument choice, Prism / Growl / Synth X / Membrane instruments and Ling-design-system effect windows"
 keywords = ["daw", "music", "midi", "synth", "sequencer", "ling"]
 homepage = "https://ling-lang.org"
-repository = "https://github.com/taellinglin/ling"
-license = "Apache-2.0 OR MIT"
+repository = "https://github.com/LingLin-Art-LLC/LingStationX"
+license = "LicenseRef-Ling-Harmony-1.0"
 # Resources copied next to the exe (or embedded with `ling build --pack`); kept on ONE line, which is what `ling build` reads.
 # The Qwen models in assets/models are far too large to bundle: put them next to the exe by hand, or point Settings > AI at a .gguf.
 # Desktop builds (win / lin / mac) get the portable launcher: the exe runs ling/main.ling on the interpreter from the folder next to it

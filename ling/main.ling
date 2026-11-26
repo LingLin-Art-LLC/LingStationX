@@ -61,6 +61,7 @@ use "cinema.ling"
 use "nova.ling"
 use "slicer.ling"
 use "medley.ling"
+use "instrument.ling"
 use "feel.ling"
 use "singer.ling"
 use "writer.ling"
@@ -165,6 +166,8 @@ fn keyboard() {
         if key_pressed("b") { bind cs = "recipes.open" }
         if key_pressed("c") { bind cs = "chops.open" }
         if key_pressed("g") { bind cs = "voice.sing" }
+        if key_pressed("a") { bind cs = "clip.add" }
+        if key_pressed("i") { bind cs = "instr.open" }
         if cs != "" {
             do_action(cs)
             return 0.0
@@ -302,6 +305,7 @@ fn jobs_tick() {
     as_tick()
     wr_tick()
     md_tick()
+    instr_tick()
     imp_tick()
     import_prep_tick()
     agent_tick()
@@ -442,6 +446,27 @@ fn autosave_tick() {
     if st_has("autosave_t") < 0.5 { st_set("autosave_t", now) }
 }
 
+# LingOS Files opens a project with "--open <path>"; a resumed (Alt+Tab) app gets new args with "--open-seq <n>",
+# so a request is handled once per sequence number (checked at startup and every 30 frames)
+fn os_open_check() {
+    bind oa = get_args()
+    bind open_path = ""
+    bind open_seq = 0.0
+    bind oi = 0.0
+    while oi + 1.0 < len(oa) {
+        if list_get(oa, oi) == "--open" { bind open_path = list_get(oa, oi + 1.0) }
+        if list_get(oa, oi) == "--open-seq" { bind open_seq = to_number(list_get(oa, oi + 1.0)) }
+        bind oi = oi + 1.0
+    }
+    if open_path == "" { return 0.0 }
+    if st_has("os_open_seq") > 0.5 && st_get("os_open_seq", 0.0) == open_seq { return 0.0 }
+    st_set("os_open_seq", open_seq)
+    # a project folder opens its project.json
+    if !str_ends_with(str_lower(open_path), ".json") { bind open_path = fs_join(open_path, "project.json") }
+    guard_unsaved("osopen:" + open_path)
+    return 1.0
+}
+
 bind start = do {
     # --size 1024x768 opens the window at that size (to check the layout on small screens)
     bind win_w = 1360.0
@@ -572,8 +597,9 @@ bind start = do {
         }
         bind ai = ai + 1.0
     }
+    bind os_opened = os_open_check()
     bind rp0 = fs_join(st_get("default_root", "."), "recover.txt")
-    if shot_at < 0.5 && file_exists(rp0) {
+    if shot_at < 0.5 && os_opened < 0.5 && file_exists(rp0) {
         bind rl = str_split(read_file(rp0), "\n")
         if len(rl) > 0.5 && file_exists(str_trim(list_get(rl, 0))) {
             confirm_open("Recover session", "The last session ended with unsaved changes. Restore it?", "file.recover_go")
@@ -588,6 +614,7 @@ bind start = do {
         bind overlay = st_get("menu_open", 0.0 - 1.0) >= 0.0 || st_get("ctx_open", 0.0) > 0.5 || st_get("modal", "") != "" || st_get("cb_open", "") != ""
         st_set("blk", sel(overlay, 1.0, 0.0))
         jobs_tick()
+        if frame % 30.0 == 15.0 { os_open_check() }
         # behind a dialog the window cannot be used: it is drawn once and reused (refreshed twice a second, so a playhead still
         # moves), and the frame time goes to the dialog - typing in it keeps up
         bind mo = st_get("modal", "")

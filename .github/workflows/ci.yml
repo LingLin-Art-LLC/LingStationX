@@ -1,0 +1,36 @@
+# Check on every push / pull request: LingStationX builds for Linux and Windows with the current
+# Ling toolchain. (Releases, installers, web and LingOS images: build.yml on a v* tag; weekly
+# pre-releases: weekly.yml.)
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest,  platform: lin, dist: linux }
+          - { os: windows-latest, platform: win, dist: windows }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: LingStationX }
+      - uses: LingLin-Art-LLC/ling/.github/actions/setup-ling@master
+      - name: ling build (${{ matrix.platform }})
+        shell: bash
+        working-directory: LingStationX
+        run: |
+          "$LING" build . --platform ${{ matrix.platform }} --out dist
+          ls -la dist/${{ matrix.dist }}

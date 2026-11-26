@@ -30,6 +30,9 @@ fn singer_start(t) {
 fn rvc_folder() {
     bind d = st_get("rvc_dir", "")
     if d == "" && file_exists("E:/SannyChat/talk/hubert_base.pt") { return "E:/SannyChat/talk" }
+    # the RVC WebUI shipped with the complete download (next to the program) or on the USB stick (one folder up)
+    if d == "" && file_exists("RVC/hubert_base.pt") { return "RVC" }
+    if d == "" && file_exists("../RVC/hubert_base.pt") { return "../RVC" }
     return d
 }
 fn rvc_model_dirs() {

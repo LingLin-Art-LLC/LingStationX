@@ -18,10 +18,15 @@ fn ai_rules_fallback(why) {
     st_set("ai_msg", st_get("ai_msg", "") + " (" + why + ": chosen by the rules)")
 }
 
+# LingOS (the app runs in the kernel; tm_sys_os has no value there), as instrument.ling's in_on_lingos
+fn ai_on_lingos() { return num_str(tm_sys_os()) == "()" }
+
 # the model files: the saved choice, else the usual places
 fn ai_gguf() {
     bind saved = st_get("ai_gguf", "")
     if saved != "" && file_exists(saved) { return saved }
+    # LingOS: the Qwen installed on its data drive, the one the Terminal's `ask` loads ("disk" = x86's model disk, "" = none)
+    if ai_on_lingos() { return daw_ai_default_model() }
     bind cands = ["assets/models/Qwen3-1.7B-Q8_0.gguf", "assets/models/Qwen3-0.6B-Q8_0.gguf", "assets/models/Qwen3-4B-Q4_K_M.gguf", "../Models/Qwen3-1.7B-Q8_0.gguf", "../Models/Qwen3-0.6B-Q8_0.gguf", "../Models/Qwen3-4B-Q4_K_M.gguf", "../../../../Models/Qwen3-1.7B-Q8_0.gguf", "../../../../Models/Qwen3-0.6B-Q8_0.gguf", "../../../../Models/Qwen3-4B-Q4_K_M.gguf"]
     bind i = 0.0
     while i < len(cands) {
@@ -50,7 +55,8 @@ fn ai_load() {
         return 0.0 - 1.0
     }
     bind tk = ai_tokenizer(g)
-    if !file_exists(tk) {
+    # LingOS's Qwen reads its tokenizer from the GGUF itself: no tokenizer.json is needed there
+    if !file_exists(tk) && !ai_on_lingos() {
         st_set("ai_msg", "No tokenizer.json next to the model - choose one in Settings > AI")
         return 0.0 - 1.0
     }

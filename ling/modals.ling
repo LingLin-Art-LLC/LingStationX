@@ -152,6 +152,7 @@ fn modal_overlay() {
     else if m == "importing" { modal_importing() }
     else if m == "agent" { modal_agent() }
     else if m == "medley" { modal_medley() }
+    else if m == "instrument" { modal_instrument() }
     else if m == "feel" { modal_feel() }
     else if m == "sing" { modal_sing() }
     else if m == "redesign" { modal_redesign() }
@@ -476,6 +477,12 @@ fn modal_settings() {
         if u_has(ts) && abs(ts - text_k()) > 0.024 { text_size_set(ts) }
         g_text(x + 432.0, ry + 96.0, 12.0, C_TEXT, num_str(round(text_k() * 100.0)) + " %")
         if u_button("set_txt0", x + 490.0, ry + 92.0, 90.0, 22.0, "100 %", 0.0) { text_size_set(1.0) }
+        # LingOS: off = the music keeps playing under other apps
+        if u_check("set_phid", x + 20.0, ry + 130.0, "Pause playback when minimized or not focused", st_get("pause_hidden", 0.0) > 0.5) {
+            st_set("pause_hidden", 1.0 - st_get("pause_hidden", 0.0))
+            pause_hidden_apply()
+            settings_save()
+        }
     }
     if tab == 1.0 {
         g_text(x + 20.0, by, 12.0, C_TEXT_DIM, "Output device")

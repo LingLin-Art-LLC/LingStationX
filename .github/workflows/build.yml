@@ -3,20 +3,20 @@
 # Pushing a tag "v*" builds everything and attaches the archives and images to a GitHub release of that tag; "Run workflow" builds
 # without releasing. The Ling compiler and LingOS are checked out next to this repo, as the script expects (../ling, ../LingOS):
 # the branches named below must be pushed to GitHub with the engine changes this LingStationX needs, and the LingOS job also needs
-# taellinglin/bring-browser, horizon-browser and ling-messenger (the kernel's sibling crates) on GitHub.
+# LingLin-Art-LLC/bring-browser, horizon-browser and ling-messenger (the kernel's sibling crates) on GitHub.
 name: Build LingStationX
 
 on:
   workflow_dispatch:
     inputs:
-      ling_ref: { description: "branch / tag of taellinglin/ling to build with", default: "lingstationx" }
-      lingos_ref: { description: "branch / tag of taellinglin/LingOS", default: "master" }
+      ling_ref: { description: "branch / tag of LingLin-Art-LLC/ling to build with", default: "master" }
+      lingos_ref: { description: "branch / tag of LingLin-Art-LLC/LingOS", default: "master" }
   push:
     tags: ["v*"]
 
 env:
   CARGO_TERM_COLOR: always
-  LING_REF: ${{ inputs.ling_ref || 'lingstationx' }}
+  LING_REF: ${{ inputs.ling_ref || 'master' }}
   LINGOS_REF: ${{ inputs.lingos_ref || 'master' }}
 
 permissions:
@@ -39,7 +39,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { path: LingStationX }
       - uses: actions/checkout@v4
-        with: { repository: taellinglin/ling, ref: "${{ env.LING_REF }}", path: ling }
+        with: { repository: LingLin-Art-LLC/ling, ref: "${{ env.LING_REF }}", path: ling }
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: "ling -> target" }
@@ -78,7 +78,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { path: LingStationX }
       - uses: actions/checkout@v4
-        with: { repository: taellinglin/ling, ref: "${{ env.LING_REF }}", path: ling }
+        with: { repository: LingLin-Art-LLC/ling, ref: "${{ env.LING_REF }}", path: ling }
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: wasm32-unknown-unknown }
       - uses: Swatinem/rust-cache@v2
@@ -103,20 +103,26 @@ jobs:
       - uses: actions/checkout@v4
         with: { path: LingStationX }
       - uses: actions/checkout@v4
-        with: { repository: taellinglin/ling, ref: "${{ env.LING_REF }}", path: ling }
+        with: { repository: LingLin-Art-LLC/ling, ref: "${{ env.LING_REF }}", path: ling }
       - uses: actions/checkout@v4
-        with: { repository: taellinglin/LingOS, ref: "${{ env.LINGOS_REF }}", path: LingOS }
+        with: { repository: LingLin-Art-LLC/LingOS, ref: "${{ env.LINGOS_REF }}", path: LingOS }
       # the kernel's own crates outside the Ling repo (ling/crates/ling-kernel reads them at ../../../<name>)
       - uses: actions/checkout@v4
-        with: { repository: taellinglin/bring-browser, path: bring-browser }
+        with: { repository: LingLin-Art-LLC/bring-browser, path: bring-browser }
       - uses: actions/checkout@v4
-        with: { repository: taellinglin/horizon-browser, path: horizon-browser }
+        with: { repository: LingLin-Art-LLC/horizon-browser, path: horizon-browser }
       - uses: actions/checkout@v4
-        with: { repository: taellinglin/ling-messenger, path: ling-messenger }
+        with: { repository: LingLin-Art-LLC/ling-messenger, path: ling-messenger }
       - uses: dtolnay/rust-toolchain@stable
       # the kernels are no_std builds on nightly with build-std (ling build --platform kernel / rpi runs cargo +nightly)
-      - uses: dtolnay/rust-toolchain@nightly
-        with: { components: rust-src, targets: "x86_64-unknown-none, aarch64-unknown-none" }
+      # pinned (ling build hands cargo a custom JSON target with only -Z unstable-options; newer
+      # nightlies also want -Zjson-target-spec) and installed under the name `nightly`, which is
+      # what ling build calls (cargo +nightly)
+      - name: Pinned nightly as `nightly`
+        run: |
+          rustup toolchain install nightly-2026-08-24 --profile minimal --component rust-src --target x86_64-unknown-none,aarch64-unknown-none
+          tc="$HOME/.rustup/toolchains"; rm -rf "$tc/nightly-x86_64-unknown-linux-gnu"
+          ln -s "$tc/nightly-2026-08-24-x86_64-unknown-linux-gnu" "$tc/nightly-x86_64-unknown-linux-gnu"
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: "ling -> target" }
       - name: Packages (grub-mkrescue, xorriso, mtools, nasm for the images; LLVM for kernel8.img)
@@ -151,3 +157,19 @@ jobs:
         with:
           files: publish/*
           generate_release_notes: true
+
+  # a tag: after the release, publish the package to lingfu (fu.ling-lang.org) with the LINGFU_TOKEN secret
+  lingfu:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [release]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: LingStationX }
+      - uses: LingLin-Art-LLC/ling/.github/actions/setup-ling@master
+        with: { lingfu: "true", ling-ref: "${{ env.LING_REF }}" }
+      - uses: LingLin-Art-LLC/ling/.github/actions/lingfu-publish@master
+        with:
+          project-dir: LingStationX
+          version: ${{ github.ref_name }}
+          token: ${{ secrets.LINGFU_TOKEN }}
