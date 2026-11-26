@@ -6,7 +6,8 @@ never the same content twice, never anything under LingStationXProjects.
 """
 import hashlib, os, re, sys
 
-ROOTS = [r'C:\Users\User\Music', r'W:\music.linglin.art\library']
+# where to look: $BATCH_ROOTS (os.pathsep-separated), else ~/Music
+ROOTS = [r for r in os.environ.get('BATCH_ROOTS', '').split(os.pathsep) if r] or [os.path.join(os.path.expanduser('~'), 'Music')]
 args = sys.argv[1:]
 out = args[0]
 min_midi = int(args[args.index('--min-midi-bytes') + 1]) if '--min-midi-bytes' in args else 1500

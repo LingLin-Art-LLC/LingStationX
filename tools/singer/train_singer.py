@@ -6,7 +6,7 @@ pitch). A convolution front, a pre-norm transformer encoder (no absolute positio
 the order) and a convolution back predict the features, normalized per dimension; loss = L1 + (1 - cosine).
 
 The held-out set is whole source files (the slice names start with the file's index), so nothing of a held-out song is trained on.
-Usage: python -I tools/singer/train_singer.py --exp C:/Users/User/Programs/MRVC/logs/LingSinger --out C:/Users/User/Programs/LingSinger/singer --gpu 1 --steps 40000
+Usage: python -I tools/singer/train_singer.py --exp path/to/MRVC/logs/LingSinger --out path/to/LingSinger/singer --gpu 1 --steps 40000
 """
 import argparse, glob, math, os, random, time
 import numpy as np

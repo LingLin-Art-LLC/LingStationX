@@ -5,7 +5,8 @@ bind start = do {
     bind model = cli_arg("model", "assets/models/Qwen3-1.7B-Q8_0.gguf")
     bind h = llm_load(model, "assets/models/tokenizer.json", 0)
     println("== ", model, " handle ", h)
-    bind files = ["C:/Users/User/Music/Anthem of Ling Country/Anthem of Ling Country.flp", "C:/Users/User/Documents/Image-Line/FL Studio/Projects/Arena/Arena.flp", "C:/Users/User/Documents/Image-Line/FL Studio/Projects/Backup/HotBeat_3 (autosaved at 14h13).flp", "C:/Users/User/Music/AmbientMetroidStuff/AmbientMetroidStuff.flp", "tools/test_multi.mid"]
+    # add your own FL Studio projects (.flp) or MIDI files to this list
+    bind files = ["tools/test_multi.mid"]
     bind total_t = 0.0
     bind fi = 0.0
     while fi < len(files) {

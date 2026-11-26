@@ -65,7 +65,7 @@ PHRASE_LINES = [
 def main():
     torch.set_num_threads(int(os.environ.get("TTS_THREADS", "8")))
     t0 = time.time()
-    tts = Qwen3TTSModel.from_pretrained(r"C:/Users/User/.cache/huggingface/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-VoiceDesign/snapshots/5ecdb67327fd37bb2e042aab12ff7391903235d3/", device_map="cpu", dtype=torch.float32, attn_implementation="sdpa")
+    tts = Qwen3TTSModel.from_pretrained(os.environ.get("QWEN_TTS_MODEL", "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign"), device_map="cpu", dtype=torch.float32, attn_implementation="sdpa")
     print("loaded", time.time() - t0, flush=True)
     log = []
     jobs = []

@@ -16,7 +16,8 @@
 param(
     [switch]$SkipBuild,
     [switch]$NoInstaller,
-    [string]$Ling = "C:\Users\User\Programs\ling\target\release\ling.exe",
+    # default: a ling checkout next to this repo
+    [string]$Ling = (Join-Path $PSScriptRoot "..\..\ling\target\release\ling.exe"),
     [string]$Whisper = "small",
     # write a package manifest into the staged folder under this name (for `lingfu publish` from there: lingfu install <name>)
     [string]$PackageName = "",

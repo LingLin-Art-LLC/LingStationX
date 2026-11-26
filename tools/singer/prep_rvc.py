@@ -6,8 +6,8 @@ the RVC voice is trained on).
   * MRVC: slices at 48 kHz (0_gt_wavs, 1_16k_wavs), pitch with RMVPE (2a_f0, 2b-f0nsf), HuBERT v2 features (3_feature768);
   * writes the training file list (with MRVC's silence clips) and the 48k v2 config.
 
-Usage: python -I tools/singer/prep_rvc.py --mrvc C:/Users/User/Programs/MRVC --profile vocals.tsv --data vocal_dataset
-       --work C:/Users/User/Programs/LingSinger --name LingSinger --gpu 1
+Usage: python -I tools/singer/prep_rvc.py --mrvc path/to/MRVC --profile vocals.tsv --data vocal_dataset
+       --work path/to/LingSinger --name LingSinger --gpu 1
 """
 import argparse, os, shutil, subprocess, sys, random, glob
 

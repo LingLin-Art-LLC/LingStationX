@@ -6,7 +6,7 @@ exactly the phonemes the DAW will ask it to sing.
 Each phoneme holds from its first aligned frame until the next one starts; quiet frames are silence (SP). Slices whose transcript is
 empty, not English, or that align badly (mean phoneme probability under --min-prob) are left out.
 Writes <exp>/4_phones_g2p/<name>.npy and <exp>/align.tsv (name, language, words, phonemes, score).
-Usage: python tools/singer/align.py --exp C:/Users/User/Programs/MRVC/logs/LingSinger --ling C:/Users/User/Programs/ling --gpu 0
+Usage: python tools/singer/align.py --exp path/to/MRVC/logs/LingSinger --ling path/to/ling --gpu 0
 """
 import argparse, glob, json, os, subprocess, sys, warnings
 import numpy as np, soundfile as sf, torch, torchaudio

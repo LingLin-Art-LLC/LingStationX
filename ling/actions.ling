@@ -875,7 +875,7 @@ I will hold you in the morning light (x2)")
     if a == "smp.demo" {
         bind nt = daw_track_add("sampler", "")
         st_set("sel_t", nt)
-        daw_smp_add(nt, "C:/Users/User/Programs/LingStationX/tools/vox_test.wav")
+        daw_smp_add(nt, "tools/vox_test.wav")
         daw_smp_set(nt, 0.0, 100.0, 0.4)
         daw_smp_set(nt, 0.0, 101.0, 0.3)
         daw_smp_set(nt, 0.0, 108.0, 0.3)

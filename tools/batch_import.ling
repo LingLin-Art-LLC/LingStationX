@@ -1,7 +1,7 @@
 # Batch: import FL Studio / MIDI files as LingStation projects, let Qwen choose the instruments (genre first, then roles),
 # fix the score and the arrangement, save, and render each as a 24-bit stereo WAV and a MIDI file.
 #
-#   ling run --interp tools/batch_import.ling --list files.txt --out C:/Users/User/Music/LingStationXProjects
+#   ling run --interp tools/batch_import.ling --list files.txt --out ../LingStationXProjects
 #       [--model assets/models/Qwen3-1.7B-Q8_0.gguf] [--from 0] [--limit 50] [--skip-wav 0]
 #
 # files.txt has one "source path<TAB>Short Name" per line (tools/batch_list.py makes it). Everything is resumable: a file whose
@@ -144,7 +144,7 @@ The song's genre is " + genre + "."
 
 fn bt_main() {
     bind list = read_file(cli_arg("list", "files.txt"))
-    bind out = cli_arg("out", "C:/Users/User/LingStationXProjects")
+    bind out = cli_arg("out", "../LingStationXProjects")
     bind model = cli_arg("model", "assets/models/Qwen3-1.7B-Q8_0.gguf")
     bind from = to_number(cli_arg("from", "0"))
     bind limit = to_number(cli_arg("limit", "100000"))

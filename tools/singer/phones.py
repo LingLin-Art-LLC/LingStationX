@@ -6,7 +6,7 @@ sustains through the blanks), and quiet frames (under 2 % of the slice's loudest
 token ids (392) plus SP = 392 for silence.
 
 Writes <exp>/4_phones/<name>.npy (int16, a label per frame) and <exp>/phones.tsv (the decoded phoneme string of every slice, to read).
-Usage: python -I tools/singer/phones.py --exp C:/Users/User/Programs/MRVC/logs/LingSinger --gpu 1
+Usage: python -I tools/singer/phones.py --exp path/to/MRVC/logs/LingSinger --gpu 1
 """
 import argparse, glob, json, os
 import numpy as np

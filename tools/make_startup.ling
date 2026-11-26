@@ -2,7 +2,7 @@
 # doubles) and the arrangement is lined up and tagged, the performance view gets its scenes and session clips, everything is named after
 # its section, and the result is saved as a template.
 #
-#   ling run --interp tools/make_startup.ling --src "C:/Users/User/Music/MIDI Collection/AnthemOfLingCountryMidi.mid"
+#   ling run --interp tools/make_startup.ling --src "path/to/AnthemOfLingCountry.mid"
 #       --name "Anthem of Ling Country" --out "assets/templates/Anthem of Ling Country/project.json"
 #       [--model assets/models/Qwen3-1.7B-Q8_0.gguf]
 use "../ling/ai.ling"

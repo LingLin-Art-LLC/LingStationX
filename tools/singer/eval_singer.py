@@ -6,7 +6,7 @@ transcribed by Whisper large-v3:
   singer     - the RVC voice from the singing model's features, predicted from the phonemes + pitch alone
 
 and the word error rate of each against the reference is printed; the audio goes to <out>/eval/.
-Usage: python -I tools/singer/eval_singer.py --mrvc C:/Users/User/Programs/MRVC --name LingSinger --singer C:/Users/User/Programs/LingSinger/singer --gpu 1 --n 24
+Usage: python -I tools/singer/eval_singer.py --mrvc path/to/MRVC --name LingSinger --singer path/to/LingSinger/singer --gpu 1 --n 24
 """
 import argparse, glob, os, sys, re, random
 import numpy as np, soundfile as sf, torch, torch.nn.functional as F

@@ -8,7 +8,7 @@ import os, re, subprocess, sys, time
 args = sys.argv[1:]
 lst = args[0]
 opt = lambda k, d: args[args.index(k) + 1] if k in args else d
-out = opt('--out', 'C:/Users/User/LingStationXProjects')
+out = opt('--out', os.path.join(os.path.expanduser('~'), 'LingStationXProjects'))
 start = int(opt('--from', '0'))
 chunk = int(opt('--chunk', '20'))
 exe = os.environ.get('LING_BIN', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'ling', 'target', 'release', 'ling.exe'))
