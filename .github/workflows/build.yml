@@ -98,6 +98,7 @@ jobs:
         with: { name: LingStationX-web, path: LingStationX/dist/web }
 
   lingos:
+    continue-on-error: true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -141,7 +142,8 @@ jobs:
   # a tag: one release with everything
   release:
     # the web bundle is a preview (no DAW engine in wasm yet): it is attached when it built, and never holds the release back
-    if: always() && startsWith(github.ref, 'refs/tags/v') && needs.desktop.result == 'success' && needs.lingos.result == 'success'
+    # the LingOS image is a bonus: a failed kernel build must not hold back the desktop release
+    if: always() && startsWith(github.ref, 'refs/tags/v') && needs.desktop.result == 'success'
     needs: [desktop, web, lingos]
     runs-on: ubuntu-latest
     steps:
